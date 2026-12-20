@@ -1,17 +1,27 @@
 package io.github.janhurn9400.flyeq.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Earbuds
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -19,8 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -57,14 +67,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import io.github.janhurn9400.flyeq.flyEQUpdater
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.janhurn9400.flyeq.AppModel
+import io.github.janhurn9400.flyeq.Connection
 import io.github.janhurn9400.flyeq.R
 
-private enum class Tab(val title: Int) { OVERVIEW(R.string.tab_overview), EQUALIZER(R.string.tab_equalizer), SETTINGS(R.string.tab_settings) }
+private enum class Tab(val title: String) { CONTROLS("Controls"), EQ("EQ"), IDENTITY("Identity"), ADVANCED("Advanced") }
 
 /** Three tabs like the iPhone app (overview, equalizer, settings); the debug log opens over them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -75,6 +88,8 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
     val undoHost = remember { SnackbarHostState() }
     val error by model.error.collectAsStateWithLifecycle()
     val undo by model.undoOffer.collectAsStateWithLifecycle()
+    val buds by model.buds.collectAsStateWithLifecycle()
+    val connection by model.connection.collectAsStateWithLifecycle()
     val undoLabel = stringResource(R.string.undo)
 
     LaunchedEffect(error) {
@@ -190,6 +205,9 @@ private fun Page(
     page: String, model: AppModel, onRequestPermission: () -> Unit, saved: SaveableStateHolder,
     tab: Int, onTab: (Int) -> Unit, open: (String) -> Unit, close: () -> Unit, openTask: (String) -> Unit,
 ) {
+    val buds by model.buds.collectAsStateWithLifecycle()
+    val connection by model.connection.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     when {
         page == "log" -> LogScreen(model, onBack = close)
         page == "battery" -> BatteryScreen(model, onBack = close)
@@ -204,42 +222,59 @@ private fun Page(
             ScannerScreen(if (transfer) R.string.scan_hint_transfer else R.string.scan_hint,
                 onFound = { close(); model.openLink(it, transfer) }, onBack = close)
         }
-        else -> Scaffold(
+        else -> if (!buds.isReady || connection !is Connection.Ready) {
+            DisconnectedStudioScreen(
+                connection = connection,
+                onConnect = { if (connection == Connection.NoPermission) onRequestPermission() else model.start() },
+                onShowAllDevices = {
+                    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                },
+            )
+        } else Scaffold(
+            containerColor = Color.Transparent,
             bottomBar = {
-                ShortNavigationBar(containerColor = paneColor()) {
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 25.dp, vertical = 7.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = .09f)).border(1.dp, Color.White.copy(alpha = .12f), CircleShape)
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Tab.entries.forEachIndexed { i, t ->
-                        ShortNavigationBarItem(
-                            selected = tab == i,
-                            onClick = { onTab(i) },
-                            icon = {
-                                Icon(
-                                    when (t) {
-                                        Tab.OVERVIEW -> Icons.Rounded.Earbuds
-                                        Tab.EQUALIZER -> Icons.Rounded.Equalizer
-                                        Tab.SETTINGS -> Icons.Rounded.Settings
-                                    },
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { Text(stringResource(t.title)) },
-                        )
+                        val icon = when (t) {
+                            Tab.CONTROLS -> Icons.Rounded.Earbuds
+                            Tab.EQ -> Icons.Rounded.Equalizer
+                            Tab.IDENTITY -> Icons.Rounded.Badge
+                            Tab.ADVANCED -> Icons.Rounded.Tune
+                        }
+                        Column(
+                            Modifier.weight(1f).clip(CircleShape)
+                                .background(if (tab == i) StudioDesign.accent.copy(alpha = .78f) else Color.Transparent)
+                                .clickable { onTab(i) }.padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(icon, contentDescription = t.title, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.height(2.dp))
+                            Text(t.title, color = Color.White, fontSize = 9.sp, maxLines = 1)
+                        }
                     }
                 }
             },
         ) { padding ->
             val showLog = { open("log") }
-            // Switching tabs: a short cross-fade (destinations of a navigation bar are not in a spatial order). No
-            // scaling: the whole tab would be scaled while both tabs are composed, which stutters.
             val scheme = MaterialTheme.motionScheme
-            AnimatedContent(tab, transitionSpec = { fadeIn(scheme.fastEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()) },
-                label = "tab") { current ->
+            AnimatedContent(tab, transitionSpec = { fadeIn(scheme.fastEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()) }, label = "tab") { current ->
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
-                    Tab.OVERVIEW -> OverviewScreen(model, padding, onRequestPermission, onShowLog = showLog, onBattery = { open("battery") })
-                    Tab.EQUALIZER -> EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
+                    Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onFindMyBuds = {}, padding = padding)
+                    Tab.EQ -> EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
                         onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
                         onFindSound = { openTask("sound") }, onGallery = { open("gallery") })
-                    Tab.SETTINGS -> SettingsScreen(model, padding, onShowLog = showLog, onOpen = { open("settings:${it.name}") },
-                        onHearing = { openTask(if (it) "hearing:adjust" else "hearing") }, onFindSound = { openTask("sound") })
+                    Tab.IDENTITY -> SettingsPageScreen(model, SettingsPage.ABOUT, onBack = { onTab(0) }, onShowLog = showLog,
+                        onScanTransfer = { open("scan:transfer") })
+                    Tab.ADVANCED -> SettingsScreen(model, padding, onShowLog = showLog,
+                        onOpen = { open("settings:${it.name}") },
+                        onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },
+                        onFindSound = { openTask("sound") })
                 } }
             }
         }

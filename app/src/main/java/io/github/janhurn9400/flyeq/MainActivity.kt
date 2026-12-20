@@ -48,15 +48,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Debug: `--ez showSetup true` shows the first-launch setup again.
         val showSetup = !Setup.isDone(this) || (BuildConfig.DEBUG && intent.getBooleanExtra("showSetup", false))
-        enableEdgeToEdge()
+        // The native screens are dark even when Android's system theme is light.
+        val systemBars = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = systemBars, navigationBarStyle = systemBars)
         setContent {
             val look = io.github.janhurn9400.flyeq.ui.rememberAppLook()
-            // Status and navigation bar icons follow the app's light or dark mode, not only the system's.
-            androidx.compose.runtime.LaunchedEffect(look.dark) {
-                val style = if (look.dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }
             var setup by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(showSetup) }
             // What the setup's last step chose to open next (the hearing test or Find my sound).
             // Debug: `--es task sound` or `--es task hearing:sample` opens that sheet right away, for screenshots.

@@ -1,36 +1,61 @@
-# AirReps Studio design tokens
+# AirReps Studio native design tokens
 
-Extracted from `references/airreps-studio/src/index.css` at commit `872b953fbfc76db5c73b30b204224bdcc3b018c2`.
+The native Android visual blueprint is **AirReps-iOS v0.1.0**, release commit
+`ac937d0cd7076ea47bfc0a361315ad4cc45d8fea`, specifically
+`ios/AirRepsStudio/NativeUI.swift` and `ios/AirRepsStudio/Aura.swift`.
+The Studio website and repository continue to define product features, flows,
+and terminology; these tokens describe Android presentation only.
 
-## Color
+## Palette
 
-| Token | Value |
-| --- | --- |
-| Canvas | `#151515` |
-| Surface | `#1c1c1c` |
-| Raised | `#232323` |
-| Well | `#121212` |
-| Ink | `#f3f2ef` |
-| Ink secondary | `#a8a7a3` |
-| Ink muted | `#7c7b77` |
-| Coral / action | `#ec645d` / hover `#d94a41` |
-| Teal | `#5ca9be` |
-| Success / warning / error | `#5fcf8f` / `#f0b44c` / `#f2555a` |
-| TigerBuilder | `#f5b942` |
-| Huilian | `#4ea1ff` |
-| HR | `#5ca9be` |
-| Bluetrum | `#8b5cf6` |
-| Brand gradient | `120deg, #5ca9be → #ec645d` |
+| Token | Value | Use |
+| --- | --- | --- |
+| Canvas | `#080A0B` | Connected controls screen |
+| Aura base | RGB `(0.045, 0.065, 0.07)` | Disconnected screen gradient base |
+| Teal | `#18879B` | Brand accent and gradient |
+| Coral | `#F84A32` | Brand gradient and low battery |
+| Battery good | RGB `(0.16, 0.66, 0.42)` | Battery above 30% |
+| Battery warning | RGB `(0.93, 0.62, 0.13)` | Battery at or below 30% |
+| Card | white at 11.5% | Grouped preset/settings cards |
+| Capsule | white at 17% | Selected segmented controls |
+| Secondary text | white at 62% | Supporting descriptions |
+| Heading text | white at 57% | Section labels |
 
-## Typography and shape
+## Type, spacing, and shapes
 
-- Geist sans; Geist Mono for technical values and code.
-- Eyebrows: 11sp, medium, uppercase, 0.09em tracking.
-- Cards: 20px radius, subtle 7% white border, inset highlight and low black shadow.
-- Wells: 14px radius; inputs: 11px; buttons: 12px (14px for large buttons).
-- Standard button height 38px; large 48px; icon button 32px.
-- Canvas has soft teal glow upper-left and coral glow upper-right.
+- iOS uses the system sans face. Compose uses the Android system sans face and
+  keeps the same hierarchy: 28sp bold title, 17sp semibold primary action,
+  15sp body, and 14sp notes.
+- The mark is a 96pt rounded square in the reference. Android scales it to a
+  phone-friendly 88dp rounded square with a waveform glyph; no upstream image
+  or Apple product artwork is copied.
+- Primary buttons are 50pt high pills in the reference; Android keeps at least
+  50dp height and 48dp touch targets.
+- Battery rings use a 52dp canvas with a 3dp stroke in Compose, grouped inside
+  68dp hit-area spacing for visibility and touch-friendly grouping.
+- Cards and segmented controls use generous capsule rounding, thin translucent
+  white outlines, and restrained glass-like fills over black.
+- Bottom navigation is a floating rounded pill with Controls, EQ, Identity,
+  and Advanced destinations.
 
-## Native adaptation
+## Screen treatment
 
-Keep Android touch targets at least 48dp even where the desktop reference uses smaller controls. Use the extracted dark neutral surfaces, coral primary action, teal secondary accent, understated borders and chipset-specific status colors. No AirReps logo or product imagery is reused.
+- Disconnected: layered dark teal-to-coral aura over a deep teal base, a centered
+  waveform mark, product title and short Bluetooth description, two concise
+  safety/feature notes, a filled Connect earbuds pill, and an outlined Show all
+  devices pill.
+- Connected Controls: black canvas; generic, locally drawn earbuds/case artwork;
+  green battery rings; a glassy Listening Mode selector; grouped EQ
+  preset rows with check/waveform marks; Find My Buds; and the floating tab pill.
+- Keep status and support claims tied to actual driver capabilities. Unsupported
+  controls remain unavailable and must not send speculative protocol commands.
+- Respect Android accessibility scaling, contrast, reduced motion, predictive
+  back, and minimum touch targets.
+
+## Product-reference tokens (not the current native palette)
+
+`references/airreps-studio/src/index.css` at
+`872b953fbfc76db5c73b30b204224bdcc3b018c2` was previously inspected. Its Geist
+type, neutral surfaces, coral `#ec645d`, teal `#5ca9be`, chipset colors, and
+desktop card rules remain useful for website parity, but do not override the
+AirReps-iOS v0.1.0 native visual direction above.
