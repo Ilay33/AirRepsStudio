@@ -18,6 +18,12 @@ dependencies {
 tasks.test {
     // Shared test vectors with the Python CLI and RaceKit.
     val localFixtures = rootProject.file("../shared/fixtures")
+    val referenceFixtures = rootProject.file("references/FlyEQ/shared/fixtures")
     val upstreamFixtures = rootProject.file(".upstream-flyeq/shared/fixtures")
-    systemProperty("fixtures", (if (localFixtures.exists()) localFixtures else upstreamFixtures).absolutePath)
+    val fixtures = when {
+        localFixtures.exists() -> localFixtures
+        referenceFixtures.exists() -> referenceFixtures
+        else -> upstreamFixtures
+    }
+    systemProperty("fixtures", fixtures.absolutePath)
 }

@@ -23,7 +23,7 @@ import java.util.UUID
 // State and commands for one pair of buds. Mirror of RaceKit/BudsSession.swift, UI-free.
 
 /** Byte pipe to the buds: RFCOMM on the phone, a mock in tests, demo buds without Bluetooth. */
-interface RaceTransport {
+interface EarbudTransport {
     /** Called once the link can send, with raw received bytes (may hold partial or several frames), and on loss. */
     fun attach(listener: Listener)
     val isReady: Boolean
@@ -140,7 +140,7 @@ data class BudsState(
  * Transport callbacks may come from any thread; they are moved onto [scope].
  */
 class BudsSession(
-    private val transport: RaceTransport,
+    private val transport: EarbudTransport,
     private val scope: CoroutineScope,
     /** Re-read settings this often while connected (buds go quiet when idle). 0 = off. */
     var keepAliveMillis: Long = 30_000,
@@ -174,6 +174,8 @@ class BudsSession(
     private class Waiter(val match: (FlyccMessage) -> Boolean, val result: CompletableDeferred<FlyccMessage>)
 
     private val waiters = mutableListOf<Waiter>()
+    /** One request owns the command/response channel until its matching reply or timeout. */
+    private val requestLock = Mutex()
     private var keepAlive: Job? = null
     private var refreshTask: Deferred<Unit>? = null
     private var batteryTask: Deferred<Unit>? = null
@@ -185,7 +187,7 @@ class BudsSession(
     private val nvkeyLock = Mutex()
 
     init {
-        transport.attach(object : RaceTransport.Listener {
+        transport.attach(object : EarbudTransport.Listener {
             override fun onReady() { scope.launch { linkReady() } }
             override fun onData(bytes: ByteArray) { scope.launch { receive(bytes) } }
             override fun onDisconnect() { scope.launch { linkLost() } }
@@ -746,15 +748,17 @@ class BudsSession(
 
     /** Sends [frame] and waits for the first message that [match]es. Must run on [scope]'s thread. */
     suspend fun request(frame: ByteArray, timeoutMillis: Long? = null, match: (FlyccMessage) -> Boolean): FlyccMessage {
-        val waiter = Waiter(match, CompletableDeferred())
-        waiters += waiter
-        try {
-            send(frame)
-            return withTimeout(timeoutMillis ?: requestTimeoutMillis) { waiter.result.await() }
-        } catch (_: TimeoutCancellationException) {
-            throw BudsError.Timeout
-        } finally {
-            waiters.remove(waiter)
+        return requestLock.withLock {
+            val waiter = Waiter(match, CompletableDeferred())
+            waiters += waiter
+            try {
+                send(frame)
+                withTimeout(timeoutMillis ?: requestTimeoutMillis) { waiter.result.await() }
+            } catch (_: TimeoutCancellationException) {
+                throw BudsError.Timeout
+            } finally {
+                waiters.remove(waiter)
+            }
         }
     }
 

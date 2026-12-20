@@ -14,13 +14,13 @@ The combined application is distributed under GPL-3.0 due to the FlyEQ Android f
 
 ## Port ledger
 
-No AirReps Studio or AirReps-iOS implementation code has been ported yet. Phase 1 adds original AirReps Studio transport/session boundary code in `race/src/main/kotlin/io/github/janhurn9400/flyeq/race/SessionFoundation.kt`. It is not a port from either reference project. The FlyEQ baseline itself remains GPL-3.0.
+No AirReps Studio or AirReps-iOS implementation code has been ported yet. This Phase 1 increment adapts FlyEQ's existing transport seam in `race/src/main/kotlin/io/github/janhurn9400/flyeq/race/Session.kt` to the neutral `EarbudTransport` name, wires the existing production `SppLink` and simulator to it, and adds request/response transaction serialization inside `BudsSession`. It removes the unused duplicate `EarbudSessionManager` path; no protocol frames or write allowlists were ported or broadened. These changes derive from the FlyEQ Android foundation (GPL-3.0), not from the AirReps Studio or AirReps-iOS references. `references/airreps-studio` remains the product source of truth; no UI/product flow was changed in this increment.
 
 ## Phase 0/1 verification
 
-- Android debug APK builds with `:app:assembleDebug`.
-- Protocol/session test suite passes: 172 tests.
+- `.\gradlew.bat :race:test :app:assembleDebug` succeeds; the race suite passes 174 tests and the Android debug APK assembles.
 - Installed and launched on the Pixel 8 Android emulator; screenshot: `artifacts/screenshots/phase1-baseline.png`.
-- No physical earbuds or Android phone were attached, so chipset behavior and reconnection are not hardware-verified.
-- The added generic session queue and simulator are tested, while production Airoha still uses FlyEQ's existing `BudsSession` and `SppLink`. Unifying production BLE and SPP under the new boundary remains open for a follow-up increment; the existing BES GATT path is read-only and separate.
+- Fake-transport coverage verifies request serialization and matched replies, chip verification before approved writes, persistent-setting read-back, transport write failure/timeout handling, and reconnect refresh/re-verification.
+- No physical earbuds were attached, so production SPP command behavior and reconnect remain hardware-unverified. Huilian/HR Android behavior also remains unverified.
+- Production TigerBuilder/Airoha now uses `SppLink` through `EarbudTransport`, with `BudsSession` as the sole protocol, serialization, matched-response, chip-verification, and read-back owner. BES GATT remains a separate read-only path; BLE control integration remains open pending hardware evidence.
 

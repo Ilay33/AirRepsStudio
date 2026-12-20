@@ -3,9 +3,11 @@ package io.github.janhurn9400.flyeq.race
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -17,6 +19,25 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionTest {
+    private class ControlledTransport : EarbudTransport {
+        private var listener: EarbudTransport.Listener? = null
+        override var isReady = false
+            private set
+        val written = mutableListOf<ByteArray>()
+        var writeFailure: Exception? = null
+
+        override fun attach(listener: EarbudTransport.Listener) { this.listener = listener }
+        override fun write(frame: ByteArray) {
+            writeFailure?.let { throw it }
+            check(isReady) { "not connected" }
+            written += frame.copyOf()
+        }
+        fun emit(frame: ByteArray) { listener?.onData(frame.copyOf()) }
+        fun makeReadyWithoutCallback() { isReady = true }
+        fun disconnect() { isReady = false; listener?.onDisconnect() }
+        fun reconnect() { isReady = true; listener?.onReady() }
+    }
+
     private fun TestScope.make(configure: DemoBuds.() -> Unit = {}): Pair<BudsSession, DemoBuds> {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(dispatcher + SupervisorJob())
@@ -40,6 +61,43 @@ class SessionTest {
         assertEquals("AB1571AM", st.chip!!.shortName)
         assertEquals(WriteAccess.VERIFIED, st.writeAccess)
         assertTrue(buds.written.any { it.contentEquals(FlyccCommand.requestInfo()) })
+    }
+
+    @Test fun requestsAreSerializedAndOnlyMatchingReplyCompletesEachRequest() = runTest {
+        val transport = ControlledTransport()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(dispatcher + SupervisorJob())
+        val s = BudsSession(transport, scope, keepAliveMillis = 0, requestTimeoutMillis = 300, compute = dispatcher)
+        transport.makeReadyWithoutCallback()
+        val first = async { s.request(FlyccCommand.requestInfo()) { it is FlyccMessage.Info } }
+        runCurrent()
+        assertEquals(1, transport.written.size)
+
+        val second = async { s.request(FlyccCommand.requestSettings()) { it is FlyccMessage.Settings } }
+        runCurrent()
+        // A settings frame cannot be sent while the info request owns the request/response channel.
+        assertEquals(1, transport.written.size)
+
+        // A valid but unrelated reply is recorded as unsolicited and cannot finish the first request.
+        transport.emit(RaceFrame.encode(RaceType.RESPONSE, RaceID.NVKEY_READ, le16(1) + bytesOf(0)))
+        runCurrent()
+        assertFalse(first.isCompleted)
+        assertEquals(1, transport.written.size)
+
+        val info = bytesOf(0x09, 0x91, 0xAD, 0x63, 0x63, 0x21, 0x78, 0x1B, 0x00, 0x64, 0xDF, 0x3E, 0x85)
+        transport.emit(RaceFrame.encode(RaceType.RESPONSE, RaceID.VENDOR, info))
+        runCurrent()
+        assertTrue(first.isCompleted)
+        assertEquals(2, transport.written.size)
+        transport.emit(RaceFrame.encode(
+            RaceType.RESPONSE,
+            RaceID.VENDOR,
+            bytesOf(VendorSub.SETTINGS) + ByteArray(DeviceSettings.EQ_PRESET_INDEX),
+        ))
+        runCurrent()
+        assertTrue("second request not matched: log=${s.log.value.map { it.text }}, unsolicited=${s.unsolicited}", second.isCompleted)
+        first.await()
+        second.await()
     }
 
     @Test fun setNoiseControlSendsFlyccBytesAndVerifies() = runTest {
@@ -110,6 +168,20 @@ class SessionTest {
         assertFalse(buds.written.any { RaceFrame.decode(it).payload.let { p -> p.size == 5 && p.u8(0) == VendorSub.SET } })
     }
 
+    @Test fun writeVerifiesTheChipBeforeSendingAnApprovedSetting() = runTest {
+        val (s, buds) = make()
+        s.setNoiseControl(NoiseControl.OFF)
+        val chipRead = buds.written.indexOfFirst { frame ->
+            RaceFrame.decodeOrNull(frame)?.let { it.id == RaceID.NVKEY_READ && it.payload.u16(0) == ChipInfo.NAME_KEY } == true
+        }
+        val settingWrite = buds.written.indexOfFirst { frame ->
+            RaceFrame.decodeOrNull(frame)?.let { p -> p.id == RaceID.VENDOR && p.payload.firstOrNull()?.toInt()?.and(0xFF) == VendorSub.SET } == true
+        }
+        assertTrue(chipRead >= 0)
+        assertTrue(settingWrite > chipRead)
+        assertTrue(OutgoingGuard.check(buds.written[settingWrite]).allowed)
+    }
+
     @Test fun customEQIsSentAndAPresetReplacesIt() = runTest {
         val (s, buds) = make()
         s.refresh()
@@ -143,6 +215,42 @@ class SessionTest {
             s.readSettings()
             fail()
         } catch (_: BudsError.NotConnected) {}
+    }
+
+    @Test fun transportWriteFailureBecomesNotConnected() = runTest {
+        val transport = ControlledTransport().apply { writeFailure = TransportException("socket write failed") }
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(dispatcher + SupervisorJob())
+        val s = BudsSession(transport, scope, keepAliveMillis = 0, requestTimeoutMillis = 300, compute = dispatcher)
+        try {
+            s.readSettings()
+            fail("write failure should be surfaced")
+        } catch (_: BudsError.NotConnected) { }
+    }
+
+    @Test fun reconnectClearsSessionIdentityThenRefreshesAndReverifiesChip() = runTest {
+        val (s, buds) = make()
+        buds.reconnect()
+        advanceUntilIdle()
+        assertTrue(s.state.value.isReady)
+        assertEquals("AB1571AM", s.state.value.chip?.shortName)
+        val chipReadsBeforeDisconnect = buds.written.count { frame ->
+            RaceFrame.decodeOrNull(frame)?.let { it.id == RaceID.NVKEY_READ && it.payload.u16(0) == ChipInfo.NAME_KEY } == true
+        }
+
+        buds.disconnect()
+        runCurrent()
+        assertFalse(s.state.value.isReady)
+        assertEquals(null, s.state.value.chip)
+
+        buds.reconnect()
+        advanceUntilIdle()
+        assertTrue(s.state.value.isReady)
+        assertEquals("AB1571AM", s.state.value.chip?.shortName)
+        val chipReadsAfterReconnect = buds.written.count { frame ->
+            RaceFrame.decodeOrNull(frame)?.let { it.id == RaceID.NVKEY_READ && it.payload.u16(0) == ChipInfo.NAME_KEY } == true
+        }
+        assertTrue(chipReadsAfterReconnect > chipReadsBeforeDisconnect)
     }
 
     @Test fun saveSelectAndResetSlotOnBothBuds() = runTest {

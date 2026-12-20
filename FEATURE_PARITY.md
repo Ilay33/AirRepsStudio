@@ -15,18 +15,19 @@
 ## Phase 0 and 1 status
 
 - Source/license/design audit is documented. The Android app label and setup greeting now read **AirReps Studio**; package and upstream code identifiers remain FlyEQ for this foundation phase.
-- `:app:assembleDebug` succeeds. `:race:test` passes 172 tests. The app was installed and opened on the Pixel 8 emulator; a baseline screenshot is saved at `artifacts/screenshots/phase1-baseline.png`.
-- Session types, capability records, serialized command dispatch, event redaction, and a simulated transport are added under `race/` with unit coverage.
-- The generic manager is currently a tested foundation and is not yet wired into the production Airoha session. Existing FlyEQ `BudsSession` still owns production protocol serialization, SPP remains its live transport, and BES GATT remains a separate read-only probe. Huilian/HR protocols and real earbuds have not been hardware-tested.
-- The source/design audit and emulator validation portion of Phase 0 is complete. The full Phase 0 exit criterion still needs a physical TigerBuilder connection test. Phase 1's production transport integration is also still open.
+- `:race:test :app:assembleDebug` succeeds (174 JVM tests). The app was installed and opened on the Pixel 8 emulator during the baseline audit; screenshot: `artifacts/screenshots/phase1-baseline.png`.
+- Phase 1's transport-neutral callback contract is `EarbudTransport` in `race/`. Production `SppLink`, `DemoBuds`, and fake transports implement that same byte boundary. `BudsSession` remains the one production protocol/session owner and now serializes each request together with its matched response; it retains chip verification, the outgoing guard, matched replies, persistent-setting read-back, and reconnect refresh behavior.
+- The unused parallel `EarbudSessionManager` queue was removed. No second queue was placed in front of `BudsSession`; `SppLink` retains its existing guarded socket write queue and reconnect logic. The BES GATT path remains read-only and separate.
+- Fake-transport tests cover request serialization and response matching, chip verification before an approved write, persistent-setting read-back, write failure and timeout handling, and reconnect re-identification. These are JVM/simulator checks, not physical-device evidence.
+- Phase 0's source/design audit and emulator validation are complete. Physical TigerBuilder connection/reconnect testing remains open. Huilian/HR Android hardware behavior and BES integration remain unverified; no UI or site-driven product flow was changed in this increment.
 
 ## Android structure audit
 
 - `app`: Compose UI, Android Bluetooth lifecycle/permissions, `SppLink`, read-only `BesGatt`, widgets and Quick Settings.
 - `race`: plain JVM protocol/session layer, outgoing guard, parsing, simulator and fixture-driven tests.
-- `BudsSession` already serializes protocol requests, pairs replies, refreshes state, and blocks writes before chip verification. Phase 1 adds a transport-neutral boundary while preserving this mature Airoha session.
+- `BudsSession` serializes protocol requests, pairs replies, refreshes state, and blocks writes before chip verification. `EarbudTransport` is the byte callback boundary around that existing session, rather than a second command manager.
 - Current normal FlyEQ control uses Classic RFCOMM/SPP. The one BLE GATT path is a guarded, read-only BES probe and is not yet unified with the RACE session.
-- Profile and preset data is local. Existing diagnostics/log model includes raw frames in memory; the new shared event stream records direction, byte count and command tier only.
+- Profile and preset data is local. The existing diagnostics/log model is unchanged in this phase.
 
 ## iOS comparison
 

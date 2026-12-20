@@ -21,7 +21,7 @@ import io.github.janhurn9400.flyeq.race.HR
 import io.github.janhurn9400.flyeq.race.Bluetrum
 import io.github.janhurn9400.flyeq.race.Huilian
 import io.github.janhurn9400.flyeq.race.OutgoingGuard
-import io.github.janhurn9400.flyeq.race.RaceTransport
+import io.github.janhurn9400.flyeq.race.EarbudTransport
 import io.github.janhurn9400.flyeq.race.TransportException
 import io.github.janhurn9400.flyeq.race.UnknownDevice
 import kotlinx.coroutines.CoroutineScope
@@ -50,7 +50,7 @@ import java.util.UUID
  * The control channel is exclusive: while Flycc holds it, connecting fails.
  */
 @SuppressLint("MissingPermission")
-class SppLink(private val context: Context, private val scope: CoroutineScope) : RaceTransport {
+class SppLink(private val context: Context, private val scope: CoroutineScope) : EarbudTransport {
 
     sealed interface State {
         data object Idle : State
@@ -71,7 +71,7 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
     val state: StateFlow<State> = _state.asStateFlow()
 
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
-    private var listener: RaceTransport.Listener? = null
+    private var listener: EarbudTransport.Listener? = null
     @Volatile private var socket: BluetoothSocket? = null
     /** Address of the buds on the RACE channel right now (memory only; for the HR check). */
     @Volatile var connectedAddress: String? = null
@@ -87,7 +87,7 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
 
     override val isReady: Boolean get() = socket?.isConnected == true && _state.value is State.Ready
 
-    override fun attach(listener: RaceTransport.Listener) {
+    override fun attach(listener: EarbudTransport.Listener) {
         this.listener = listener
     }
 

@@ -15,8 +15,8 @@ class DemoBuds(
     var chipName: String = "AB1571AM_Earbuds",
     /** Further NVKEY values (key → data), e.g. the factory curves. Unknown keys answer one 00 byte. */
     var nvkeys: Map<Int, ByteArray> = emptyMap(),
-) : RaceTransport {
-    private var listener: RaceTransport.Listener? = null
+) : EarbudTransport {
+    private var listener: EarbudTransport.Listener? = null
     override var isReady = true
         private set
 
@@ -86,7 +86,7 @@ class DemoBuds(
         }
     }
 
-    override fun attach(listener: RaceTransport.Listener) {
+    override fun attach(listener: EarbudTransport.Listener) {
         this.listener = listener
     }
 
