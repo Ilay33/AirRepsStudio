@@ -7,7 +7,7 @@
 | Huilian | Protocol/session support in shared JVM race module and simulator coverage | StarFun framing/LFSR, controls/EQ/OTA | Same web protocol with iOS wrapper | Existing code inventory; Android hardware validation remains open |
 | HR/BullSuper | Shared HR codecs/probes in race module; app support varies by flow | AT over SPP and broad controls | Same Studio UI in iOS wrapper | Protocol source exists in FlyEQ baseline; integration/hardware validation open |
 | BLE | BES GATT read-only probe, explicitly hardware-unverified | Experimental BLE paths; some untested on hardware | Browser BLE pathways | Kept read-only; common transport adapter not yet wired to it |
-| EQ and sound | EQ, profiles, Personal Tuning, Find My Sound, share/import, widget | 10-band EQ, presets/share codes, Sound Check Lab | Same Studio features | FlyEQ features retained; Studio Sound Check Lab not ported |
+| EQ and sound | EQ, profiles, Personal Tuning, Find My Sound, share/import, widget | 10-band EQ, presets/share codes, Sound Check Lab | Same Studio features | EQ tab retained and restyled with an active-preset/curve hero; existing `AIRREPS-EQ1:` import preview is compatible; Sound Check Lab remains unported |
 | Identity/diagnostics | Device info, guarded logs and diagnostics | Identity, serial, QC, NVKEY lab | Same Studio components and some iOS-specific presentation | Not ported; dangerous/persistent writes remain disabled |
 | Firmware | Out of scope; no flash or erase | TigerBuilder and experimental Huilian flashing | Firmware UI present | Not enabled |
 | Design | FlyEQ Material 3 Expressive / Aura | Dark neutral studio, coral primary, teal accent, chipset color coding | Studio interface inside native shell | Actual CSS tokens documented in `DESIGN_TOKENS.md`; full Compose restyle pending |
@@ -32,3 +32,10 @@
 ## iOS comparison
 
 AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README calls it WIP and explicitly says it borrowed FlyEQ code. The web `src/` protocol/UI closely tracks Studio. The native `ios/` shell and its platform presentation are unique reference material. No Swift or iOS shell code was copied into Android.
+
+## EQ tab increment
+
+- Reused FlyEQ's production EQ selection, editor, preset slots, import/share, gallery, and Find My Sound flows. Added an active preset/curve summary and applied the approved AirReps-iOS teal/black palette around the retained screen.
+- The existing `race/EQTextImport.kt` supports Studio's `AIRREPS-EQ1:` Base64 JSON share-code format; it is previewed before any save or device operation. Existing `EQTextImportTest` fixtures cover that format. No Studio EQ encoder or protocol writes were added in this increment.
+- For custom EQ, the curve is calculated from the existing local filters. For stock EQ, the app only draws a curve if the connected device reports supported response data; it does not fabricate one in demo/disconnected states.
+- Verified by `:race:test` and `:app:assembleDebug`; screenshot: `artifacts/screenshots/eq-studio.png` (debug simulator, no Bluetooth traffic). Physical EQ writes remain unverified.

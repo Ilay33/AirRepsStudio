@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TextButton
@@ -164,6 +165,49 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                item(key = "studio-eq-curve") {
+                    val selectedName: String
+                    val selectedResponse: List<Double>?
+                    when (val selected = choice) {
+                        is AppModel.Choice.Preset -> {
+                            selectedName = model.presetName(selected.preset, buds)
+                            selectedResponse = curves[selected.preset]?.responseDB(miniFreqs)?.toList()
+                        }
+                        is AppModel.Choice.Custom -> {
+                            val eq = custom.firstOrNull { it.id == selected.id }
+                            selectedName = eq?.name ?: stringResource(R.string.section_on_buds)
+                            selectedResponse = eq?.let { AirohaPEQ.responseDB(it.bands, miniFreqs).toList() }
+                        }
+                        is AppModel.Choice.Slot -> {
+                            selectedName = stringResource(R.string.section_on_buds)
+                            selectedResponse = buds.customEQ?.let { AirohaPEQ.responseDB(it, miniFreqs).toList() }
+                        }
+                        null -> {
+                            selectedName = stringResource(R.string.section_stock_eq)
+                            selectedResponse = null
+                        }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                            .background(StudioDesign.card)
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Now playing", color = StudioDesign.secondary, style = MaterialTheme.typography.labelMedium)
+                                Text(selectedName, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            }
+                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = StudioDesign.accent, modifier = Modifier.size(24.dp))
+                        }
+                        if (selectedResponse != null) {
+                            StudioEqCurve(selectedResponse, Modifier.fillMaxWidth().height(78.dp))
+                        } else {
+                            Text("Curve data appears when the device reports a supported preset.", color = StudioDesign.secondary,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 item {
                     Section(stringResource(R.string.section_stock_eq)) {
                         Column(Modifier.padding(vertical = 4.dp)) {
@@ -483,6 +527,22 @@ private fun PresetRow(
             },
     ) {
         Text(title, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+@Composable
+private fun StudioEqCurve(response: List<Double>, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        if (response.size < 2) return@Canvas
+        val mid = size.height / 2f
+        drawLine(StudioDesign.border, Offset(0f, mid), Offset(size.width, mid), 1.dp.toPx())
+        val path = Path()
+        response.forEachIndexed { index, db ->
+            val x = size.width * index / (response.size - 1)
+            val y = mid - (db.coerceIn(-12.0, 12.0) / 24.0 * size.height).toFloat()
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, StudioDesign.accent, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

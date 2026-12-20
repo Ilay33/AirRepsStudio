@@ -19,7 +19,7 @@ reported as live-site verification.
 | Disconnected home | Implemented, initial visual pass | Connect uses the existing app start/permission flow. Show all devices opens Android Bluetooth settings. Copy and safety notes are adapted from the iOS visual reference; confirm exact site terminology/flow after live access. |
 | Connected Controls | Implemented, initial visual pass | Displays session-provided device and battery state, supported noise modes, and driver-provided EQ presets. Generic earbud artwork is drawn locally. |
 | Native visual system | Implemented, initial visual pass | Compose colors, aura, rounded mark, rings, capsules, and floating navigation follow iOS v0.1.0. Details are in `DESIGN_TOKENS.md`. |
-| EQ | Existing feature retained | Existing FlyEQ EQ screen is available from the EQ tab. Studio share-code/Sound Check Lab parity remains open. |
+| EQ | Existing engine wired and restyled | Presets, custom filters, slots, edit/share/import/gallery, and Find My Sound use the retained FlyEQ engine. The screen now has a teal active-EQ/response-curve summary. Existing import preview accepts Studio `AIRREPS-EQ1:` codes; Sound Check Lab remains open. |
 | Find My Buds | Unavailable unless already supported | Current Android Airoha driver does not expose a verified find command; the screen reports unavailable and sends no command. |
 | Identity and Advanced | Existing settings/About paths mapped | Full Studio identity, serial, QC, NVKEY, and diagnostics features remain unported or guarded. |
 | Connection/chipset detection | Partial | TigerBuilder/Airoha production flow uses `EarbudTransport` through `SppLink`; `BudsSession` remains the sole protocol/request owner. Huilian/HR Android integration and physical validation remain open. BES GATT stays read-only and separate. |
@@ -37,7 +37,7 @@ reported as live-site verification.
    physical hardware; BES GATT remains read-only pending evidence.
 4. Integrate Huilian and HR without adding a second protocol queue, with
    hardware validation.
-5. Port Sound Check Lab and Studio EQ share-code compatibility.
+5. Port Sound Check Lab; validate Studio share-code compatibility against current site/repository examples when accessible (the parser and preview already exist in the Android foundation).
 6. Add identity/diagnostics only behind read-before-write verification and
    command allowlists.
 7. Add firmware flashing last.
@@ -49,3 +49,7 @@ disconnected and debug-simulated connected states. These are Android layout
 checks against the iOS visual reference; they do not represent hardware
 verification. The connected screenshot uses the app's existing debug simulator
 and does not send Bluetooth traffic.
+
+## EQ tab increment
+
+The first EQ pass keeps the proven engine and flows, adds the active-preset/curve summary, and applies the AirReps-iOS teal/black palette to the retained Compose screen. Custom response curves are calculated from local filter settings. A stock curve is shown only when the device supplies supported response data; placeholder/demo data does not claim a measured curve. `AIRREPS-EQ1:` share-code parsing and preview were already present and are covered by shared fixture tests. No protocol/session behavior changed. Screenshot: `artifacts/screenshots/eq-studio.png`. Build/test was emulator/simulator validation only; physical EQ writes are unverified. Live site access remains unverified.

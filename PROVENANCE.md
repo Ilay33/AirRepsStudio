@@ -18,6 +18,8 @@ The Phase 1 increment adapts FlyEQ's existing transport seam in `race/src/main/k
 
 The visual increment adds `ui/StudioDesign.kt` and `ui/StudioScreens.kt` and adapts `ui/HomeScreen.kt`. It independently recreates the palette, aura-like disconnected background, rounded waveform mark, battery rings, capsule controls, and floating tab navigation described by AirReps-iOS v0.1.0's `NativeUI.swift` / `Aura.swift`. The Controls screen uses the exact source artwork below. No Swift, product logic, or protocol code is copied. Product terminology and feature availability continue to follow the AirReps Studio repository; live website access remains unverified. `DESIGN_TOKENS.md` and `SITE_PARITY.md` document the split.
 
+The EQ tab increment adds the `StudioPalette` bridge in `ui/StudioDesign.kt` and an active preset/curve summary in `ui/EqualizerScreen.kt`, preserving the existing FlyEQ EQ engine and callbacks. The `AIRREPS-EQ1:` import format was already implemented by FlyEQ's `race/EQTextImport.kt`; the format definition is corroborated by AirReps Studio's `src/lib/peq.ts` at the pinned Studio commit above. No Studio source was copied, and no protocol behavior or write permissions changed. The active custom curve uses the existing local filters; a stock curve is displayed only when device-reported data exists. `FEATURE_PARITY.md` and `SITE_PARITY.md` record this increment and its hardware-unverified status.
+
 ### Reused Controls artwork
 
 The connected Controls screen uses the exact assets selected by `DeviceArtwork.forModel` for Pro-named devices in AirReps-iOS v0.1.0:

@@ -266,9 +266,11 @@ private fun Page(
             AnimatedContent(tab, transitionSpec = { fadeIn(scheme.fastEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()) }, label = "tab") { current ->
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
                     Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onFindMyBuds = {}, padding = padding)
-                    Tab.EQ -> EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
-                        onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
-                        onFindSound = { openTask("sound") }, onGallery = { open("gallery") })
+                    Tab.EQ -> StudioPalette {
+                        EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
+                            onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
+                            onFindSound = { openTask("sound") }, onGallery = { open("gallery") })
+                    }
                     Tab.IDENTITY -> SettingsPageScreen(model, SettingsPage.ABOUT, onBack = { onTab(0) }, onShowLog = showLog,
                         onScanTransfer = { open("scan:transfer") })
                     Tab.ADVANCED -> SettingsScreen(model, padding, onShowLog = showLog,
