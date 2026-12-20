@@ -22,7 +22,7 @@ reported as live-site verification.
 | EQ | Existing engine wired and restyled | Presets, custom filters, slots, edit/share/import/gallery, and Find My Sound use the retained FlyEQ engine. The screen now has a teal active-EQ/response-curve summary. Existing import preview accepts Studio `AIRREPS-EQ1:` codes; Sound Check Lab remains open. |
 | Find My Buds | Unavailable unless already supported | Current Android Airoha driver does not expose a verified find command; the screen reports unavailable and sends no command. |
 | Identity | Read-only first pass | Device/model/chip/firmware/build and access tier when reported, read-only diagnostic export, and packet log. Serial is explicitly unavailable because this driver has no verified serial read. Identity writes remain absent. |
-| Advanced | Existing settings path retained; dedicated diagnostics view next | Guarded settings still use existing `BudsSession` allowlists. No firmware flashing. |
+| Advanced | Existing guarded settings in the iOS palette, plus diagnostics export and packet-log entry | Diagnostics calls the existing read-only exporter; packet log opens the existing event view. Settings remain on existing `BudsSession` allowlists. No new commands or firmware flashing. |
 | Connection/chipset detection | Partial | TigerBuilder/Airoha production flow uses `EarbudTransport` through `SppLink`; `BudsSession` remains the sole protocol/request owner. Huilian/HR Android integration and physical validation remain open. BES GATT stays read-only and separate. |
 | Firmware | Missing / disabled | No flashing enabled. Add only after model/chip/checksum/battery/recovery safeguards and physical interruption testing. |
 | Widgets and Quick Settings | Existing baseline retained | Current screens were not changed to fabricate chipset-specific capability support. Restyle/verify after parity mapping. |
@@ -59,3 +59,7 @@ The first EQ pass keeps the proven engine and flows, adds the active-preset/curv
 ## Identity tab increment
 
 The Identity tab now presents device name/model/chip/firmware/build and command access as read-only metadata, and links to the existing diagnostic exporter and packet log. No serial query exists in the verified Android driver, so serial is labeled unavailable. There are no write controls. Screenshot: `artifacts/screenshots/identity-studio.png`, captured in debug simulation. Physical-device identity reads and site flow parity remain unverified.
+
+## Advanced tab increment
+
+The existing settings path is now presented within the approved iOS-derived palette. Its Diagnostics section links to the existing read-only diagnostic report and packet log. No protocol behavior or allowlists changed; firmware flashing remains absent. Screenshot: `artifacts/screenshots/advanced-studio.png`, captured in debug simulation. Live-site flow parity and physical-device behavior remain unverified.

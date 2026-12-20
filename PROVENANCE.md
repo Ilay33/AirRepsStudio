@@ -22,6 +22,8 @@ The EQ tab increment adds the `StudioPalette` bridge in `ui/StudioDesign.kt` and
 
 The Identity increment adds a Compose read-only metadata/diagnostics screen in `ui/StudioScreens.kt` and routes the Identity tab to it in `ui/HomeScreen.kt`. Device, chipset, firmware, build and access data come from existing FlyEQ `AppModel`/`BudsState` reads; the export button calls the existing read-only `makeDiagnostics()` implementation and packet log route. The UI explicitly reports serial as unavailable because no verified serial read is exposed by the Android driver. It adds no protocol commands and no identity writes. The layout uses the established iOS visual reference while identity/diagnostic feature terminology remains tied to the pinned Studio product reference. Emulator screenshot: `artifacts/screenshots/identity-studio.png`; physical reads remain unverified.
 
+The Advanced increment routes the retained `SettingsScreen` and settings subpages through the existing `StudioPalette`, and adds a Diagnostics section to the settings screen. It calls the existing read-only `makeDiagnostics()` exporter when connected and opens the existing packet log route. These are FlyEQ foundation paths styled with the approved AirReps-iOS visual reference; no protocol source or commands were added, and the AirReps Studio repository remains the feature/flow reference. Existing write allowlists and `BudsSession` ownership are unchanged. Screenshot: `artifacts/screenshots/advanced-studio.png`; emulator-only, with physical behavior unverified.
+
 ### Reused Controls artwork
 
 The connected Controls screen uses the exact assets selected by `DeviceArtwork.forModel` for Pro-named devices in AirReps-iOS v0.1.0:

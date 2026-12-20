@@ -46,3 +46,10 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - Kept diagnostics export on the existing read-only `makeDiagnostics()` path and exposed the current packet log. The driver does not provide a verified serial-number read, so the screen says unavailable; no guessed identity query or write was added.
 - The screen contains no identity mutation controls. Existing allowlists and session behavior are unchanged.
 - Verified with `:race:test :app:assembleDebug`; screenshot: `artifacts/screenshots/identity-studio.png` (debug simulator). Physical identity/serial availability remains unverified.
+
+## Advanced tab increment
+
+- Routed the retained settings screen and its settings subpages through the AirReps-iOS Compose palette without changing their existing control flows.
+- Added a Diagnostics section with the existing read-only diagnostic exporter and a packet-log link. The exporter remains available only when the session is ready; disconnected state explains the requirement.
+- No protocol commands, allowlists, reconnect logic, or read-back behavior changed. Firmware flashing remains disabled, and BES GATT remains separate/read-only.
+- Verified with `:race:test :app:assembleDebug`; screenshot: `artifacts/screenshots/advanced-studio.png` (debug simulator). The emulator did not use physical earbuds, so diagnostics and settings behavior are not hardware-verified.

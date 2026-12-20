@@ -148,6 +148,20 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
             modifier = Modifier.fillMaxSize(),
         ) {
             if (!buds.isReady) item { Footer(stringResource(R.string.not_connected_footer)) }
+            item {
+                Section("Diagnostics") {
+                    Column {
+                        if (buds.isReady) DiagnosticsRow(model, enabled = true)
+                        else Footer("Connect to export a read-only device report.")
+                        ListItem(
+                            onClick = onShowLog,
+                            leadingContent = { Icon(Icons.Rounded.Terminal, null) },
+                            supportingContent = { Text("View recent request, response and status events.") },
+                            colors = transparentItem(),
+                        ) { Text("Packet log") }
+                    }
+                }
+            }
             // Not an EQ: the result is worked into every EQ automatically, so it lives here.
             item { HearingSection(model, buds, onHearing, onFindSound) }
             val budsPages = listOf(SettingsPage.NOISE, SettingsPage.PLAYBACK, SettingsPage.CONTROLS, SettingsPage.SPATIAL, SettingsPage.MORE)

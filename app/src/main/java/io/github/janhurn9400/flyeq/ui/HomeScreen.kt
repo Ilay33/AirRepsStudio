@@ -212,8 +212,10 @@ private fun Page(
         page == "log" -> LogScreen(model, onBack = close)
         page == "battery" -> BatteryScreen(model, onBack = close)
         page == "gallery" -> io.github.janhurn9400.flyeq.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") })
-        page.startsWith("settings:") -> SettingsPageScreen(model, SettingsPage.valueOf(page.removePrefix("settings:")), onBack = close,
-            onShowLog = { open("log") }, onScanTransfer = { open("scan:transfer") })
+        page.startsWith("settings:") -> StudioPalette {
+            SettingsPageScreen(model, SettingsPage.valueOf(page.removePrefix("settings:")), onBack = close,
+                onShowLog = { open("log") }, onScanTransfer = { open("scan:transfer") })
+        }
         page.startsWith("eq:") || page.startsWith("new:") ->
             EQEditorScreen(model, page.substringAfter(':'), onBack = close, onShare = { open("share:$it") }, onFindSound = { openTask("sound") })
         page.startsWith("share:") -> ShareScreen(model, page.removePrefix("share:"), onBack = close)
@@ -272,10 +274,12 @@ private fun Page(
                             onFindSound = { openTask("sound") }, onGallery = { open("gallery") })
                     }
                     Tab.IDENTITY -> StudioPalette { StudioIdentityScreen(model, connection, padding, showLog) }
-                    Tab.ADVANCED -> SettingsScreen(model, padding, onShowLog = showLog,
-                        onOpen = { open("settings:${it.name}") },
-                        onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },
-                        onFindSound = { openTask("sound") })
+                    Tab.ADVANCED -> StudioPalette {
+                        SettingsScreen(model, padding, onShowLog = showLog,
+                            onOpen = { open("settings:${it.name}") },
+                            onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },
+                            onFindSound = { openTask("sound") })
+                    }
                 } }
             }
         }
