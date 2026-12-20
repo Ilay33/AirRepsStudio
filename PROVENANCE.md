@@ -20,6 +20,8 @@ The visual increment adds `ui/StudioDesign.kt` and `ui/StudioScreens.kt` and ada
 
 The EQ tab increment adds the `StudioPalette` bridge in `ui/StudioDesign.kt` and an active preset/curve summary in `ui/EqualizerScreen.kt`, preserving the existing FlyEQ EQ engine and callbacks. The `AIRREPS-EQ1:` import format was already implemented by FlyEQ's `race/EQTextImport.kt`; the format definition is corroborated by AirReps Studio's `src/lib/peq.ts` at the pinned Studio commit above. No Studio source was copied, and no protocol behavior or write permissions changed. The active custom curve uses the existing local filters; a stock curve is displayed only when device-reported data exists. `FEATURE_PARITY.md` and `SITE_PARITY.md` record this increment and its hardware-unverified status.
 
+The Identity increment adds a Compose read-only metadata/diagnostics screen in `ui/StudioScreens.kt` and routes the Identity tab to it in `ui/HomeScreen.kt`. Device, chipset, firmware, build and access data come from existing FlyEQ `AppModel`/`BudsState` reads; the export button calls the existing read-only `makeDiagnostics()` implementation and packet log route. The UI explicitly reports serial as unavailable because no verified serial read is exposed by the Android driver. It adds no protocol commands and no identity writes. The layout uses the established iOS visual reference while identity/diagnostic feature terminology remains tied to the pinned Studio product reference. Emulator screenshot: `artifacts/screenshots/identity-studio.png`; physical reads remain unverified.
+
 ### Reused Controls artwork
 
 The connected Controls screen uses the exact assets selected by `DeviceArtwork.forModel` for Pro-named devices in AirReps-iOS v0.1.0:

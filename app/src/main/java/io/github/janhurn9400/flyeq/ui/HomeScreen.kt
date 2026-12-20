@@ -271,8 +271,7 @@ private fun Page(
                             onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
                             onFindSound = { openTask("sound") }, onGallery = { open("gallery") })
                     }
-                    Tab.IDENTITY -> SettingsPageScreen(model, SettingsPage.ABOUT, onBack = { onTab(0) }, onShowLog = showLog,
-                        onScanTransfer = { open("scan:transfer") })
+                    Tab.IDENTITY -> StudioPalette { StudioIdentityScreen(model, connection, padding, showLog) }
                     Tab.ADVANCED -> SettingsScreen(model, padding, onShowLog = showLog,
                         onOpen = { open("settings:${it.name}") },
                         onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },

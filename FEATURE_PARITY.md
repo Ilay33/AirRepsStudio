@@ -8,7 +8,7 @@
 | HR/BullSuper | Shared HR codecs/probes in race module; app support varies by flow | AT over SPP and broad controls | Same Studio UI in iOS wrapper | Protocol source exists in FlyEQ baseline; integration/hardware validation open |
 | BLE | BES GATT read-only probe, explicitly hardware-unverified | Experimental BLE paths; some untested on hardware | Browser BLE pathways | Kept read-only; common transport adapter not yet wired to it |
 | EQ and sound | EQ, profiles, Personal Tuning, Find My Sound, share/import, widget | 10-band EQ, presets/share codes, Sound Check Lab | Same Studio features | EQ tab retained and restyled with an active-preset/curve hero; existing `AIRREPS-EQ1:` import preview is compatible; Sound Check Lab remains unported |
-| Identity/diagnostics | Device info, guarded logs and diagnostics | Identity, serial, QC, NVKEY lab | Same Studio components and some iOS-specific presentation | Not ported; dangerous/persistent writes remain disabled |
+| Identity/diagnostics | Device info, guarded logs and diagnostics | Identity, serial, QC, NVKEY lab | Same Studio components and some iOS-specific presentation | New read-only Identity summary shows reported device/model/chip/firmware/build and access level, plus existing diagnostics export and packet log. Serial/QC/NVKEY writes remain unavailable. |
 | Firmware | Out of scope; no flash or erase | TigerBuilder and experimental Huilian flashing | Firmware UI present | Not enabled |
 | Design | FlyEQ Material 3 Expressive / Aura | Dark neutral studio, coral primary, teal accent, chipset color coding | Studio interface inside native shell | Actual CSS tokens documented in `DESIGN_TOKENS.md`; full Compose restyle pending |
 
@@ -39,3 +39,10 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - The existing `race/EQTextImport.kt` supports Studio's `AIRREPS-EQ1:` Base64 JSON share-code format; it is previewed before any save or device operation. Existing `EQTextImportTest` fixtures cover that format. No Studio EQ encoder or protocol writes were added in this increment.
 - For custom EQ, the curve is calculated from the existing local filters. For stock EQ, the app only draws a curve if the connected device reports supported response data; it does not fabricate one in demo/disconnected states.
 - Verified by `:race:test` and `:app:assembleDebug`; screenshot: `artifacts/screenshots/eq-studio.png` (debug simulator, no Bluetooth traffic). Physical EQ writes remain unverified.
+
+## Identity tab increment
+
+- Replaced the About/settings landing page with a compact read-only device identity view in the AirReps-iOS palette. It displays the active connection name, community model selection/detection, RACE chip and firmware reads, build data when present, and current command access tier.
+- Kept diagnostics export on the existing read-only `makeDiagnostics()` path and exposed the current packet log. The driver does not provide a verified serial-number read, so the screen says unavailable; no guessed identity query or write was added.
+- The screen contains no identity mutation controls. Existing allowlists and session behavior are unchanged.
+- Verified with `:race:test :app:assembleDebug`; screenshot: `artifacts/screenshots/identity-studio.png` (debug simulator). Physical identity/serial availability remains unverified.

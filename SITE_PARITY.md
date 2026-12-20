@@ -21,7 +21,8 @@ reported as live-site verification.
 | Native visual system | Implemented, initial visual pass | Compose colors, aura, rounded mark, rings, capsules, and floating navigation follow iOS v0.1.0. Details are in `DESIGN_TOKENS.md`. |
 | EQ | Existing engine wired and restyled | Presets, custom filters, slots, edit/share/import/gallery, and Find My Sound use the retained FlyEQ engine. The screen now has a teal active-EQ/response-curve summary. Existing import preview accepts Studio `AIRREPS-EQ1:` codes; Sound Check Lab remains open. |
 | Find My Buds | Unavailable unless already supported | Current Android Airoha driver does not expose a verified find command; the screen reports unavailable and sends no command. |
-| Identity and Advanced | Existing settings/About paths mapped | Full Studio identity, serial, QC, NVKEY, and diagnostics features remain unported or guarded. |
+| Identity | Read-only first pass | Device/model/chip/firmware/build and access tier when reported, read-only diagnostic export, and packet log. Serial is explicitly unavailable because this driver has no verified serial read. Identity writes remain absent. |
+| Advanced | Existing settings path retained; dedicated diagnostics view next | Guarded settings still use existing `BudsSession` allowlists. No firmware flashing. |
 | Connection/chipset detection | Partial | TigerBuilder/Airoha production flow uses `EarbudTransport` through `SppLink`; `BudsSession` remains the sole protocol/request owner. Huilian/HR Android integration and physical validation remain open. BES GATT stays read-only and separate. |
 | Firmware | Missing / disabled | No flashing enabled. Add only after model/chip/checksum/battery/recovery safeguards and physical interruption testing. |
 | Widgets and Quick Settings | Existing baseline retained | Current screens were not changed to fabricate chipset-specific capability support. Restyle/verify after parity mapping. |
@@ -38,7 +39,8 @@ reported as live-site verification.
 4. Integrate Huilian and HR without adding a second protocol queue, with
    hardware validation.
 5. Port Sound Check Lab; validate Studio share-code compatibility against current site/repository examples when accessible (the parser and preview already exist in the Android foundation).
-6. Add identity/diagnostics only behind read-before-write verification and
+6. Expand identity/diagnostics only with verified read paths and keep any
+   persistent identity operation behind read-before-write verification and
    command allowlists.
 7. Add firmware flashing last.
 
@@ -53,3 +55,7 @@ and does not send Bluetooth traffic.
 ## EQ tab increment
 
 The first EQ pass keeps the proven engine and flows, adds the active-preset/curve summary, and applies the AirReps-iOS teal/black palette to the retained Compose screen. Custom response curves are calculated from local filter settings. A stock curve is shown only when the device supplies supported response data; placeholder/demo data does not claim a measured curve. `AIRREPS-EQ1:` share-code parsing and preview were already present and are covered by shared fixture tests. No protocol/session behavior changed. Screenshot: `artifacts/screenshots/eq-studio.png`. Build/test was emulator/simulator validation only; physical EQ writes are unverified. Live site access remains unverified.
+
+## Identity tab increment
+
+The Identity tab now presents device name/model/chip/firmware/build and command access as read-only metadata, and links to the existing diagnostic exporter and packet log. No serial query exists in the verified Android driver, so serial is labeled unavailable. There are no write controls. Screenshot: `artifacts/screenshots/identity-studio.png`, captured in debug simulation. Physical-device identity reads and site flow parity remain unverified.

@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Lock
@@ -35,10 +37,12 @@ import androidx.compose.material.icons.rounded.NoiseAware
 import androidx.compose.material.icons.rounded.NoiseControlOff
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.janhurn9400.flyeq.AppModel
 import io.github.janhurn9400.flyeq.Connection
 import io.github.janhurn9400.flyeq.R
@@ -244,6 +249,84 @@ internal fun StudioControlsScreen(
             Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = StudioDesign.secondary)
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+internal fun StudioIdentityScreen(model: AppModel, connection: Connection, padding: PaddingValues, onShowLog: () -> Unit) {
+    val buds by model.buds.collectAsStateWithLifecycle()
+    val connectedName = when (connection) {
+        is Connection.Ready -> connection.name
+        is Connection.Connecting -> connection.name
+        is Connection.Reconnecting -> connection.name
+        else -> null
+    }
+    val deviceModel = model.detectedModel()?.name
+    Column(
+        Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
+            .padding(bottom = padding.calculateBottomPadding()).verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        Text("Identity", Modifier.padding(top = 14.dp), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Read-only details reported by this device.", color = StudioDesign.secondary, fontSize = 14.sp)
+        StudioIdentityPanel("Device") {
+            StudioIdentityValue("Connection", if (buds.isReady) "Connected" else "Not connected")
+            StudioIdentityValue("Device name", connectedName ?: "Unavailable")
+            StudioIdentityValue("Model", deviceModel ?: "Not identified")
+            StudioIdentityValue("Chipset", buds.chip?.name ?: "Not read")
+            StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported")
+            buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue("Build", it) }
+            StudioIdentityValue("Serial number", "Unavailable from verified Android driver")
+        }
+        StudioIdentityPanel("Access") {
+            val access = when {
+                !buds.isReady -> "Read-only until connected"
+                buds.writeAccess.name == "VERIFIED" -> "Verified driver"
+                buds.writeAccess.name == "EXPERIMENTAL" -> "Experimental; writes restricted"
+                else -> "Read-only"
+            }
+            StudioIdentityValue("Command access", access)
+            Text("Identity changes and serial writes are not available here.", color = StudioDesign.secondary,
+                fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 7.dp))
+        }
+        StudioIdentityPanel("Read-only diagnostics") {
+            if (buds.isReady) DiagnosticsRow(model, enabled = true)
+            else Text("Connect to read a diagnostic snapshot.", color = StudioDesign.secondary, fontSize = 13.sp)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onShowLog)
+                    .padding(vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Terminal, null, tint = StudioDesign.accent)
+                Spacer(Modifier.width(11.dp))
+                Text("Open packet log", color = Color.White, fontSize = 14.sp)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun StudioIdentityPanel(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(StudioDesign.card)
+        .border(1.dp, StudioDesign.border, RoundedCornerShape(21.dp)).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (title == "Read-only diagnostics") Icons.Rounded.BugReport else Icons.Rounded.Badge,
+                null, tint = StudioDesign.accent, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(9.dp))
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(9.dp))
+        content()
+    }
+}
+
+@Composable
+private fun StudioIdentityValue(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+        Text(label, Modifier.weight(1f), color = StudioDesign.secondary, fontSize = 13.sp)
+        Text(value, Modifier.weight(1.15f), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.End)
     }
 }
 
