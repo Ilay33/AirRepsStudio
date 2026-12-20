@@ -1,0 +1,92 @@
+# FlyEQ for Android
+
+Native Android app (Kotlin, Jetpack Compose, Material 3 Expressive) with the same logic as the iOS/Mac app.
+Runs on Android 12 (API 31) and later.
+
+## Structure
+
+- `race/` – the RACE protocol as a plain Kotlin/JVM module, mirror of `RaceKit`: framing (`Frame.kt`), Flycc channel
+  (`Flycc.kt`), allowlist (`OutgoingGuard.kt`), Airoha PEQ library (`AirohaPeq.kt`, bit-exact against
+  `shared/fixtures/airoha-peq-vectors.json`, using `StrictMath` so JVM tests and phones compute the same bits),
+  slots (`PeqSlots.kt`), session (`Session.kt`) and demo buds.
+- `app/` – the Android app: RFCOMM link (`bt/SppLink.kt`), `AppModel` (ViewModel), Compose UI.
+
+## Connection
+
+Flycc for Android speaks RACE over **RFCOMM/SPP**, not GATT (HCI snoop 2026-12-05, `docs/protocol.md`).
+FlyEQ opens the Airoha SPP service `00000000-0000-0000-0099-AABBCCDDEEFF` on the buds that are already paired and
+connected for audio. No scan, no location permission, only "Nearby devices" (`BLUETOOTH_CONNECT`).
+
+In-app updates (`update/Updater.kt`): once a day (switch in Settings › Updates) the app reads the latest GitHub
+release, downloads `FlyEQ-<version>.apk`, verifies it against `SHA256SUMS.txt` and the installed app's signing
+certificate, and hands it to `PackageInstaller` (the user confirms). This is why the app has the `INTERNET` and
+`REQUEST_INSTALL_PACKAGES` permissions; nothing else goes online. Debug builds (`….flyeq.debug`, own key) only link to
+the release page.
+The channel is exclusive: Flycc must not be connected at the same time.
+
+Everything outgoing passes `OutgoingGuard` twice (session and socket).
+
+## Build and test
+
+```bash
+cd android
+./gradlew :race:test          # protocol tests against shared/fixtures
+./gradlew :app:assembleDebug  # app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Demo mode without Bluetooth (debug build only):
+
+```bash
+adb shell am start -n io.github.janhurn9400.flyeq.debug/io.github.janhurn9400.flyeq.MainActivity --ez demo true
+```
+
+The debug build has the package ID `io.github.janhurn9400.flyeq.debug` and can be installed next to a release.
+The debug log (terminal icon at the top right) shows every frame sent and received.
+
+## Release
+
+`scripts/release.sh` (repo root) builds the DMG, IPA and **APK** in one run. The version for all platforms comes from
+`FlyEQ/project.yml` (`MARKETING_VERSION` → `versionName`, `CURRENT_PROJECT_VERSION` → `versionCode`).
+
+Releases are signed with a dedicated release key that is **not** in the repo: `~/.android/flyeq-release.jks`
+(RSA 4096, alias `flyeq`, created 2026-12-05). `~/.android/flyeq-release.properties` points to it (alternatively
+`android/keystore.properties`, gitignored):
+
+```properties
+storeFile=/Users/<you>/.android/flyeq-release.jks
+storePassword=…
+keyAlias=flyeq
+keyPassword=…
+```
+
+Every version must be signed with the **same** key, otherwise Android will not install the update over the old app.
+So keep the keystore and the passwords safe (password manager, backup). Without the file,
+`./gradlew :app:assembleRelease` builds an unsigned APK and `release.sh` stops.
+
+SHA-256 of the signing certificate (to check a downloaded APK with `apksigner verify --print-certs`):
+
+```
+EE:14:3F:06:6B:5E:AB:2F:69:E2:7C:A4:24:45:A1:72:16:63:E1:BE:D1:19:7C:60:F6:79:2C:34:61:3C:17:F4
+```
+
+## Status
+
+1. ✅ Transport (RFCOMM), protocol module with tests, battery + noise control (+ ANC filter, Conversation Awareness,
+   low latency in the overview). **Checked on the buds 2026-12-05** (Android 16, AB1571AM): RFCOMM connects,
+   chip, battery, noise control and ANC filter read, switching with read-back without errors.
+2. ✅ Settings and factory presets
+3. ✅ Custom EQs (basic, 10 bands, parametric)
+4. ✅ Slots on the buds
+5. ✅ Sharing, import, transfer
+6. ✅ Polish: diagnostics export (read only, same JSON as iOS/Mac), GitHub link with version, language picker only from
+   Android 13 on (it crashed on Android 12), FlyEQ no longer offered as its own share target, lint without errors.
+   Release signing and APK in `scripts/release.sh`.
+7. ✅ Home screen widget (Glance) and Quick Settings tile for noise control (ANC → Transparency → Off).
+   A tap starts `BudsActionService` (foreground, `connectedDevice`, only for those few seconds), connects if needed,
+   switches through `AppModel` (allowlist, read-back) and then releases the channel again so Flycc can use it.
+   Exception: while an EQ plays only from the app (RAM), the connection stays open as before. Without the Bluetooth
+   permission, widget and tile open the app. `AppModel` now belongs to the process (`FlyEQApp`) instead of an
+   activity. Checked in the emulator (demo), not yet on real buds.
+
+Not on Android yet: guided function test.

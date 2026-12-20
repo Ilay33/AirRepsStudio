@@ -1,0 +1,20 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# signing material stays out of the repo
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+key.properties
+# local upstream reference clones; provenance is recorded in PROVENANCE.md
+references/
+.upstream-*/
+artifacts/
