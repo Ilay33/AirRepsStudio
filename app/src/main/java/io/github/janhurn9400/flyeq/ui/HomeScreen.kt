@@ -231,43 +231,24 @@ private fun Page(
                 onShowAllDevices = {
                     runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
                 },
+                selectedTab = tab,
+                onTab = onTab,
             )
         } else Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 25.dp, vertical = 7.dp).clip(CircleShape)
-                        .background(Color.White.copy(alpha = .09f)).border(1.dp, Color.White.copy(alpha = .12f), CircleShape)
-                        .padding(5.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Tab.entries.forEachIndexed { i, t ->
-                        val icon = when (t) {
-                            Tab.CONTROLS -> Icons.Rounded.Earbuds
-                            Tab.EQ -> Icons.Rounded.Equalizer
-                            Tab.IDENTITY -> Icons.Rounded.Badge
-                            Tab.ADVANCED -> Icons.Rounded.Tune
-                        }
-                        Column(
-                            Modifier.weight(1f).clip(CircleShape)
-                                .background(if (tab == i) StudioDesign.accent.copy(alpha = .78f) else Color.Transparent)
-                                .clickable { onTab(i) }.padding(vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(icon, contentDescription = t.title, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.height(2.dp))
-                            Text(t.title, color = Color.White, fontSize = 9.sp, maxLines = 1)
-                        }
-                    }
-                }
+                StudioTabBar(
+                    tab, onTab,
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 7.dp),
+                )
             },
         ) { padding ->
             val showLog = { open("log") }
             val scheme = MaterialTheme.motionScheme
             AnimatedContent(tab, transitionSpec = { fadeIn(scheme.fastEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()) }, label = "tab") { current ->
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
-                    Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onFindMyBuds = {}, padding = padding)
+                    Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onShowLog = showLog,
+                        onIdentity = { onTab(Tab.IDENTITY.ordinal) }, padding = padding)
                     Tab.EQ -> StudioPalette {
                         EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
                             onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },

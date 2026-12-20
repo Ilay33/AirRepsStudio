@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -25,12 +26,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoiseAware
@@ -38,14 +40,18 @@ import androidx.compose.material.icons.rounded.NoiseControlOff
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -59,6 +65,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.janhurn9400.flyeq.AppModel
 import io.github.janhurn9400.flyeq.Connection
@@ -72,54 +80,71 @@ internal fun DisconnectedStudioScreen(
     connection: Connection,
     onConnect: () -> Unit,
     onShowAllDevices: () -> Unit,
+    selectedTab: Int,
+    onTab: (Int) -> Unit,
 ) {
     val searching = connection is Connection.Connecting || connection is Connection.Reconnecting
     Box(
         Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(Color(0xFF092B32), Color(0xFF12333A), Color(0xFF402B31), Color(0xFF8C3F36)))
+            Brush.verticalGradient(listOf(Color(0xFF211615), Color(0xFF53302B), Color(0xFF263438), Color(0xFF12363B)))
         )
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(Color(0xFF0B8994).copy(alpha = .20f), size.width * .65f, Offset(size.width * .05f, size.height * .13f))
-            drawCircle(StudioDesign.coral.copy(alpha = .15f), size.width * .58f, Offset(size.width * .94f, size.height * .88f))
-            drawRect(Color.Black.copy(alpha = .18f))
+        Canvas(Modifier.fillMaxSize().blur(if (android.os.Build.VERSION.SDK_INT >= 31) 110.dp else 0.dp)) {
+            drawCircle(Color(0xFF142E2E).copy(alpha = .40f), size.width * .65f, Offset(size.width * .02f, size.height * .18f))
+            drawCircle(StudioDesign.coral.copy(alpha = .23f), size.width * .62f, Offset(size.width * .94f, size.height * .35f))
+            drawCircle(StudioDesign.accent.copy(alpha = .25f), size.width * .72f, Offset(size.width * .08f, size.height * .95f))
+            drawRect(Color(0xFF120F10).copy(alpha = .40f))
+        }
+        StudioGlassSurface(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 18.dp).size(48.dp)
+                .clip(CircleShape).clickable(onClick = onShowAllDevices),
+            CircleShape,
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Language, "Show all Bluetooth devices", Modifier.size(26.dp), tint = StudioDesign.accent)
+            }
         }
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 25.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
+                .padding(horizontal = 25.dp).padding(top = 44.dp, bottom = 112.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.weight(1f, fill = false).height(22.dp))
+            Spacer(Modifier.height(36.dp))
             Box(
                 Modifier.size(96.dp).clip(RoundedCornerShape(27.dp))
                     .background(Brush.linearGradient(listOf(StudioDesign.accent, Color(0xFF27515D), StudioDesign.coral)))
                     .border(1.dp, Color.White.copy(alpha = .32f), RoundedCornerShape(27.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Waves, null, Modifier.size(48.dp), tint = Color.White)
+                Icon(Icons.Rounded.GraphicEq, null, Modifier.size(48.dp), tint = Color.White)
             }
             Spacer(Modifier.height(22.dp))
             Text("AirReps Studio", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(7.dp))
             Text(
-                "Tune your earbuds over Bluetooth: battery, listening modes, EQ presets and device tools.",
+                "Tune your earbuds over Bluetooth LE: battery, noise control, EQ presets and live packet logs.",
                 color = StudioDesign.secondary, fontSize = 15.sp, lineHeight = 21.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp),
             )
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(32.dp))
             if (searching) {
                 Text("Searching for paired earbuds…", color = Color.White, fontSize = 14.sp)
                 Spacer(Modifier.height(14.dp))
             }
-            Spacer(Modifier.weight(1f, fill = true).height(30.dp))
-            SafetyNote(Icons.Rounded.Lock, "Only supported read and settings commands are sent. Firmware and flash memory stay untouched.")
-            Spacer(Modifier.height(12.dp))
-            SafetyNote(Icons.Rounded.Radio, "Your earbuds remain connected for audio; Studio uses a separate control channel.")
-            Spacer(Modifier.height(25.dp))
-            ActionPill("Connect earbuds", Icons.AutoMirrored.Rounded.BluetoothSearching, onConnect, primary = true, enabled = !searching)
+            Spacer(Modifier.height(96.dp))
+            SafetyNote(Icons.Rounded.Lock, "Only read and settings commands are sent — firmware and flash memory stay untouched.")
+            Spacer(Modifier.height(13.dp))
+            SafetyNote(Icons.Rounded.WifiTethering, "Your earbuds stay connected for audio; Studio uses an extra control channel.")
+            Spacer(Modifier.height(28.dp))
+            ActionPill("Connect earbuds", onConnect, primary = true, enabled = !searching)
             Spacer(Modifier.height(10.dp))
-            ActionPill("Show all devices", Icons.Rounded.Search, onShowAllDevices, primary = false, enabled = !searching)
+            ActionPill("Show all devices", onShowAllDevices, primary = false, enabled = !searching)
             Spacer(Modifier.height(20.dp))
         }
+        StudioTabBar(
+            selectedTab, onTab,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp),
+        )
     }
 }
 
@@ -132,17 +157,15 @@ private fun SafetyNote(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 }
 
 @Composable
-private fun ActionPill(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, primary: Boolean, enabled: Boolean) {
+private fun ActionPill(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean) {
     Row(
         Modifier.fillMaxWidth().height(54.dp).clip(CircleShape)
-            .background(if (primary) StudioDesign.accent else Color.White.copy(alpha = .08f))
-            .border(1.dp, Color.White.copy(alpha = if (primary) .12f else .22f), CircleShape)
+            .background(if (primary) StudioDesign.accent else StudioDesign.accent.copy(alpha = .22f))
+            .border(1.dp, Color.White.copy(alpha = if (primary) .12f else .14f), CircleShape)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(19.dp), tint = Color.White.copy(alpha = if (enabled) 1f else .55f))
-        Spacer(Modifier.width(10.dp))
-        Text(text, color = Color.White.copy(alpha = if (enabled) 1f else .55f), fontSize = 16.sp,
+        Text(text, color = (if (primary) Color.White else StudioDesign.accent).copy(alpha = if (enabled) 1f else .55f), fontSize = 17.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
@@ -152,7 +175,8 @@ internal fun StudioControlsScreen(
     model: AppModel,
     connection: Connection,
     buds: BudsState,
-    onFindMyBuds: () -> Unit,
+    onShowLog: () -> Unit,
+    onIdentity: () -> Unit,
     padding: PaddingValues,
 ) {
     val ready = buds.isReady && connection is Connection.Ready
@@ -164,13 +188,18 @@ internal fun StudioControlsScreen(
             .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("AirReps Studio", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Controls", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Row(Modifier.clip(CircleShape).background(StudioDesign.good.copy(alpha = .16f)).padding(horizontal = 11.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(StudioDesign.good))
-                Spacer(Modifier.width(7.dp))
-                Text(if (ready) "Connected" else "Connecting", color = StudioDesign.good, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            StudioGlassSurface(Modifier.width(128.dp), CircleShape) {
+                Row(Modifier.height(48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(StudioDesign.good))
+                    androidx.compose.material3.IconButton(onClick = onIdentity, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Rounded.Apps, "Device identity", tint = StudioDesign.accent)
+                    }
+                    androidx.compose.material3.IconButton(onClick = onShowLog, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Rounded.Language, "Open packet log", tint = StudioDesign.accent)
+                    }
+                }
             }
         }
         Text(profile, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -186,67 +215,76 @@ internal fun StudioControlsScreen(
         val supportedModes = model.noiseModes()
         val modes = listOf(NoiseControl.OFF, NoiseControl.TRANSPARENCY, NoiseControl.ADAPTIVE, NoiseControl.ANC)
             .filter { it in supportedModes }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(StudioDesign.card)
-                .border(1.dp, StudioDesign.border, RoundedCornerShape(22.dp)).padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            modes.forEach { mode ->
-                val selected = buds.noiseControl == mode
-                val label = when (mode) {
-                    NoiseControl.OFF -> "Off"
-                    NoiseControl.TRANSPARENCY -> "Transparency"
-                    NoiseControl.ADAPTIVE -> "Adaptive"
-                    NoiseControl.ANC -> "Noise\nCancellation"
-                }
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
-                        .background(if (selected) StudioDesign.accent.copy(alpha = .78f) else Color.Transparent)
-                        .clickable(enabled = AppModel.canWrite(buds), onClick = { model.setNoise(mode) })
-                        .padding(horizontal = 3.dp, vertical = 9.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(if (mode == NoiseControl.OFF) Icons.Rounded.NoiseControlOff else Icons.Rounded.NoiseAware, null,
-                        Modifier.size(18.dp), tint = Color.White.copy(alpha = if (selected) 1f else .76f))
-                    Text(label, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, minLines = 2)
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(5.dp).height(62.dp)) {
+                val selectedIndex = modes.indexOf(buds.noiseControl).coerceAtLeast(0)
+                val selectedAnim by animateFloatAsState(selectedIndex.toFloat(), spring(dampingRatio = .74f, stiffness = 390f), label = "mode-glass-pill")
+                val itemWidth = maxWidth / modes.size.coerceAtLeast(1)
+                Box(
+                    Modifier.offset { IntOffset((itemWidth.roundToPx() * selectedAnim).roundToInt(), 0) }
+                        .width(itemWidth).height(62.dp).clip(RoundedCornerShape(17.dp))
+                        .background(StudioDesign.glassFill.copy(alpha = .48f))
+                        .background(Brush.linearGradient(StudioDesign.rainbow))
+                        .border(1.dp, StudioDesign.glassHighlight, RoundedCornerShape(17.dp))
+                )
+                Row(Modifier.fillMaxSize()) {
+                    modes.forEach { mode ->
+                        val selected = buds.noiseControl == mode
+                        val label = when (mode) {
+                            NoiseControl.OFF -> "Off"
+                            NoiseControl.TRANSPARENCY -> "Transparency"
+                            NoiseControl.ADAPTIVE -> "Adaptive"
+                            NoiseControl.ANC -> "Noise\nCancellation"
+                        }
+                        Column(
+                            Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(17.dp))
+                                .clickable(enabled = AppModel.canWrite(buds), onClick = { model.setNoise(mode) })
+                                .padding(horizontal = 3.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(if (mode == NoiseControl.OFF) Icons.Rounded.NoiseControlOff else Icons.Rounded.NoiseAware, null,
+                                Modifier.size(18.dp), tint = Color.White.copy(alpha = if (selected) 1f else .76f))
+                            Text(label, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, minLines = 2)
+                        }
+                    }
                 }
             }
         }
         Spacer(Modifier.height(17.dp))
         SectionTitle("Equalizer")
         val presets = AppModel.availablePresets(buds)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(StudioDesign.card)
-            .border(1.dp, StudioDesign.border, RoundedCornerShape(22.dp))) {
-            presets.forEachIndexed { index, preset ->
-                val selected = buds.eqPreset == preset
-                Row(
-                    Modifier.fillMaxWidth().height(51.dp).clickable(enabled = AppModel.canWrite(buds), onClick = { model.setEQ(preset) })
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(if (selected) Icons.Rounded.Check else Icons.Rounded.GraphicEq, null, Modifier.size(19.dp),
-                        tint = if (selected) StudioDesign.accent else StudioDesign.secondary)
-                    Spacer(Modifier.width(13.dp))
-                    Text(preset.displayName, color = Color.White, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                    Spacer(Modifier.weight(1f))
-                    if (selected) Icon(Icons.Rounded.MusicNote, null, Modifier.size(16.dp), tint = StudioDesign.good)
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+            Column {
+                presets.forEachIndexed { index, preset ->
+                    val selected = buds.eqPreset == preset
+                    Row(
+                        Modifier.fillMaxWidth().height(51.dp).clickable(enabled = AppModel.canWrite(buds), onClick = { model.setEQ(preset) })
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(if (selected) Icons.Rounded.Check else Icons.Rounded.GraphicEq, null, Modifier.size(19.dp),
+                            tint = if (selected) StudioDesign.accent else StudioDesign.secondary)
+                        Spacer(Modifier.width(13.dp))
+                        Text(preset.displayName, color = Color.White, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                        Spacer(Modifier.weight(1f))
+                        if (selected) Icon(Icons.Rounded.MusicNote, null, Modifier.size(16.dp), tint = StudioDesign.good)
+                    }
+                    if (index != presets.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 48.dp).height(.5.dp).background(StudioDesign.border))
                 }
-                if (index != presets.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 48.dp).height(.5.dp).background(StudioDesign.border))
             }
         }
         Spacer(Modifier.height(15.dp))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(StudioDesign.card)
-                .border(1.dp, StudioDesign.border, RoundedCornerShape(19.dp)).padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Headphones, null, Modifier.size(22.dp), tint = StudioDesign.accent)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Find My Buds", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Not supported by this Android driver yet", color = StudioDesign.secondary, fontSize = 12.sp)
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(19.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Headphones, null, Modifier.size(22.dp), tint = StudioDesign.accent)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Find My Buds", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Not supported by this Android driver yet", color = StudioDesign.secondary, fontSize = 12.sp)
+                }
+                Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = StudioDesign.secondary)
             }
-            Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = StudioDesign.secondary)
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -309,16 +347,17 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
 
 @Composable
 private fun StudioIdentityPanel(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(StudioDesign.card)
-        .border(1.dp, StudioDesign.border, RoundedCornerShape(21.dp)).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (title == "Read-only diagnostics") Icons.Rounded.BugReport else Icons.Rounded.Badge,
-                null, tint = StudioDesign.accent, modifier = Modifier.size(19.dp))
-            Spacer(Modifier.width(9.dp))
-            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (title == "Read-only diagnostics") Icons.Rounded.BugReport else Icons.Rounded.Badge,
+                    null, tint = StudioDesign.accent, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(9.dp))
+            content()
         }
-        Spacer(Modifier.height(9.dp))
-        content()
     }
 }
 

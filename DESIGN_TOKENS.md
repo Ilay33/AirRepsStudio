@@ -39,12 +39,33 @@ and terminology; these tokens describe Android presentation only.
 - Bottom navigation is a floating rounded pill with Controls, EQ, Identity,
   and Advanced destinations.
 
+## Liquid Glass treatment
+
+- Shared glass fill: `#202124` at 54% opacity, with a 16dp soft shadow,
+  1dp white edge at 16%, and a second inner edge at 7%.
+- Specular sheen: white at 10.5% at the upper rim, fading through a 7% inner
+  glow to transparent; a restrained dark lower tint adds depth.
+- Selected tab and listening-mode pills use a translucent teal, violet, coral,
+  and warm-white edge tint. Their position follows a Compose spring
+  (`dampingRatio .76`, `stiffness 360` for tabs; `.74`, `390` for modes).
+- API 31+ applies Compose/Android `RenderEffect` blur to the soft tint and
+  atmospheric layers. Compose's public blur modifier does not sample arbitrary
+  sibling pixels as a true backdrop blur; the glass surfaces therefore use
+  translucent fills and specular layers for a stable appearance on all
+  supported Android versions. The expensive blur remains limited to decorative
+  layers behind the floating controls and screen aura.
+- The connected top tool capsule, mode selector, grouped cards, buttons, and
+  floating tab bar share these fill, edge, sheen, and shadow tokens. Text and
+  icons remain opaque for contrast, and interactive targets stay at least
+  48dp high.
+
 ## Screen treatment
 
-- Disconnected: layered dark teal-to-coral aura over a deep teal base, a centered
-  waveform mark, product title and short Bluetooth description, two concise
-  safety/feature notes, a filled Connect earbuds pill, and an outlined Show all
-  devices pill.
+- Disconnected: layered dark reddish-brown-to-teal aura, top-right globe action,
+  centered rounded-square teal-to-coral waveform mark, the supplied AirReps
+  Studio title and Bluetooth LE subtitle, two safety/feature notes, filled
+  Connect earbuds and darker teal Show all devices pills, and the floating
+  four-tab bar with Controls selected.
 - Connected Controls: black canvas; the exact AirReps-iOS v0.1.0 Pro-style
   earbuds and case SVG assets (reused under GPL-3.0), rasterized for Android;
   buds sit left and case right with the iOS 104:181 dp artwork widths and

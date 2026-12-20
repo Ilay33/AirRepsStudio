@@ -47,7 +47,10 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent.getStringExtra("demoName")?.let { DemoMode.name = it; DemoMode.screenshots = true }
         super.onCreate(savedInstanceState)
         // Debug: `--ez showSetup true` shows the first-launch setup again.
-        val showSetup = !Setup.isDone(this) || (BuildConfig.DEBUG && intent.getBooleanExtra("showSetup", false))
+        // AirReps Studio's disconnected landing page is the first launch
+        // surface. The setup remains available from Settings and can still be
+        // opened explicitly in debug builds for setup-flow review.
+        val showSetup = BuildConfig.DEBUG && intent.getBooleanExtra("showSetup", false)
         // The native screens are dark even when Android's system theme is light.
         val systemBars = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = systemBars, navigationBarStyle = systemBars)
