@@ -4,8 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -42,17 +45,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.flyeq.AppModel
 import io.github.janhurn9400.flyeq.Connection
+import io.github.janhurn9400.flyeq.R
 import io.github.janhurn9400.flyeq.race.BudsState
 import io.github.janhurn9400.flyeq.race.EQPreset
 import io.github.janhurn9400.flyeq.race.NoiseControl
@@ -171,12 +176,7 @@ internal fun StudioControlsScreen(
             buds.chip?.firmware?.takeIf { it.isNotBlank() }?.let { InfoChip("FW $it") }
         }
         Spacer(Modifier.height(16.dp))
-        DeviceArt(buds)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 15.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            BatteryRing("L", buds.battery?.left?.percent)
-            BatteryRing("CASE", buds.battery?.case?.percent)
-            BatteryRing("R", buds.battery?.right?.percent)
-        }
+        BatteryOverview(buds)
         SectionTitle("Listening Mode")
         val supportedModes = model.noiseModes()
         val modes = listOf(NoiseControl.OFF, NoiseControl.TRANSPARENCY, NoiseControl.ADAPTIVE, NoiseControl.ANC)
@@ -258,43 +258,43 @@ private fun SectionTitle(title: String) {
     Text(title, Modifier.padding(start = 2.dp, bottom = 9.dp), color = StudioDesign.secondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }
 
+/** Exact Pro-style source artwork and relative positions used by iOS BatteryOverview. */
 @Composable
-private fun DeviceArt(buds: BudsState) {
-    Box(Modifier.fillMaxWidth().height(155.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            // Draw in dp-scaled coordinates. Canvas coordinates are pixels, so
-            // raw small constants made the device illustration nearly invisible.
-            val unit = 1.dp.toPx()
-            val mid = size.width * .50f
-            val white = Color.White.copy(alpha = .91f)
-            // Generic earbud silhouettes and a charging case, avoiding branded product artwork.
-            val case = Path().apply {
-                moveTo(mid - 53f * unit, 66f * unit); quadraticTo(mid - 53f * unit, 47f * unit, mid - 34f * unit, 47f * unit)
-                lineTo(mid + 34f * unit, 47f * unit); quadraticTo(mid + 53f * unit, 47f * unit, mid + 53f * unit, 66f * unit)
-                lineTo(mid + 49f * unit, 105f * unit); quadraticTo(mid, 120f * unit, mid - 49f * unit, 105f * unit); close()
-            }
-            drawPath(case, Color.White.copy(alpha = .09f))
-            drawPath(case, StudioDesign.border, style = Stroke(1.4f * unit))
-            drawLine(StudioDesign.accent.copy(alpha = .85f), Offset(mid - 44f * unit, 71f * unit), Offset(mid + 44f * unit, 71f * unit), 1.4f * unit)
-            drawCircle(StudioDesign.accent.copy(alpha = .42f), 2.5f * unit, Offset(mid, 94f * unit))
-            drawCircle(white, 12f * unit, Offset(mid - 39f * unit, 24f * unit)); drawRoundRect(white, Offset(mid - 45f * unit, 32f * unit), androidx.compose.ui.geometry.Size(12f * unit, 36f * unit), androidx.compose.ui.geometry.CornerRadius(6f * unit))
-            drawCircle(white, 12f * unit, Offset(mid + 39f * unit, 24f * unit)); drawRoundRect(white, Offset(mid + 33f * unit, 32f * unit), androidx.compose.ui.geometry.Size(12f * unit, 36f * unit), androidx.compose.ui.geometry.CornerRadius(6f * unit))
-        }
-        Text("CONNECTED DEVICE", Modifier.align(Alignment.BottomCenter), color = StudioDesign.secondary, fontSize = 9.sp, letterSpacing = 1.5.sp)
+private fun BatteryOverview(buds: BudsState) {
+    val left = buds.battery?.left?.percent
+    val right = buds.battery?.right?.percent
+    val budsPercent = listOfNotNull(left, right).minOrNull()
+    val casePercent = buds.battery?.case?.percent
+    BoxWithConstraints(Modifier.fillMaxWidth().height(222.dp).padding(top = 18.dp)) {
+        val budsCenter = maxWidth * .25f - 9.dp
+        val caseCenter = maxWidth * .70f + 7.dp
+        Image(
+            painterResource(R.drawable.airpro_buds),
+            contentDescription = "AirPods Pro style earbuds",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.offset(x = budsCenter - 52.dp, y = 21.5.dp).size(width = 104.dp, height = 82.dp),
+        )
+        Image(
+            painterResource(R.drawable.airpro_case),
+            contentDescription = "AirPods Pro style charging case",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.offset(x = caseCenter - 90.35.dp, y = 0.dp).size(width = 180.7.dp, height = 125.dp),
+        )
+        BatteryUnit("Earbuds", budsPercent, Modifier.offset(x = budsCenter - 42.dp, y = 136.dp))
+        BatteryUnit("Case", casePercent, Modifier.offset(x = caseCenter - 42.dp, y = 136.dp))
     }
 }
 
 @Composable
-private fun BatteryRing(label: String, percent: Int?) {
-    Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(52.dp)) {
-            drawCircle(StudioDesign.capsule, style = Stroke(width = 3.dp.toPx()))
+private fun BatteryUnit(label: String, percent: Int?, modifier: Modifier = Modifier) {
+    Column(modifier.size(width = 84.dp, height = 86.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(46.dp)) {
+            drawCircle(Color(0xFF29292C), style = Stroke(width = 3.dp.toPx()))
             if (percent != null) drawArc(StudioDesign.good, -90f, 360f * percent.coerceIn(0, 100) / 100f, false,
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(percent?.let { "$it%" } ?: "–", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(label, color = StudioDesign.secondary, fontSize = 8.sp, letterSpacing = .5.sp)
-        }
+        Spacer(Modifier.height(4.dp))
+        Text(percent?.let { "$it%" } ?: "–", color = Color(0xFF9A9A9D), fontSize = 16.sp,
+            modifier = Modifier.semantics { contentDescription = "$label battery ${percent?.let { "$it percent" } ?: "unknown"}" })
     }
 }

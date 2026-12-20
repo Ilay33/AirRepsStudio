@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="121.5 223.5 757.0 553.0">
+  <defs>
+    <rect id="pro-case-shape" x="148" y="250" width="704" height="500" rx="176" ry="176" />
+    <clipPath id="pro-case-clip"><use href="#pro-case-shape" /></clipPath>
+    <rect id="pro-notch-shape" x="346" y="395" width="308" height="39" rx="19.5" ry="19.5" />
+    <clipPath id="pro-notch-clip"><use href="#pro-notch-shape" /></clipPath>
+  </defs>
+  <g clip-path="url(#pro-case-clip)">
+    <rect x="148" y="250" width="704" height="500" fill="#FEFEFE" />
+    <path d="M 148,548 C 148,658 228,700 326,700 L 674,700 C 772,700 852,658 852,548 L 852,750 L 148,750 Z" fill="#EEF0F5" />
+    <g clip-path="url(#pro-notch-clip)">
+      <rect x="346" y="414" width="308" height="20" fill="#EAEDF3" />
+      <rect x="346" y="395" width="308" height="19" fill="#E6E9F0" />
+      <rect x="346" y="395" width="308" height="5" fill="#DCE0E9" />
+    </g>
+    <line x1="148" y1="414" x2="852" y2="414" stroke="#C5C9D3" stroke-width="4.5" />
+    <circle cx="500" cy="499" r="6.5" fill="#05D559" />
+  </g>
+  <use href="#pro-case-shape" fill="none" stroke="#DCDFE6" stroke-width="5" />
+</svg>

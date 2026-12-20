@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | [FlyEQ](https://github.com/janhurn9400/FlyEQ) | `d00fd0277a78daca752c66247de2fcddeda5d75f` | GPL-3.0 | Android application foundation copied into this repository, including app UI, Bluetooth, EQ, Personal Tuning, Find My Sound, widget and Quick Settings. Preserve upstream copyright and license notices. |
 | [AirReps Studio](https://github.com/airpodsreplicas/airreps-studio) | `872b953fbfc76db5c73b30b204224bdcc3b018c2` | MIT | Read-only product/feature/flow reference. Existing repository CSS was inspected; website remains the product source of truth. No website implementation code or assets copied. |
-| [AirReps-iOS v0.1.0](https://github.com/wa019a/AirReps-iOS/releases/tag/v0.1.0) | `ac937d0cd7076ea47bfc0a361315ad4cc45d8fea` | GPL-3.0 | Read-only native visual reference. `ios/AirRepsStudio/NativeUI.swift` and `Aura.swift` informed the independently written Compose presentation; no Swift/product/protocol code, artwork, or assets copied. |
+| [AirReps-iOS v0.1.0](https://github.com/wa019a/AirReps-iOS/releases/tag/v0.1.0) | `ac937d0cd7076ea47bfc0a361315ad4cc45d8fea` | GPL-3.0 | Native visual reference. `NativeUI.swift` / `Aura.swift` inform the Compose presentation. The exact Pro-style bud and case artwork listed below is reused under this repository's GPL-3.0 license; no Swift, product logic, or protocol code is copied. |
 
 Local reference clones live under `references/FlyEQ`, `references/airreps-studio`, and `references/AirReps-iOS`. They are excluded from the app Git history; the commits above are the recorded upstream baselines.
 
@@ -16,7 +16,18 @@ The combined application is distributed under GPL-3.0 due to the FlyEQ Android f
 
 The Phase 1 increment adapts FlyEQ's existing transport seam in `race/src/main/kotlin/io/github/janhurn9400/flyeq/race/Session.kt` to the neutral `EarbudTransport` name, wires the existing production `SppLink` and simulator to it, and adds request/response transaction serialization inside `BudsSession`. It removes the unused duplicate `EarbudSessionManager` path; no protocol frames or write allowlists were ported or broadened. These changes derive from the FlyEQ Android foundation (GPL-3.0).
 
-The visual increment adds `ui/StudioDesign.kt` and `ui/StudioScreens.kt` and adapts `ui/HomeScreen.kt`. It independently recreates the palette, aura-like disconnected background, rounded waveform mark, battery rings, capsule controls, and floating tab navigation described by AirReps-iOS v0.1.0's `NativeUI.swift` / `Aura.swift`. It does not copy Swift code, product/protocol logic, Apple imagery, or upstream assets. Product terminology and feature availability continue to follow the AirReps Studio repository; live website access remains unverified. `DESIGN_TOKENS.md` and `SITE_PARITY.md` document the split.
+The visual increment adds `ui/StudioDesign.kt` and `ui/StudioScreens.kt` and adapts `ui/HomeScreen.kt`. It independently recreates the palette, aura-like disconnected background, rounded waveform mark, battery rings, capsule controls, and floating tab navigation described by AirReps-iOS v0.1.0's `NativeUI.swift` / `Aura.swift`. The Controls screen uses the exact source artwork below. No Swift, product logic, or protocol code is copied. Product terminology and feature availability continue to follow the AirReps Studio repository; live website access remains unverified. `DESIGN_TOKENS.md` and `SITE_PARITY.md` document the split.
+
+### Reused Controls artwork
+
+The connected Controls screen uses the exact assets selected by `DeviceArtwork.forModel` for Pro-named devices in AirReps-iOS v0.1.0:
+
+| Android resource | Original source at `ac937d0cd7076ea47bfc0a361315ad4cc45d8fea` | License |
+| --- | --- | --- |
+| `app/src/main/assets/provenance-artwork/airpro-buds.svg` → `app/src/main/res/drawable-nodpi/airpro_buds.png` | `ios/AirRepsStudio/Assets.xcassets/airpro-buds.imageset/airpro-buds.svg` | GPL-3.0, covered by the AirReps-iOS repository `LICENSE` |
+| `app/src/main/assets/provenance-artwork/airpro-case.svg` → `app/src/main/res/drawable-nodpi/airpro_case.png` | `ios/AirRepsStudio/Assets.xcassets/airpro-case.imageset/airpro-case.svg` | GPL-3.0, covered by the AirReps-iOS repository `LICENSE` |
+
+The SVGs are retained as the source copies; PNGs are rasterized versions for Android resources. Compose uses the iOS Controls proportions and placement: buds at 104×82 dp and case at 180.7×125 dp, centered near 25% and 70% of content width, with the buds/case battery rings beneath. Do not substitute unrelated model art for these assets.
 
 ## Phase 0/1 verification
 

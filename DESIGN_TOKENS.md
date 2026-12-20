@@ -31,8 +31,9 @@ and terminology; these tokens describe Android presentation only.
   or Apple product artwork is copied.
 - Primary buttons are 50pt high pills in the reference; Android keeps at least
   50dp height and 48dp touch targets.
-- Battery rings use a 52dp canvas with a 3dp stroke in Compose, grouped inside
-  68dp hit-area spacing for visibility and touch-friendly grouping.
+- Battery rings use a 46dp canvas with a 3dp stroke in Compose, matching the
+  compact green indicators in the iOS Controls screenshot. Bud and case charge
+  percentages sit directly below their respective rings.
 - Cards and segmented controls use generous capsule rounding, thin translucent
   white outlines, and restrained glass-like fills over black.
 - Bottom navigation is a floating rounded pill with Controls, EQ, Identity,
@@ -44,8 +45,10 @@ and terminology; these tokens describe Android presentation only.
   waveform mark, product title and short Bluetooth description, two concise
   safety/feature notes, a filled Connect earbuds pill, and an outlined Show all
   devices pill.
-- Connected Controls: black canvas; generic, locally drawn earbuds/case artwork;
-  green battery rings; a glassy Listening Mode selector; grouped EQ
+- Connected Controls: black canvas; the exact AirReps-iOS v0.1.0 Pro-style
+  earbuds and case SVG assets (reused under GPL-3.0), rasterized for Android;
+  buds sit left and case right with the iOS 104:181 dp artwork widths and
+  battery rings below; a glassy Listening Mode selector; grouped EQ
   preset rows with check/waveform marks; Find My Buds; and the floating tab pill.
 - Keep status and support claims tied to actual driver capabilities. Unsupported
   controls remain unavailable and must not send speculative protocol commands.
