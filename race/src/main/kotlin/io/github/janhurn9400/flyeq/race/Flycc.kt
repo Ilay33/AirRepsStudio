@@ -114,6 +114,8 @@ enum class BudsOption(val raw: Int, val logName: String) {
         }
 
     val isToggle: Boolean get() = this in setOf(WEAR_DETECTION, GAME_MODE, WIND_NOISE, CONVERSATION_AWARENESS)
+    /** True only when the firmware reports a value this app has verified for this option. */
+    fun supportsReportedValue(value: Int?): Boolean = value != null && value in values
     val onValue: Int? get() = if (isToggle) values[1] else null
     val offValue: Int? get() = if (isToggle) values[0] else null
 

@@ -74,3 +74,10 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - The Airoha/RACE battery model supplies all three values. Demo telemetry uses distinct L 95% (charging), R 81%, and case 63% so the separate mapping is visible in captures. Huilian/HR read-only probe results are not part of the active Controls state, so their values remain unknown there until a safe connected-state integration exists.
 - No protocol commands, writes, guards, or session behavior changed. Verified with `:race:test :app:assembleDebug`; emulator screenshot: `artifacts/screenshots/controls-battery.png`. Physical-device battery presentation remains unverified.
 
+## Controls completeness increment
+
+- Added capability-gated ANC filter, wind-noise reduction, wind sensitivity, conversation awareness, in-ear detection, left/right press sensitivity, press timing, end-call gesture, and head-tracking controls to the connected Controls screen.
+- All writes continue through `AppModel.setOption` and the existing `BudsSession` write path. The session retains command allowlisting, chip verification, serialized request ownership, read-before-write where required, and read-back verification. The UI disables options when the reported value is absent, a sentinel, or outside the supported range.
+- Head tracking is only exposed where the model capability map includes it. Hearing assistance remains the existing local Personal Tuning feature in Sound; no unverified earbud command was invented. Huilian/HR remain read-only and BES GATT remains separate/read-only.
+- Verified by `:race:test :app:assembleDebug`; emulator screenshot: `artifacts/screenshots/controls-completeness.png` (debug simulator). Physical feature behavior remains unverified.
+

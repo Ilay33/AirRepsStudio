@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoiseAware
@@ -76,6 +77,8 @@ import io.github.janhurn9400.flyeq.race.BudsState
 import io.github.janhurn9400.flyeq.race.BatteryIndicators
 import io.github.janhurn9400.flyeq.race.EQPreset
 import io.github.janhurn9400.flyeq.race.NoiseControl
+import io.github.janhurn9400.flyeq.race.BudsOption
+import io.github.janhurn9400.flyeq.race.ANCFilter
 
 @Composable
 internal fun DisconnectedStudioScreen(
@@ -253,6 +256,8 @@ internal fun StudioControlsScreen(
             }
         }
         Spacer(Modifier.height(17.dp))
+        StudioControlOptions(model, buds)
+        Spacer(Modifier.height(17.dp))
         SectionTitle("Equalizer")
         val presets = AppModel.availablePresets(buds)
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
@@ -289,6 +294,140 @@ internal fun StudioControlsScreen(
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Additional verified TigerBuilder controls. All writes return through BudsSession via AppModel. */
+@Composable
+private fun StudioControlOptions(model: AppModel, buds: BudsState) {
+    val settings = buds.settings
+    val shows = model::optionShown
+    fun current(option: BudsOption) = settings?.value(option)?.takeIf(option::supportsReportedValue)
+
+    if (shows(BudsOption.ANC_FILTER) || shows(BudsOption.WIND_NOISE) || shows(BudsOption.WIND_SENSITIVITY) ||
+        shows(BudsOption.CONVERSATION_AWARENESS)) {
+        SectionTitle("Noise & environment")
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
+                if (shows(BudsOption.ANC_FILTER)) {
+                    val value = current(BudsOption.ANC_FILTER)
+                    StudioCycleOption("ANC filter", value?.let { when (ANCFilter.of(it)) {
+                        ANCFilter.TRAFFIC -> "Traffic"; ANCFilter.INDOOR -> "Original"; ANCFilter.MEDITATION -> "Meditation"; null -> "Not reported"
+                    } } ?: "Not reported",
+                        value != null && model.optionWritable(BudsOption.ANC_FILTER, buds),
+                        value?.let { current -> ANCFilter.entries.indexOfFirst { it.raw == current } } ?: -1) {
+                        val choices = ANCFilter.entries.map { it.raw }
+                        val index = choices.indexOf(value)
+                        if (index >= 0) model.setOption(BudsOption.ANC_FILTER, choices[(index + 1) % choices.size])
+                    }
+                }
+                if (shows(BudsOption.WIND_NOISE)) StudioToggleOption(
+                    "Wind noise reduction", current(BudsOption.WIND_NOISE)?.let { it == BudsOption.WIND_NOISE.onValue },
+                    current(BudsOption.WIND_NOISE) != null && model.optionWritable(BudsOption.WIND_NOISE, buds),
+                ) { model.setOption(BudsOption.WIND_NOISE, if (current(BudsOption.WIND_NOISE) == BudsOption.WIND_NOISE.onValue) 0 else 1) }
+                if (shows(BudsOption.WIND_SENSITIVITY)) {
+                    val value = current(BudsOption.WIND_SENSITIVITY)
+                    StudioCycleOption("Wind sensitivity", value?.let { listOf("Low", "Medium", "High").getOrNull(it) } ?: "Not reported",
+                        value != null && model.optionWritable(BudsOption.WIND_SENSITIVITY, buds), value ?: -1) {
+                        if (value != null) model.setOption(BudsOption.WIND_SENSITIVITY, (value + 1) % 3)
+                    }
+                }
+                if (shows(BudsOption.CONVERSATION_AWARENESS)) StudioToggleOption(
+                    "Conversation awareness", current(BudsOption.CONVERSATION_AWARENESS)?.let { it == BudsOption.CONVERSATION_AWARENESS.onValue },
+                    current(BudsOption.CONVERSATION_AWARENESS) != null && model.optionWritable(BudsOption.CONVERSATION_AWARENESS, buds),
+                ) { model.setOption(BudsOption.CONVERSATION_AWARENESS,
+                    if (current(BudsOption.CONVERSATION_AWARENESS) == BudsOption.CONVERSATION_AWARENESS.onValue) 2 else 1) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+
+    val gestureOptions = listOf(BudsOption.WEAR_DETECTION, BudsOption.PRESS_SENSITIVITY_LEFT,
+        BudsOption.PRESS_SENSITIVITY_RIGHT, BudsOption.PRESS_TIMING, BudsOption.END_CALL)
+        .filter(shows)
+    if (gestureOptions.isNotEmpty()) {
+        SectionTitle("Gesture controls")
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
+                if (BudsOption.WEAR_DETECTION in gestureOptions) StudioToggleOption(
+                    "In-ear detection", current(BudsOption.WEAR_DETECTION)?.let { it == BudsOption.WEAR_DETECTION.onValue },
+                    current(BudsOption.WEAR_DETECTION) != null && model.optionWritable(BudsOption.WEAR_DETECTION, buds),
+                ) { model.setOption(BudsOption.WEAR_DETECTION, if (current(BudsOption.WEAR_DETECTION) == BudsOption.WEAR_DETECTION.onValue) 0 else 1) }
+                for (option in listOf(BudsOption.PRESS_SENSITIVITY_LEFT, BudsOption.PRESS_SENSITIVITY_RIGHT)) {
+                    if (option in gestureOptions) {
+                        val value = current(option)
+                        StudioCycleOption(option.logName, value?.let { "$it%" } ?: "Not reported",
+                            value != null && model.optionWritable(option, buds), value ?: -1) {
+                            if (value != null) model.setOption(option, if (value >= 100) 50 else value + 5)
+                        }
+                    }
+                }
+                if (BudsOption.PRESS_TIMING in gestureOptions) {
+                    val value = current(BudsOption.PRESS_TIMING)
+                    StudioCycleOption("Press timing", value?.let { "Speed ${(it and 0x0f) + 1} · Hold ${(it shr 4) + 1}" } ?: "Not reported",
+                        value != null && model.optionWritable(BudsOption.PRESS_TIMING, buds), value ?: -1) {
+                        if (value != null) {
+                            val choices = BudsOption.PRESS_TIMING.values
+                            val index = choices.indexOf(value)
+                            if (index >= 0) model.setOption(BudsOption.PRESS_TIMING, choices[(index + 1) % choices.size])
+                        }
+                    }
+                }
+                if (BudsOption.END_CALL in gestureOptions) {
+                    val value = current(BudsOption.END_CALL)
+                    StudioCycleOption("End call gesture", when (value) { 0 -> "Press once"; 1 -> "Press twice"; else -> "Not reported" },
+                        value != null && model.optionWritable(BudsOption.END_CALL, buds), value ?: -1) {
+                        if (value != null) model.setOption(BudsOption.END_CALL, 1 - value)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+
+    if (shows(BudsOption.HEAD_TRACKING)) {
+        SectionTitle("Spatial audio")
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
+                val value = current(BudsOption.HEAD_TRACKING)
+                StudioCycleOption("Head tracking", when (value) { 1 -> "Off"; 2 -> "Dynamic"; 3 -> "Fixed"; else -> "Not reported" },
+                    value != null && model.optionWritable(BudsOption.HEAD_TRACKING, buds), value ?: -1) {
+                    val choices = BudsOption.HEAD_TRACKING.values
+                    val index = choices.indexOf(value)
+                    if (index >= 0) model.setOption(BudsOption.HEAD_TRACKING, choices[(index + 1) % choices.size])
+                }
+                Text("Hearing assistance uses the Personal Tuning EQ in Sound.", color = StudioDesign.secondary,
+                    fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioToggleOption(title: String, on: Boolean?, enabled: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(54.dp).clickable(enabled = enabled, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+        Text(when (on) { true -> "On"; false -> "Off"; null -> "Not reported" },
+            color = if (on == true) StudioDesign.good else StudioDesign.secondary, fontSize = 13.sp)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(width = 38.dp, height = 23.dp).clip(CircleShape)
+            .background(if (on == true) StudioDesign.good.copy(alpha = .72f) else Color.White.copy(alpha = .14f))
+            .border(1.dp, StudioDesign.glassHighlight, CircleShape), contentAlignment = if (on == true) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.padding(3.dp).size(17.dp).clip(CircleShape).background(Color.White))
+        }
+    }
+}
+
+@Composable
+private fun StudioCycleOption(title: String, value: String, enabled: Boolean, valueKey: Int, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp))
+        .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = "$title: $value" },
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+        Text(value, color = if (enabled) StudioDesign.accent else StudioDesign.secondary, fontSize = 13.sp)
+        Spacer(Modifier.width(7.dp))
+        Icon(Icons.Rounded.Tune, null, Modifier.size(17.dp), tint = StudioDesign.secondary)
     }
 }
 

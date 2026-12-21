@@ -5,6 +5,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -66,5 +67,15 @@ class CloneModelsTest {
         assertEquals("""{"id":"unknown"}""", CloneModels.report("unknown").toString())
         assertEquals("""{"id":"unknown"}""", CloneModels.report("not-in-table").toString())
         assertEquals(listOf("eq", "touch"), CloneModels.model("tb-4-v2")!!.features)
+    }
+
+    @Test fun controlsRequireModelCapabilityAndVerifiedReportedValue() {
+        val max = CloneModels.model("tb-max-v3")!!
+        assertFalse(BudsOption.HEAD_TRACKING in max.options.orEmpty())
+        assertTrue(BudsOption.END_CALL in max.options.orEmpty())
+        assertTrue(BudsOption.HEAD_TRACKING.supportsReportedValue(1))
+        assertTrue(BudsOption.PRESS_SENSITIVITY_LEFT.supportsReportedValue(75))
+        assertFalse(BudsOption.PRESS_SENSITIVITY_LEFT.supportsReportedValue(0xFF))
+        assertFalse(BudsOption.HEAD_TRACKING.supportsReportedValue(0xFF))
     }
 }

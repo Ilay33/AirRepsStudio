@@ -76,3 +76,7 @@ Huilian and HR read probes now run through the shared `BudsSession` request mute
 
 The Sound Check Lab produces phone-local audio only: tone, left/right channel, log sweep, or noise; it does not measure earbud output or issue Bluetooth commands. Its safe-gain and logarithmic sweep math follows the pinned Studio browser implementation. EQ export supports the repository's `AIRREPS-EQ1:` JSON/Base64 form in addition to FlyEQ's format. An emulator capture is at `artifacts/screenshots/soundcheck-lab.png`. Physical calibration and live-site comparison remain open.
 
+## Controls completeness increment
+
+The connected Controls screen now presents the guarded Airoha settings for ANC filter, wind reduction/sensitivity, conversation awareness, wear detection, press sensitivity/timing, end-call action, and supported head tracking. Selection is capability-gated and requires a recognized current setting; unsupported sentinels remain dimmed. Each action still runs through `BudsSession` for its allowlist, chip verification, serialized transaction, and read-back checks. Screenshot: `artifacts/screenshots/controls-completeness.png`. Android emulator validation passed; physical-device behavior and live-site comparison remain unverified. Huilian/HR remain read-only.
+
