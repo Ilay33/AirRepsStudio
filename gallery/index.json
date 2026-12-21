@@ -1,0 +1,107 @@
+{
+ "format": "flyeq-gallery",
+ "version": 1,
+ "_comment": "FlyEQ preset gallery. Add presets with tools/gallery_add.py; format in shared/preset-format.md (Gallery).",
+ "presets": [
+  {
+   "id": "v7-tb-balanced",
+   "added": "2026-12-18",
+   "github": "zwan9303",
+   "description": "Balanced",
+   "preset": {
+    "base": 0,
+    "chip": "AB157x",
+    "device": "Pro 3 V7 TB",
+    "format": "flyeq-preset",
+    "gains": [
+     3,
+     3,
+     2,
+     1,
+     0,
+     1,
+     2,
+     2,
+     3,
+     3
+    ],
+    "mode": "graphic",
+    "model": "tb-pro3-v7",
+    "name": "V7 TB Balanced",
+    "theme": 1,
+    "tuning": "ea6ff13f",
+    "version": 1,
+    "author": "zwan9303"
+   }
+  },
+  {
+   "id": "eq-von-den-earbuds-1",
+   "added": "2026-12-18",
+   "github": "Linde612",
+   "description": "Bassy Rock",
+   "preset": {
+    "bands": [
+     {
+      "frequency": 45,
+      "gain": 3.1,
+      "q": 3
+     },
+     {
+      "frequency": 75,
+      "gain": 4.6,
+      "q": 0.5
+     },
+     {
+      "frequency": 150,
+      "gain": -3.1,
+      "q": 1.5
+     },
+     {
+      "frequency": 250,
+      "gain": -3.2,
+      "q": 2
+     },
+     {
+      "frequency": 450,
+      "gain": -3.2,
+      "q": 1
+     },
+     {
+      "frequency": 2500,
+      "gain": -2.7,
+      "q": 2
+     },
+     {
+      "frequency": 9400,
+      "gain": 3,
+      "q": 1
+     },
+     {
+      "frequency": 6000,
+      "gain": -1,
+      "q": 1
+     },
+     {
+      "frequency": 12000,
+      "gain": 2.7,
+      "q": 2
+     },
+     {
+      "frequency": 16000,
+      "gain": 1,
+      "q": 0.8
+     }
+    ],
+    "chip": "AB157x",
+    "device": "Pro 3 V7 TB",
+    "format": "flyeq-preset",
+    "mode": "parametric",
+    "model": "tb-pro3-v7",
+    "name": "EQ von den Earbuds 1",
+    "theme": 4,
+    "version": 1,
+    "author": "Linde612"
+   }
+  }
+ ]
+}
