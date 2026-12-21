@@ -2,6 +2,15 @@ package io.github.janhurn9400.flyeq.widget
 
 import io.github.janhurn9400.flyeq.race.Level
 
+/** Keep the last separately reported readings available to the widget while the app reconnects. */
+internal fun WidgetSnapshot.withLastKnownBattery(previous: WidgetSnapshot): WidgetSnapshot =
+    if (connected) this else copy(
+        left = previous.left,
+        right = previous.right,
+        case = previous.case,
+        noise = noise ?: previous.noise,
+    )
+
 /** Compact but explicit battery presentation shared by the home widget and Quick Settings tile. */
 internal fun widgetBatterySummary(left: Level?, right: Level?, case: Level?): String =
     listOf("L ${batteryValue(left)}", "R ${batteryValue(right)}", "Case ${batteryValue(case)}")

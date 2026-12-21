@@ -26,7 +26,7 @@ reported as live-site verification.
 | Widget and Quick Settings | Implemented with Android system-surface limits | Glance widget and tile now present independent L/R/case battery values (unknown remains a dash), last-known offline readings, and AirReps Studio styling. The widget keeps EQ curve/preset actions; the tile keeps guarded noise-mode cycling. Launcher/SystemUI host rendering prevents in-app live backdrop blur. Emulator capture: `artifacts/screenshots/widget-quick-settings.png`. |
 | Connection/chipset detection | Partial, read-only probes | TigerBuilder/Airoha production flow uses `EarbudTransport` through `SppLink`; `BudsSession` remains the sole protocol/request owner. Huilian's read-only probe is gated by positive SPP and AAP identifiers; HR requires a guarded status response containing `CB=`. Neither family has normal controls enabled, and both remain hardware-unverified. BES GATT stays read-only and separate. |
 | Firmware | Missing / disabled | No flashing enabled. Add only after model/chip/checksum/battery/recovery safeguards and physical interruption testing. |
-| Widgets and Quick Settings | Existing baseline retained | Current screens were not changed to fabricate chipset-specific capability support. Restyle/verify after parity mapping. |
+| Reconnect/background | Partial, app-resume and system action coverage | `SppLink` listens for adapter and audio-profile events and retries with bounded backoff; activity resume restarts it after process recreation. Widget/tile actions use the existing short connected-device foreground service. No persistent always-on service is promised. Emulator-only verification; Xiaomi and physical-earbud behavior remain unverified. |
 
 ## Remaining parity work
 

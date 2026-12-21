@@ -1,10 +1,40 @@
 package io.github.janhurn9400.flyeq.widget
 
 import io.github.janhurn9400.flyeq.race.Level
+import io.github.janhurn9400.flyeq.race.NoiseControl
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WidgetBatterySummaryTest {
+    @Test fun disconnectedSnapshotRestoresIndependentLastKnownReadings() {
+        val previous = WidgetSnapshot(
+            connected = true,
+            left = Level(95, true),
+            right = Level(81, false),
+            case = Level(63, false),
+            noise = NoiseControl.ANC,
+        )
+
+        val restored = WidgetSnapshot(connected = false).withLastKnownBattery(previous)
+
+        assertEquals(false, restored.connected)
+        assertEquals(Level(95, true), restored.left)
+        assertEquals(Level(81, false), restored.right)
+        assertEquals(Level(63, false), restored.case)
+        assertEquals(NoiseControl.ANC, restored.noise)
+    }
+
+    @Test fun connectedSnapshotUsesCurrentPerPartReadings() {
+        val previous = WidgetSnapshot(left = Level(95, false), right = Level(81, false), case = Level(63, false))
+        val current = WidgetSnapshot(connected = true, left = Level(92, false), right = null, case = Level(62, true))
+
+        val shown = current.withLastKnownBattery(previous)
+
+        assertEquals(Level(92, false), shown.left)
+        assertEquals(null, shown.right)
+        assertEquals(Level(62, true), shown.case)
+    }
+
     @Test fun keepsLeftRightAndCaseDistinctAndMarksChargingPart() {
         assertEquals(
             "L 95%⚡ · R 81% · Case 63%",

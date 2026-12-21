@@ -88,3 +88,10 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - Android launcher widgets and SystemUI tiles are hosted/rendered by the system and cannot apply app-side live Compose backdrop blur. The native surfaces use the app palette, gradient, and edge treatment; floating in-app glass controls are unaffected.
 - Verified by `:app:testDebugUnitTest :race:test :app:assembleDebug`; emulator screenshot: `artifacts/screenshots/widget-quick-settings.png`. No physical battery telemetry was available; displayed simulator or unknown data is not claimed as hardware verified.
 
+## Reconnect and state restoration increment
+
+- Tightened the existing `SppLink` reconnect loop: adapter-on events clear stale ACL-down markers, then the existing audio-profile candidate filter decides which already-connected device may be tried. No paired-but-disconnected device is paged and no scan was added.
+- Extracted the bounded retry delay into the race module and tested exponential growth, the 15-second cap, and reset after a successful link. `BudsSession` still owns protocol reconnect reset/refresh and re-verification.
+- Reconnect is started idempotently when the app activity resumes, including after Android recreates the app process. The widget/tile snapshot keeps last-known independent battery/noise values with `connected=false`; tests verify that saved data restores without presenting it as live. Widget/tile actions retain the existing short connected-device foreground service. A persistent background service was not added because the app does not promise an always-on connection.
+- Verified with `:race:test :app:testDebugUnitTest :app:assembleDebug`; emulator captures after simulator relaunch: `artifacts/screenshots/reconnect-state-restored.png` and `artifacts/screenshots/reconnect-after-app-restart.png`. Real Bluetooth toggle, Xiaomi process policy, and physical-earbud reconnect remain hardware-unverified.
+

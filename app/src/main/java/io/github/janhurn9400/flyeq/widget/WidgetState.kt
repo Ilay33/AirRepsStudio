@@ -127,10 +127,8 @@ object WidgetState {
     suspend fun update(context: Context) {
         val model = context.applicationContext.let { (it as io.github.janhurn9400.flyeq.FlyEQApp).model }
         val now = of(model)
-        // Without a connection keep the last known battery and noise mode (shown as not connected).
-        val shown = if (now.connected) now else load(context).let { old ->
-            now.copy(left = old.left, right = old.right, case = old.case, noise = old.noise)
-        }
+        // Keep last-known readings while disconnected; the UI marks the connection separately.
+        val shown = now.withLastKnownBattery(load(context))
         context.getSharedPreferences(PREFS, 0).edit().putString(KEY, shown.json()).apply()
         (flow(context) as MutableStateFlow).value = shown
         runCatching { FlyEQWidget().updateAll(context) }

@@ -22,6 +22,7 @@ import io.github.janhurn9400.flyeq.race.OutgoingGuard
 import io.github.janhurn9400.flyeq.race.EarbudTransport
 import io.github.janhurn9400.flyeq.race.ReadOnlyProtocolChannel
 import io.github.janhurn9400.flyeq.race.ReadOnlyProtocolChannelProvider
+import io.github.janhurn9400.flyeq.race.ReconnectBackoff
 import io.github.janhurn9400.flyeq.race.TransportException
 import io.github.janhurn9400.flyeq.race.UnknownDevice
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +116,13 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
             when (intent.action) {
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> device?.let { linkDown += it.address }
                 BluetoothDevice.ACTION_ACL_CONNECTED -> device?.let { linkDown -= it.address }
+                BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                    // ACL disconnect events can arrive while Bluetooth is turning off. On the next explicit
+                    // adapter-on event, let the normal audio-profile candidate filter decide what is connected.
+                    if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_ON) {
+                        linkDown.clear()
+                    }
+                }
             }
             poke.trySend(Unit)
         }
@@ -173,7 +181,7 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     private suspend fun run() {
-        var backoff = 2_000L
+        val backoff = ReconnectBackoff()
         while (scope.isActive) {
             val adapter = adapter ?: run { _state.value = State.Unsupported; return }
             if (!hasPermission()) { _state.value = State.NoPermission; waitForPoke(null); continue }
@@ -196,11 +204,10 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
             if (connected == null) {
                 val last = (_state.value as? State.Connecting)?.name
                 _state.value = if (last != null) State.Disconnected(last) else State.Searching
-                waitForPoke(backoff)
-                backoff = (backoff * 2).coerceAtMost(15_000)
+                waitForPoke(backoff.nextDelayMillis())
                 continue
             }
-            backoff = 2_000L
+            backoff.reset()
             val (device, s) = connected
             val name = displayName(device)
             socket = s
