@@ -95,3 +95,7 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - Reconnect is started idempotently when the app activity resumes, including after Android recreates the app process. The widget/tile snapshot keeps last-known independent battery/noise values with `connected=false`; tests verify that saved data restores without presenting it as live. Widget/tile actions retain the existing short connected-device foreground service. A persistent background service was not added because the app does not promise an always-on connection.
 - Verified with `:race:test :app:testDebugUnitTest :app:assembleDebug`; emulator captures after simulator relaunch: `artifacts/screenshots/reconnect-state-restored.png` and `artifacts/screenshots/reconnect-after-app-restart.png`. Real Bluetooth toggle, Xiaomi process policy, and physical-earbud reconnect remain hardware-unverified.
 
+
+## Advanced diagnostics increment
+
+Advanced packet diagnostics now support live text search, All/TX/RX/INFO filtering, and system share export. Export redacts labeled serial/MAC values and standalone Bluetooth addresses and omits raw packet bytes. The read-only session summary reports connection phase, chip identity, write-access state, and retained event count without exposing the paired device name. Empty and no-match states are explicit. `PacketLogExportTest` verifies redaction and raw-byte omission. Emulator screenshot: `artifacts/screenshots/advanced-diagnostics-log.png`; no physical-device logs were used.

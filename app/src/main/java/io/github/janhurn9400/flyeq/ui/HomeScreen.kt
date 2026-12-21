@@ -213,7 +213,7 @@ private fun Page(
     val connection by model.connection.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     when {
-        page == "log" -> LogScreen(model, onBack = close)
+        page == "log" -> StudioPalette { LogScreen(model, onBack = close) }
         page == "battery" -> BatteryScreen(model, onBack = close)
         page == "gallery" -> io.github.janhurn9400.flyeq.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") })
         page.startsWith("settings:") -> StudioPalette {

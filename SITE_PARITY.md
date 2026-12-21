@@ -81,3 +81,7 @@ The Sound Check Lab produces phone-local audio only: tone, left/right channel, l
 
 The connected Controls screen now presents the guarded Airoha settings for ANC filter, wind reduction/sensitivity, conversation awareness, wear detection, press sensitivity/timing, end-call action, and supported head tracking. Selection is capability-gated and requires a recognized current setting; unsupported sentinels remain dimmed. Each action still runs through `BudsSession` for its allowlist, chip verification, serialized transaction, and read-back checks. Screenshot: `artifacts/screenshots/controls-completeness.png`. Android emulator validation passed; physical-device behavior and live-site comparison remain unverified. Huilian/HR remain read-only.
 
+
+## Advanced diagnostics increment
+
+The Advanced packet log now has event-direction filters, case-insensitive search over redacted text, and a share/export action. Its session summary is read-only and hides the device name. Export omits packet bytes and masks labeled serial/address fields plus standalone Bluetooth addresses. The screen is based on the repository’s event-log/diagnostic purpose; exact live-site presentation could not be independently verified. Emulator screenshot: `artifacts/screenshots/advanced-diagnostics-log.png`.
