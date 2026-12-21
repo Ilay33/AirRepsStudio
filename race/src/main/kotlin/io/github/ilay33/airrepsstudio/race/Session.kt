@@ -819,17 +819,68 @@ class BudsSession(
     }
 
     /** Sends [frame] and waits for the first message that [match]es. Must run on [scope]'s thread. */
-    suspend fun request(frame: ByteArray, timeoutMillis: Long? = null, match: (FlyccMessage) -> Boolean): FlyccMessage {
-        return requestLock.withLock {
-            val waiter = Waiter(match, CompletableDeferred())
-            waiters += waiter
-            try {
-                send(frame)
-                withTimeout(timeoutMillis ?: requestTimeoutMillis) { waiter.result.await() }
-            } catch (_: TimeoutCancellationException) {
-                throw BudsError.Timeout
-            } finally {
-                waiters.remove(waiter)
+    suspend fun request(frame: ByteArray, timeoutMillis: Long? = null, match: (FlyccMessage) -> Boolean): FlyccMessage =
+        requestLock.withLock { requestLocked(frame, timeoutMillis, match) }
+
+    private suspend fun requestLocked(frame: ByteArray, timeoutMillis: Long?, match: (FlyccMessage) -> Boolean): FlyccMessage {
+        val waiter = Waiter(match, CompletableDeferred())
+        waiters += waiter
+        try {
+            send(frame)
+            return withTimeout(timeoutMillis ?: requestTimeoutMillis) { waiter.result.await() }
+        } catch (_: TimeoutCancellationException) {
+            throw BudsError.Timeout
+        } finally {
+            waiters.remove(waiter)
+        }
+    }
+
+    /**
+     * Flashes a verified AB157x TWS FOTA package to both buds ([FotaFlash]).
+     * Holds the request lock for the whole update and pauses the keep-alive,
+     * so no settings read can interleave with FOTA frames.
+     */
+    suspend fun flashFirmware(data: ByteArray, onProgress: (FotaProgress) -> Unit): FotaPackageInfo {
+        checkWritable()
+        val s = _state.value
+        val chip = s.chip ?: throw BudsError.UnverifiedChip("unknown")
+        if (!chip.isVerified) throw BudsError.UnverifiedChip(chip.shortName)
+        if (!s.isReady) throw BudsError.NotConnected
+        val battery = s.battery
+        fun level(percent: Int?) = percent?.takeIf { it in 1..100 }
+        keepAlive?.cancel(); keepAlive = null
+        try {
+            return requestLock.withLock {
+                val channel = object : FotaChannel {
+                    override val connected: Boolean get() = _state.value.isReady
+                    override suspend fun request(
+                        frame: ByteArray, timeoutMillis: Long, match: (RacePacket) -> Boolean,
+                    ): RacePacket {
+                        val msg = requestLocked(frame, timeoutMillis) {
+                            it is FlyccMessage.Other && match(it.packet)
+                        }
+                        return (msg as FlyccMessage.Other).packet
+                    }
+                    override fun send(frame: ByteArray) = this@BudsSession.send(frame)
+                    override fun commitRejection(): Int? = unsolicited
+                        .map { it.message }.filterIsInstance<FlyccMessage.Other>()
+                        .lastOrNull { it.packet.id == 0x1C11 && it.packet.payload.isNotEmpty() && it.packet.payload.u8(0) != 0 }
+                        ?.packet?.payload?.u8(0)
+                }
+                FotaFlash(channel, onProgress).flash(
+                    data, chip.firmware,
+                    level(battery?.left?.percent), level(battery?.right?.percent),
+                )
+            }
+        } finally {
+            if (_state.value.isReady && keepAliveMillis > 0) {
+                keepAlive = scope.launch {
+                    while (isActive) {
+                        delay(keepAliveMillis)
+                        if (!_state.value.isReady) return@launch
+                        runCatching { readSettings() }
+                    }
+                }
             }
         }
     }

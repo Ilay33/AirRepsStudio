@@ -52,17 +52,20 @@ sealed class RaceFrameError(message: String) : Exception(message) {
 
 object RaceFrame {
     const val START = 0x05
+    /** FOTA channel head FlyCC uses once a FOTA session has started. */
+    const val START_FOTA = 0x15
     const val HEADER_SIZE = 6
 
-    fun encode(type: RaceType, id: Int, payload: ByteArray = ByteArray(0)): ByteArray {
+    fun encode(type: RaceType, id: Int, payload: ByteArray = ByteArray(0), head: Int = START): ByteArray {
         val len = 2 + payload.size
         require(len <= 0xFFFF) { "payload too long" }
-        return bytesOf(START, type.raw, len and 0xFF, len shr 8, id and 0xFF, (id shr 8) and 0xFF) + payload
+        return bytesOf(head, type.raw, len and 0xFF, len shr 8, id and 0xFF, (id shr 8) and 0xFF) + payload
     }
 
     /** True if [b] starts with a plausible RACE header. */
     fun looksLikeRace(b: ByteArray): Boolean =
-        b.size >= HEADER_SIZE && b.u8(0) == START && RaceType.of(b.u8(1)) != null && length(b) >= 2
+        b.size >= HEADER_SIZE && (b.u8(0) == START || b.u8(0) == START_FOTA) &&
+            RaceType.of(b.u8(1)) != null && length(b) >= 2
 
     /** Decodes exactly one complete frame. */
     fun decode(b: ByteArray): RacePacket {
@@ -104,9 +107,10 @@ class RaceStream {
         }
         buffer += chunk
         while (buffer.isNotEmpty()) {
-            if (buffer.u8(0) != RaceFrame.START) {
+            if (buffer.u8(0) != RaceFrame.START && buffer.u8(0) != RaceFrame.START_FOTA) {
                 var next = 1
-                while (next < buffer.size && buffer.u8(next) != RaceFrame.START) next++
+                while (next < buffer.size && buffer.u8(next) != RaceFrame.START &&
+                    buffer.u8(next) != RaceFrame.START_FOTA) next++
                 out += StreamItem.Junk(buffer.copyOfRange(0, next))
                 buffer = buffer.copyOfRange(next, buffer.size)
                 continue

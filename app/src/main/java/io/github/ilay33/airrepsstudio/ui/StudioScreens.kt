@@ -85,6 +85,7 @@ import io.github.ilay33.airrepsstudio.race.EQPreset
 import io.github.ilay33.airrepsstudio.race.NoiseControl
 import io.github.ilay33.airrepsstudio.race.BudsOption
 import io.github.ilay33.airrepsstudio.race.ANCFilter
+import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
 import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,6 +95,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,14 +136,10 @@ internal fun DisconnectedStudioScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(36.dp))
-            Box(
-                Modifier.size(96.dp).clip(RoundedCornerShape(27.dp))
-                    .background(Brush.linearGradient(listOf(StudioDesign.accent, Color(0xFF27515D), StudioDesign.coral)))
-                    .border(1.dp, Color.White.copy(alpha = .32f), RoundedCornerShape(27.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.GraphicEq, null, Modifier.size(48.dp), tint = Color.White)
-            }
+            Image(
+                painterResource(R.drawable.studio_icon), null,
+                Modifier.size(96.dp).clip(RoundedCornerShape(27.dp)),
+            )
             Spacer(Modifier.height(22.dp))
             Text("AirReps Studio", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(7.dp))
@@ -379,7 +377,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
         Spacer(Modifier.height(14.dp))
     }
 
-    val gestureOptions = listOf(BudsOption.WEAR_DETECTION, BudsOption.PRESS_SENSITIVITY_LEFT,
+    val gestureOptions = listOf(BudsOption.WEAR_DETECTION, BudsOption.GAME_MODE, BudsOption.PRESS_SENSITIVITY_LEFT,
         BudsOption.PRESS_SENSITIVITY_RIGHT, BudsOption.PRESS_TIMING, BudsOption.END_CALL)
         .filter(shows)
     if (gestureOptions.isNotEmpty()) {
@@ -390,6 +388,10 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                     "In-ear detection", current(BudsOption.WEAR_DETECTION)?.let { it == BudsOption.WEAR_DETECTION.onValue },
                     current(BudsOption.WEAR_DETECTION) != null && model.optionWritable(BudsOption.WEAR_DETECTION, buds),
                 ) { model.setOption(BudsOption.WEAR_DETECTION, if (current(BudsOption.WEAR_DETECTION) == BudsOption.WEAR_DETECTION.onValue) 0 else 1) }
+                if (BudsOption.GAME_MODE in gestureOptions) StudioToggleOption(
+                    "Game mode", current(BudsOption.GAME_MODE)?.let { it == BudsOption.GAME_MODE.onValue },
+                    current(BudsOption.GAME_MODE) != null && model.optionWritable(BudsOption.GAME_MODE, buds),
+                ) { model.setOption(BudsOption.GAME_MODE, if (current(BudsOption.GAME_MODE) == BudsOption.GAME_MODE.onValue) 0 else 1) }
                 for (option in listOf(BudsOption.PRESS_SENSITIVITY_LEFT, BudsOption.PRESS_SENSITIVITY_RIGHT)) {
                     if (option in gestureOptions) {
                         val value = current(option)
@@ -547,15 +549,16 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
             StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported")
             StudioIdentityValue("Project", FirmwareFileVerify.extractProjectCode(buds.chip?.firmware) ?: "Unknown")
         }
-        StudioIdentityPanel("Included packages") {
-            BundledFirmwarePanel(buds.chip?.firmware)
+        StudioIdentityPanel("Packages") {
+            FirmwareCatalogPanel(model, buds.chip?.firmware)
         }
         StudioIdentityPanel("Verify a package") {
             FirmwareVerifyPanel(buds.chip?.firmware)
         }
         StudioIdentityPanel("Flashing") {
-            Text("Flashing and iOS popup restore are not enabled yet. " +
-                "They unlock only after package verification, battery and recovery safeguards are in place.",
+            Text("Install a verified package from the list above. Flashing checks the package " +
+                "SHA-256, target chip and project, both batteries, and reads back both buds before committing. " +
+                "iOS popup restore is not enabled yet.",
                 color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
@@ -613,7 +616,7 @@ private fun FirmwareReportView(r: FirmwareFileVerify.Report) {
         Spacer(Modifier.height(6.dp))
         val (text, color) = when (r.verdict) {
             FirmwareFileVerify.Verdict.MATCH ->
-                "Project matches these earbuds. Flashing is not enabled yet." to StudioDesign.good
+                "Project matches these earbuds." to StudioDesign.good
             FirmwareFileVerify.Verdict.MISMATCH ->
                 "Wrong project for these earbuds — do not flash this file." to Color(0xFFF2555A)
             FirmwareFileVerify.Verdict.UNKNOWN_DEVICE ->
@@ -626,48 +629,190 @@ private fun FirmwareReportView(r: FirmwareFileVerify.Report) {
         Text(text, color = color, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
-/** Firmware packages bundled in the app (assets/firmware), tap to verify. */
+/** All-model package catalog; downloads on demand, caches, then verifies. */
 @Composable
-private fun BundledFirmwarePanel(deviceFirmware: String?) {
+private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var report by remember { mutableStateOf<FirmwareFileVerify.Report?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
-    val names = remember {
-        runCatching { context.assets.list("firmware")?.sorted().orEmpty() }.getOrDefault(emptyList())
+    var error by remember { mutableStateOf<String?>(null) }
+    var selectedModel by remember { mutableStateOf<String?>(null) }
+    var catalogNames by remember { mutableStateOf(FirmwareCatalog.packages) }
+    var catalogLive by remember { mutableStateOf(false) }
+    // Always check the Studio repo for new packages; fall back to the built-in list offline.
+    LaunchedEffect(Unit) {
+        val live = withContext(Dispatchers.IO) {
+            runCatching {
+                val text = java.net.URL(
+                    "https://api.github.com/repos/airpodsreplicas/airreps-studio/contents/public/firmware"
+                ).openStream().bufferedReader().readText()
+                Regex("\"name\"\\s*:\\s*\"([^\"]+\\.(?:bin|up))\"")
+                    .findAll(text).map { it.groupValues[1] }.toList().sorted()
+            }.getOrNull()
+        }
+        if (!live.isNullOrEmpty()) {
+            catalogNames = live
+            catalogLive = true
+        }
     }
-    if (names.isEmpty()) {
-        Text("No packages included.", color = StudioDesign.secondary, fontSize = 13.sp)
-        return
+    var confirmInstall by remember { mutableStateOf<String?>(null) }
+    var flashProgress by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.FotaProgress?>(null) }
+    var flashError by remember { mutableStateOf<String?>(null) }
+    var flashDone by remember { mutableStateOf(false) }
+    val deviceProject = FirmwareFileVerify.extractProjectCode(deviceFirmware)
+    // Model groups like the Studio site's model picker, mapped to package projects.
+    // Newest models first, like the Studio site's model list.
+    val models = listOf(
+        "My earbuds" to setOfNotNull(deviceProject),
+        "Pro 3 V7 TB" to setOf("S865"),
+        "Pro 2 V5.3 TB" to setOf("S705"),
+        "Pro 2 V5.2 TB" to setOf("S505"),
+        "AirPods 4 V3 TB" to setOf("S605"),
+        "AirPods 4 V2 TB" to setOf("S62", "S65"),
+        "AirPods 3 V1E TB" to setOf("S45"),
+        "AirPods 2 V3E TB" to setOf("S235"),
+        "Max V3 / V2 TB" to setOf("H20", "H230", "H23", "H25"),
+        "Pro 2 HR" to setOf("HR"),
+        "Huilian" to setOf("HUILIAN"),
+        "All" to emptySet(),
+    )
+    val activeModel = selectedModel ?: if (deviceProject != null) "My earbuds" else "All"
+    val activeProjects = models.firstOrNull { it.first == activeModel }?.second.orEmpty()
+    val names = catalogNames.filter { name ->
+        when {
+            activeModel == "All" -> true
+            activeModel == "Pro 2 HR" -> name.startsWith("HR")
+            activeModel == "Huilian" -> name.startsWith("huilian")
+            else -> FirmwareFileVerify.extractProjectCode(name) in activeProjects
+        }
     }
-    Text("Tap a package to verify it against these earbuds.", color = StudioDesign.secondary, fontSize = 12.sp)
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        models.forEach { (label, _) ->
+            val selected = label == activeModel
+            Text(
+                label,
+                Modifier.clip(CircleShape)
+                    .background(if (selected) StudioDesign.accent else Color.White.copy(alpha = .10f))
+                    .clickable(role = Role.Button) { selectedModel = label }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                color = if (selected) Color.Black else Color.White,
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        when (activeModel) {
+            "My earbuds" -> "Packages for your earbuds (${deviceProject ?: "unknown"}). Tap to download and verify."
+            "All" -> "All ${catalogNames.size} packages${if (catalogLive) " (live from Studio)" else ""}. Tap to download and verify."
+            else -> "$activeModel packages. Tap to download and verify."
+        },
+        color = StudioDesign.secondary, fontSize = 12.sp,
+    )
     Spacer(Modifier.height(6.dp))
     names.forEach { name ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                 .clickable(enabled = busy == null, role = Role.Button) {
-                    busy = name
+                    busy = name; error = null
                     scope.launch {
-                        report = withContext(Dispatchers.IO) {
+                        val result = withContext(Dispatchers.IO) {
                             runCatching {
-                                val bytes = context.assets.open("firmware/$name").use { it.readBytes() }
-                                FirmwareFileVerify.inspect(name, bytes, deviceFirmware)
-                            }.getOrNull()
+                                val dir = java.io.File(context.filesDir, "firmware").apply { mkdirs() }
+                                val file = java.io.File(dir, name)
+                                if (!file.exists()) {
+                                    val bytes = java.net.URL(FirmwareCatalog.urlFor(name)).openStream().use { it.readBytes() }
+                                    require(bytes.isNotEmpty()) { "Download was empty" }
+                                    file.writeBytes(bytes)
+                                }
+                                FirmwareFileVerify.inspect(name, file.readBytes(), deviceFirmware)
+                            }
                         }
+                        report = result.getOrNull()
+                        error = result.exceptionOrNull()?.message
                         busy = null
                     }
                 }.padding(vertical = 10.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(name.removeSuffix("_fota.bin"), color = Color.White, fontSize = 13.sp)
-                Text(FirmwareFileVerify.extractProjectCode(name) ?: "Unknown project",
+                Text(name.removeSuffix("_fota.bin").removeSuffix(".up"), color = Color.White, fontSize = 13.sp)
+                Text(FirmwareFileVerify.extractProjectCode(name) ?: "Other model",
                     color = StudioDesign.secondary, fontSize = 11.sp)
             }
-            Text(if (busy == name) "Checking…" else "Verify", color = StudioDesign.accent, fontSize = 13.sp)
+            Text(
+                when {
+                    busy == name -> "Downloading…"
+                    java.io.File(context.filesDir, "firmware/$name").exists() -> "Verify"
+                    else -> "Download"
+                },
+                color = StudioDesign.accent, fontSize = 13.sp,
+            )
         }
     }
+    error?.let { Text(it, color = Color(0xFFF2555A), fontSize = 13.sp) }
     report?.let { FirmwareReportView(it) }
+    val installable = report?.takeIf { it.verdict == FirmwareFileVerify.Verdict.MATCH }
+    if (installable != null && flashProgress == null && !flashDone) {
+        Spacer(Modifier.height(10.dp))
+        ActionPill("Install ${installable.fileName.removeSuffix("_fota.bin")}",
+            { confirmInstall = installable.fileName }, primary = true, enabled = true)
+    }
+    flashProgress?.let { p ->
+        Spacer(Modifier.height(10.dp))
+        Text("${p.percent}%", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f))) {
+            Box(Modifier.fillMaxWidth(p.percent / 100f).height(6.dp).clip(CircleShape).background(StudioDesign.accent))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(p.message, color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+        Text("Keep both buds out of the case and near the phone.",
+            color = StudioDesign.secondary, fontSize = 12.sp)
+    }
+    if (flashDone) {
+        Spacer(Modifier.height(8.dp))
+        Text("Installed. The earbuds rebooted — reconnect to check the firmware version.",
+            color = StudioDesign.good, fontSize = 13.sp, lineHeight = 18.sp)
+    }
+    flashError?.let {
+        Spacer(Modifier.height(8.dp))
+        Text(it, color = Color(0xFFF2555A), fontSize = 13.sp, lineHeight = 18.sp)
+    }
+    confirmInstall?.let { name ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmInstall = null },
+            title = { Text("Install firmware?") },
+            text = {
+                Text("$name will be written to both earbuds. Both buds must be out of the case, " +
+                    "above 20% battery, and stay near the phone until they reboot. " +
+                    "Do not put them in the case during the update.")
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmInstall = null; flashError = null; flashDone = false
+                    flashProgress = io.github.ilay33.airrepsstudio.race.FotaProgress(0, "Starting…")
+                    scope.launch {
+                        val result = runCatching {
+                            val bytes = withContext(Dispatchers.IO) {
+                                java.io.File(context.filesDir, "firmware/$name").readBytes()
+                            }
+                            model.session.flashFirmware(bytes) { flashProgress = it }
+                        }
+                        flashProgress = null
+                        if (result.isSuccess) flashDone = true
+                        else flashError = result.exceptionOrNull()?.message ?: "Flash failed"
+                    }
+                }) { Text("Install") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmInstall = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable

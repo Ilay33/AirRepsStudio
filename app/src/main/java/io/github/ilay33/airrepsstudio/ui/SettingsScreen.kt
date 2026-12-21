@@ -138,7 +138,7 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
     Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).nestedScroll(scroll.nestedScrollConnection)) {
         MediumFlexibleTopAppBar(
             colors = barColors(),
-            title = { Text(stringResource(R.string.tab_settings)) },
+            title = { Text("Advanced") },
             actions = { LogAction(onShowLog) },
             scrollBehavior = scroll,
         )
@@ -164,10 +164,11 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
             }
             // Not an EQ: the result is worked into every EQ automatically, so it lives here.
             item { HearingSection(model, buds, onHearing, onFindSound) }
-            val budsPages = listOf(SettingsPage.NOISE, SettingsPage.PLAYBACK, SettingsPage.CONTROLS, SettingsPage.SPATIAL, SettingsPage.MORE)
-                .filter { it.shows(buds, model) }
+            // Like the site's Advanced Lab: one place for diagnostics and extra readings.
+            // Noise, gestures and spatial live in Controls; identity lives in Identity — not duplicated here.
+            val budsPages = listOf(SettingsPage.MORE).filter { it.shows(buds, model) }
             if (budsPages.isNotEmpty()) item {
-                Section(stringResource(R.string.section_earbuds)) {
+                Section("Lab") {
                     Column { budsPages.forEach { PageRow(it, onOpen) } }
                 }
             }
@@ -196,7 +197,6 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Section(null) { PageRow(SettingsPage.ABOUT, onOpen) }
                     if (BudsOption.entries.any { !OutgoingGuard.isApproved(it) }) Footer(stringResource(R.string.locked_footer))
                 }
             }
@@ -374,7 +374,7 @@ fun SettingsPageScreen(model: AppModel, page: SettingsPage, onBack: () -> Unit, 
     }
 }
 
-const val REPO_URL = "https://github.com/janhurn9400/FlyEQ"
+const val REPO_URL = "https://github.com/Ilay33/AirRepsStudio"
 
 /** Diagnostics export: reads chip, firmware and raw answers (read only) and shares them as a JSON file for a GitHub issue. */
 class DiagnosticsExport(val reading: Boolean, val start: () -> Unit)

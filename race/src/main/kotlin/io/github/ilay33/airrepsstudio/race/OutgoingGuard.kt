@@ -52,6 +52,7 @@ object OutgoingGuard {
             return Verdict(true, "Transparency level (approved)")
         }
         if (p.id == RaceID.EQ_CURRENT && TransparencyGain.isReadPayload(d)) return Verdict(true, "Read transparency level")
+        checkFota(p.id, d)?.let { return it }
         if (p.id in setOf(RaceID.NVKEY_WRITE, RaceID.NVKEY_PREPARE, RaceID.RELAY, RaceID.PEQ_GROUP_APPLY,
                 RaceID.EQ_SELECT, RaceID.EQ_CURRENT)
         ) {
@@ -78,6 +79,56 @@ object OutgoingGuard {
             }
         }
         return Verdict(false, "not approved: ${frame.hex()}")
+    }
+
+    /**
+     * FOTA frames (AB157x TWS, ported from AirReps Studio/FlyCC): only the exact
+     * command shapes [FotaFlash] sends. Session preflight (project/chip/battery/
+     * package SHA) gates whether a flash may start at all.
+     */
+    private fun checkFota(id: Int, d: ByteArray): Verdict? {
+        fun ok(label: String) = Verdict(true, label)
+        fun bad(why: String) = Verdict(false, "FOTA: $why")
+        fun u32(o: Int): Long = d.u8(o).toLong() or (d.u8(o + 1).toLong() shl 8) or
+            (d.u8(o + 2).toLong() shl 16) or (d.u8(o + 3).toLong() shl 24)
+        val states = setOf(0x0300, 0x0301, 0x0310, 0x0311)
+        return when (id) {
+            0x1C14 -> if (d.contentEquals(bytesOf(0))) ok("FOTA query partition") else bad("query partition shape")
+            0x1C08 -> if (d.contentEquals(bytesOf(3, 1))) ok("FOTA start") else bad("start shape")
+            0x1C1C -> if (d.contentEquals(bytesOf(1, 0))) ok("FOTA transmit interval") else bad("interval shape")
+            0x1C0A, 0x1C10, 0x1C12, 0x1C11 -> if (d.isEmpty()) ok("FOTA transaction/commit") else bad("empty payload expected")
+            0x1C06 -> if (d.size == 2 && d.u16(0) in states) ok("FOTA write state") else bad("state not allowed")
+            0x1C13 -> if (d.size == 4 && d.u16(0) in states && d.u16(0) == d.u16(2)) ok("FOTA TWS write state") else bad("TWS state shape")
+            0x1C01 -> if (d.size == 3 && d.u8(0) == 1 && d.u8(1) in setOf(0, 1)) ok("FOTA integrity check") else bad("integrity shape")
+            0x0431, 0x0433 -> if (d.size == 10 && d.u8(1) in setOf(0, 1)) ok("FOTA partition hash/status read") else bad("hash shape")
+            0x0432 -> {
+                if (d.size != 18) bad("dual erase size")
+                else if (u32(1) !in setOf(0L, 4096L) || u32(10) !in setOf(0L, 4096L) ||
+                    (u32(1) == 0L && u32(10) == 0L)) bad("dual erase lengths")
+                else ok("FOTA dual erase sector")
+            }
+            0x0402 -> checkPageProgram(d)?.let { bad(it) } ?: ok("FOTA page program")
+            RaceID.RELAY -> {
+                val inner = if (d.size > 2) RaceFrame.decodeOrNull(d.copyOfRange(2, d.size)) else null
+                if (inner != null && inner.id == 0x0402 && inner.type == RaceType.COMMAND) {
+                    checkPageProgram(inner.payload)?.let { bad("relay $it") } ?: ok("FOTA partner page program relay")
+                } else null // other relays fall through to the EQ slot rules
+            }
+            else -> null
+        }
+    }
+
+    /** `0x0402`: [storage][count] then count × [crc8][addr LE32][256 bytes]. Null = valid. */
+    private fun checkPageProgram(d: ByteArray): String? {
+        if (d.size < 2) return "page program size"
+        val count = d.u8(1)
+        if (count !in 1..2 || d.size != 2 + count * 261) return "page count/size"
+        for (i in 0 until count) {
+            val o = 2 + i * 261
+            val page = d.copyOfRange(o + 5, o + 261)
+            if (d.u8(o) != FotaPackage.crc8Airoha(page)) return "page CRC"
+        }
+        return null
     }
 
     /** Structure check for `0x0E03` payloads, mirror of check_peq_realtime() in tools/race_cli.py. Null = allowed. */
