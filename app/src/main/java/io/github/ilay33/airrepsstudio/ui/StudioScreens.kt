@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -207,7 +208,7 @@ internal fun StudioControlsScreen(
     val chip = buds.chip?.shortName ?: "Chipset pending"
     val deviceModel = model.detectedModel()?.name ?: "Model not identified"
     Column(
-        Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding().padding(bottom = padding.calculateBottomPadding())
+        Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -227,10 +228,23 @@ internal fun StudioControlsScreen(
         }
         Text(profile, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(9.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             InfoChip(chip)
             InfoChip(deviceModel)
             buds.chip?.firmware?.takeIf { it.isNotBlank() }?.let { InfoChip("FW $it") }
+        }
+        val newEarbuds by model.newEarbuds.collectAsStateWithLifecycle()
+        newEarbuds?.let { new ->
+            Spacer(Modifier.height(14.dp))
+            StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Text("New earbuds", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Add ${new.bluetoothName} to enable controls. Until then the app is read-only.",
+                        color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(10.dp))
+                    ActionPill("Add earbuds", { model.addNewEarbuds(model.suggestedName(new)) }, primary = true, enabled = true)
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
         BatteryOverview(buds)
@@ -285,34 +299,7 @@ internal fun StudioControlsScreen(
         Spacer(Modifier.height(17.dp))
         StudioControlOptions(model, buds)
         Spacer(Modifier.height(17.dp))
-        SectionTitle("Equalizer")
-        val presets = AppModel.availablePresets(buds)
-        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
-            Column {
-                presets.forEachIndexed { index, preset ->
-                    val selected = buds.eqPreset == preset
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 51.dp)
-                            .clickable(enabled = AppModel.canWrite(buds), role = Role.Button, onClick = { model.setEQ(preset) })
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = "Equalizer ${preset.displayName}"
-                                this.selected = buds.eqPreset == preset
-                            }
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(if (selected) Icons.Rounded.Check else Icons.Rounded.GraphicEq, null, Modifier.size(19.dp),
-                            tint = if (selected) StudioDesign.accent else StudioDesign.secondary)
-                        Spacer(Modifier.width(13.dp))
-                        Text(preset.displayName, color = Color.White, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                        Spacer(Modifier.weight(1f))
-                        if (selected) Icon(Icons.Rounded.MusicNote, null, Modifier.size(16.dp), tint = StudioDesign.good)
-                    }
-                    if (index != presets.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 48.dp).height(.5.dp).background(StudioDesign.border))
-                }
-            }
-        }
-        Spacer(Modifier.height(15.dp))
+        // EQ lives only in the EQ tab (presets + editor + Sound Check), like the site.
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(19.dp)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -480,7 +467,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
     val deviceModel = model.detectedModel()?.name
     Column(
         Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
-            .padding(bottom = padding.calculateBottomPadding()).verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
@@ -519,7 +506,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                 Text("Open packet log", color = Color.White, fontSize = 14.sp)
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
     }
 }
 
@@ -562,7 +549,7 @@ private fun SectionTitle(title: String) {
 @Composable
 private fun BatteryOverview(buds: BudsState) {
     val battery = BatteryIndicators.from(buds.battery)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(232.dp).padding(top = 12.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(252.dp).padding(top = 12.dp)) {
         val budsCenter = maxWidth * .25f - 9.dp
         val caseCenter = maxWidth * .70f + 7.dp
         Image(
@@ -593,7 +580,7 @@ private fun BatteryOverview(buds: BudsState) {
 private fun BatteryUnit(label: String, indicator: BatteryIndicators.Indicator, modifier: Modifier = Modifier) {
     val percent = indicator.percent
     val alpha = if (percent == null) .46f else 1f
-    Column(modifier.height(90.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.height(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 drawCircle(Color(0xFF29292C).copy(alpha = alpha), style = Stroke(width = 3.dp.toPx()))

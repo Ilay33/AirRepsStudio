@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FlyEQ" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.AirRepsStudio" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#181416</item>
         <item name="android:windowSplashScreenBackground">#181416</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>

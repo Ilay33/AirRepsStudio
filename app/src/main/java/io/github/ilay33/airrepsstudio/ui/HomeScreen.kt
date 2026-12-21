@@ -132,7 +132,7 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
     val scheme = MaterialTheme.motionScheme
     val distance = sharedAxisDistance()
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(StudioDesign.background)) {
         val look = LocalAppLook.current
         SharedTransitionLayout {
             CompositionLocalProvider(LocalSharedTransition provides this) {
