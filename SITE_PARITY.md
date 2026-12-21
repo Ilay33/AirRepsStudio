@@ -85,3 +85,7 @@ The connected Controls screen now presents the guarded Airoha settings for ANC f
 ## Advanced diagnostics increment
 
 The Advanced packet log now has event-direction filters, case-insensitive search over redacted text, and a share/export action. Its session summary is read-only and hides the device name. Export omits packet bytes and masks labeled serial/address fields plus standalone Bluetooth addresses. The screen is based on the repository’s event-log/diagnostic purpose; exact live-site presentation could not be independently verified. Emulator screenshot: `artifacts/screenshots/advanced-diagnostics-log.png`.
+
+## Settings and language increment
+
+Implemented the globe entry from disconnected and connected Controls as a Settings destination. The screen reuses the current Liquid Glass palette and offers app-language selection, appearance selection, and upstream credits/license links. Language choice persists locally and is applied through Android's app-locale API on Android 13+, with a context configuration fallback on Android 12. Complete translated string resources and verified live-site parity remain open. Screenshot: `artifacts/screenshots/studio-settings.png`.

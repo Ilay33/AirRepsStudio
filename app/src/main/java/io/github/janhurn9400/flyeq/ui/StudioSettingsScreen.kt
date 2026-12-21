@@ -1,0 +1,170 @@
+package io.github.janhurn9400.flyeq.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import android.os.LocaleList
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+
+internal enum class StudioLanguage(val tag: String, val title: String) {
+    SYSTEM("", "System default"), ENGLISH("en", "English"), GERMAN("de", "Deutsch");
+
+    companion object {
+        private const val PREFS = "ui"
+        private const val KEY = "studio.language"
+        fun current(context: Context): StudioLanguage = runCatching {
+            valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, SYSTEM.name) ?: SYSTEM.name)
+        }.getOrDefault(SYSTEM)
+
+        fun apply(context: Context, language: StudioLanguage) {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY, language.name).apply()
+            if (Build.VERSION.SDK_INT >= 33) {
+                context.getSystemService(android.app.LocaleManager::class.java).applicationLocales =
+                    LocaleList.forLanguageTags(language.tag)
+            }
+        }
+
+        fun wrap(context: Context): Context {
+            if (Build.VERSION.SDK_INT >= 33) return context
+            val language = current(context)
+            if (language == SYSTEM) return context
+            val configuration = Configuration(context.resources.configuration).apply {
+                setLocale(Locale.forLanguageTag(language.tag))
+                setLocales(LocaleList.forLanguageTags(language.tag))
+            }
+            return context.createConfigurationContext(configuration)
+        }
+    }
+}
+
+@Composable
+internal fun StudioSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    var language by remember { mutableStateOf(StudioLanguage.current(context)) }
+    val appearance by Appearance.mode.collectAsState()
+
+    Column(Modifier.fillMaxSize().background(StudioDesign.background)) {
+        BackTopBar("Settings", onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
+                .padding(bottom = 110.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SettingsSection("Language", Icons.Rounded.Language) {
+                Text("Choose the app language. System default follows Android's app-language setting.",
+                    color = StudioDesign.secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
+                StudioLanguage.entries.forEach { option ->
+                    SettingsOption(option.title, language == option, "Set app language to ${option.title}") {
+                        language = option
+                        StudioLanguage.apply(context, option)
+                        if (Build.VERSION.SDK_INT < 33) activity?.recreate()
+                    }
+                }
+            }
+
+            SettingsSection("Appearance", Icons.Rounded.Palette) {
+                Text("The Liquid Glass controls use the AirReps Studio palette. This setting controls the rest of Android UI.",
+                    color = StudioDesign.secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
+                listOf(
+                    AppearanceMode.SYSTEM to "System",
+                    AppearanceMode.DARK to "Dark",
+                    AppearanceMode.LIGHT to "Light",
+                ).forEach { (option, label) ->
+                    SettingsOption(label, appearance == option, "Use $label appearance") { Appearance.setMode(option) }
+                }
+            }
+
+            SettingsSection("About & licenses", Icons.Rounded.OpenInNew) {
+                Text("AirReps Studio for Android is an independent community app. It is not an official release of the AirReps Studio web project.",
+                    color = StudioDesign.secondary, fontSize = 14.sp)
+                Spacer(Modifier.height(4.dp))
+                LicenseRow("FlyEQ Android foundation", "GPL-3.0", "https://github.com/janhurn9400/FlyEQ", context)
+                LicenseRow("AirReps Studio feature reference", "MIT", "https://github.com/airpodsreplicas/airreps-studio", context)
+                LicenseRow("AirReps-iOS visual reference", "GPL-3.0", "https://github.com/wa019a/AirReps-iOS", context)
+                Text("The combined Android app is distributed under GPL-3.0. Upstream notices are preserved in the source distribution.",
+                    color = StudioDesign.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = StudioDesign.secondary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+        StudioGlassSurface(Modifier.fillMaxWidth().heightIn(min = 60.dp), RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Icon(icon, null, tint = StudioDesign.accent)
+                    Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                }
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsOption(label: String, selected: Boolean, description: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        if (selected) Icon(Icons.Rounded.Check, description, tint = StudioDesign.accent)
+    }
+}
+
+@Composable
+private fun LicenseRow(title: String, license: String, url: String, context: Context) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+        }.padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(license, color = StudioDesign.secondary, fontSize = 12.sp)
+        }
+        Icon(Icons.Rounded.OpenInNew, "Open $title repository", tint = StudioDesign.accent)
+    }
+}

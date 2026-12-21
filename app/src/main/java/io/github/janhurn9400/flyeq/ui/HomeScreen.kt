@@ -213,6 +213,7 @@ private fun Page(
     val connection by model.connection.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     when {
+        page == "studio-settings" -> StudioPalette { StudioSettingsScreen(onBack = close) }
         page == "log" -> StudioPalette { LogScreen(model, onBack = close) }
         page == "battery" -> BatteryScreen(model, onBack = close)
         page == "gallery" -> io.github.janhurn9400.flyeq.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") })
@@ -235,6 +236,7 @@ private fun Page(
                 onShowAllDevices = {
                     runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
                 },
+                onSettings = { open("studio-settings") },
                 selectedTab = tab,
                 onTab = onTab,
             )
@@ -252,7 +254,7 @@ private fun Page(
             val scheme = MaterialTheme.motionScheme
             AnimatedContent(tab, transitionSpec = { fadeIn(scheme.fastEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()) }, label = "tab") { current ->
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
-                    Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onShowLog = showLog,
+                    Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onSettings = { open("studio-settings") },
                         onIdentity = { onTab(Tab.IDENTITY.ordinal) }, padding = padding)
                     Tab.EQ -> StudioPalette {
                         EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },

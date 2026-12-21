@@ -31,6 +31,10 @@ import androidx.compose.runtime.setValue
 class MainActivity : ComponentActivity() {
     private val model: AppModel get() = flyEQ
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.github.janhurn9400.flyeq.ui.StudioLanguage.wrap(newBase))
+    }
+
     private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) model.permissionGranted()
     }

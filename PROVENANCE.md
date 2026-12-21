@@ -65,3 +65,7 @@ The reconnect hardening stays in the existing FlyEQ-derived `SppLink` and `BudsS
 ## Advanced diagnostics increment
 
 `PacketLogExport.kt` and its tests are new AirReps Studio Android code; no upstream protocol or UI source was copied. The helper masks labeled serial/MAC values and standalone Bluetooth addresses and exports text only, never raw frame bytes. `LogScreen.kt` adds local filtering/search, a redacted share export, and a read-only session summary; the summary intentionally excludes the paired device name. No command, permission, allowlist, or `BudsSession` behavior changed. `artifacts/screenshots/advanced-diagnostics-log.png` is an emulator capture using simulator events; hardware diagnostics remain unverified.
+
+## Settings and language increment
+
+`StudioSettingsScreen.kt` and the globe navigation wiring are new Android implementation code. The screen follows the established AirReps-iOS Liquid Glass design direction while feature content and terminology follow the AirReps Studio product reference. It links to the upstream FlyEQ (GPL-3.0), AirReps Studio (MIT), and AirReps-iOS (GPL-3.0) repositories; no upstream code or artwork was copied for this screen. Preference storage is local. The language selector uses Android app locales and only English/German selection metadata is provided; full German localization is not claimed.

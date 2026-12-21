@@ -85,6 +85,7 @@ internal fun DisconnectedStudioScreen(
     connection: Connection,
     onConnect: () -> Unit,
     onShowAllDevices: () -> Unit,
+    onSettings: () -> Unit,
     selectedTab: Int,
     onTab: (Int) -> Unit,
 ) {
@@ -102,11 +103,11 @@ internal fun DisconnectedStudioScreen(
         }
         StudioGlassSurface(
             Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 18.dp).size(48.dp)
-                .clip(CircleShape).clickable(onClick = onShowAllDevices),
+                .clip(CircleShape).clickable(onClick = onSettings),
             CircleShape,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Language, "Show all Bluetooth devices", Modifier.size(26.dp), tint = StudioDesign.accent)
+                Icon(Icons.Rounded.Language, "Language and app settings", Modifier.size(26.dp), tint = StudioDesign.accent)
             }
         }
         Column(
@@ -181,7 +182,7 @@ internal fun StudioControlsScreen(
     model: AppModel,
     connection: Connection,
     buds: BudsState,
-    onShowLog: () -> Unit,
+    onSettings: () -> Unit,
     onIdentity: () -> Unit,
     padding: PaddingValues,
 ) {
@@ -202,8 +203,8 @@ internal fun StudioControlsScreen(
                     androidx.compose.material3.IconButton(onClick = onIdentity, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Rounded.Apps, "Device identity", tint = StudioDesign.accent)
                     }
-                    androidx.compose.material3.IconButton(onClick = onShowLog, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Rounded.Language, "Open packet log", tint = StudioDesign.accent)
+                    androidx.compose.material3.IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.Language, "Language and app settings", tint = StudioDesign.accent)
                     }
                 }
             }

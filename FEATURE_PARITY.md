@@ -99,3 +99,7 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 ## Advanced diagnostics increment
 
 Advanced packet diagnostics now support live text search, All/TX/RX/INFO filtering, and system share export. Export redacts labeled serial/MAC values and standalone Bluetooth addresses and omits raw packet bytes. The read-only session summary reports connection phase, chip identity, write-access state, and retained event count without exposing the paired device name. Empty and no-match states are explicit. `PacketLogExportTest` verifies redaction and raw-byte omission. Emulator screenshot: `artifacts/screenshots/advanced-diagnostics-log.png`; no physical-device logs were used.
+
+## Settings and language increment
+
+The globe action on disconnected and connected Controls now opens a native Liquid Glass settings screen. It exposes System default, English, and German app-language choices, the existing System/Dark/Light appearance preference, and an About & licenses section linking FlyEQ, AirReps Studio, and AirReps-iOS upstreams. Language selection persists locally; Android 13+ uses the platform per-app locale setting, while Android 12 applies a recreated activity configuration. App strings remain largely English, so German translation coverage is still open. No Bluetooth command or session behavior changed. Emulator screenshot: `artifacts/screenshots/studio-settings.png`.
