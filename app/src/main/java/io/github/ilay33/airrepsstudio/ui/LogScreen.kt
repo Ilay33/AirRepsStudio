@@ -1,0 +1,151 @@
+package io.github.ilay33.airrepsstudio.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ilay33.airrepsstudio.AppModel
+import io.github.ilay33.airrepsstudio.Connection
+import io.github.ilay33.airrepsstudio.race.LogEntry
+import io.github.ilay33.airrepsstudio.race.PacketLogExport
+import io.github.ilay33.airrepsstudio.ui.share.shareFile
+
+/** Filterable live event view. Export is redacted and omits raw bytes by default. */
+@Composable
+fun LogScreen(model: AppModel, onBack: () -> Unit) {
+    val log by model.log.collectAsStateWithLifecycle()
+    val buds by model.buds.collectAsStateWithLifecycle()
+    val connection by model.connection.collectAsStateWithLifecycle()
+    val list = rememberLazyListState()
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    var direction by rememberSaveable { mutableStateOf<LogEntry.Direction?>(null) }
+    val safeLog = remember(log) { log.map { it to PacketLogExport.redact(it.text) } }
+    val filtered = remember(safeLog, query, direction) {
+        safeLog.filter { (entry, safeText) ->
+            (direction == null || entry.direction == direction) &&
+                (query.isBlank() || safeText.contains(query, ignoreCase = true))
+        }
+    }
+    LaunchedEffect(log.size, query, direction) { if (filtered.isNotEmpty()) list.animateScrollToItem(filtered.lastIndex) }
+
+    Scaffold(
+        containerColor = StudioDesign.background,
+        topBar = { BackTopBar("Packet log", onBack) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            val connectionLabel = when (connection) {
+                Connection.Starting -> "Starting"
+                Connection.NoPermission -> "Bluetooth permission needed"
+                Connection.BluetoothOff -> "Bluetooth off"
+                Connection.Unsupported -> "Bluetooth unavailable"
+                Connection.Searching -> "Searching"
+                is Connection.Connecting -> "Connecting"
+                is Connection.Ready -> "Connected"
+                is Connection.Reconnecting -> "Reconnecting"
+            }
+            val chipLabel = buds.chip?.name ?: if (buds.chipUnknown) "Unidentified" else "Not read"
+            StudioGlassSurface(Modifier.fillMaxWidth().heightIn(max = 112.dp).padding(bottom = 10.dp), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Session diagnostics", color = androidx.compose.ui.graphics.Color.White,
+                        style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                    Text("$connectionLabel · $chipLabel · ${buds.writeAccess.name.lowercase()} · ${log.size} retained events",
+                        color = StudioDesign.secondary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    Text("Read-only summary · no commands sent", color = StudioDesign.accent,
+                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                }
+            }
+            StudioGlassSurface(Modifier.fillMaxWidth().heightIn(max = 72.dp), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = StudioDesign.accent)
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f).padding(start = 10.dp),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = androidx.compose.ui.graphics.Color.White),
+                        decorationBox = { inner ->
+                            if (query.isEmpty()) Text("Search recent events", color = StudioDesign.secondary)
+                            inner()
+                        },
+                    )
+                    IconButton(onClick = {
+                        val export = PacketLogExport.text(filtered.map { it.first }).toByteArray(Charsets.UTF_8)
+                        shareFile(context, export, "AirReps-Studio-packet-log.txt", "text/plain")
+                    }, enabled = filtered.isNotEmpty()) {
+                        Icon(Icons.Rounded.Share, contentDescription = "Export redacted packet log", tint = StudioDesign.accent)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(null, LogEntry.Direction.TX, LogEntry.Direction.RX, LogEntry.Direction.INFO).forEach { value ->
+                    val label = value?.name ?: "All"
+                    val selected = direction == value
+                    androidx.compose.material3.FilterChip(
+                        selected = selected,
+                        onClick = { direction = value },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            Text("${filtered.size} events · export redacts identifiers and excludes raw packet bytes", color = StudioDesign.secondary,
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(bottom = 7.dp))
+            if (filtered.isEmpty()) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (log.isEmpty()) "No packet events yet" else "No events match this filter", color = StudioDesign.secondary)
+                }
+            } else SelectionContainer {
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+                    items(filtered, key = { it.first.id }) { (event, safeText) ->
+                        StudioGlassSurface(Modifier.fillMaxWidth().padding(vertical = 4.dp), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date(event.time)),
+                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = StudioDesign.secondary)
+                                    Text(event.direction.name, style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                        color = when (event.direction) {
+                                            LogEntry.Direction.TX -> StudioDesign.accent
+                                            LogEntry.Direction.RX -> StudioDesign.good
+                                            LogEntry.Direction.INFO -> StudioDesign.coral
+                                        })
+                                }
+                                Text(safeText, color = androidx.compose.ui.graphics.Color.White,
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -70,21 +70,21 @@ each item. Do not record a percentage when the app reports an unknown value.
 
 Launch these on an emulator or debug phone. They require no physical buds and
 must not be reported as hardware results. Replace `<activity>` with
-`io.github.janhurn9400.flyeq.MainActivity` and use package
-`io.github.janhurn9400.flyeq.debug`:
+`io.github.ilay33.airrepsstudio.MainActivity` and use package
+`io.github.ilay33.airrepsstudio.debug`:
 
 ```powershell
 # Airoha/RACE connected simulator and normal demo state
-adb shell am start -n io.github.janhurn9400.flyeq.debug/io.github.janhurn9400.flyeq.MainActivity --ez demo true
+adb shell am start -n io.github.ilay33.airrepsstudio.debug/io.github.ilay33.airrepsstudio.MainActivity --ez demo true
 
 # Airoha/RACE simulator with no replies: verify timeout/no-answer UI
-adb shell am start -n io.github.janhurn9400.flyeq.debug/io.github.janhurn9400.flyeq.MainActivity --ez demo true --ez demoSilent true
+adb shell am start -n io.github.ilay33.airrepsstudio.debug/io.github.ilay33.airrepsstudio.MainActivity --ez demo true --ez demoSilent true
 
 # HR-shaped Airoha identity; the simulator supplies the guarded status-probe answer
-adb shell am start -n io.github.janhurn9400.flyeq.debug/io.github.janhurn9400.flyeq.MainActivity --ez demoHR true
+adb shell am start -n io.github.ilay33.airrepsstudio.debug/io.github.ilay33.airrepsstudio.MainActivity --ez demoHR true
 
 # Add Huilian read-only answers to the unknown-device report/probe flow
-adb shell am start -n io.github.janhurn9400.flyeq.debug/io.github.janhurn9400.flyeq.MainActivity --ez demo true --ez demoHuilian true
+adb shell am start -n io.github.ilay33.airrepsstudio.debug/io.github.ilay33.airrepsstudio.MainActivity --ez demo true --ez demoHuilian true
 ```
 
 Expected coverage:

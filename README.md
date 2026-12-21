@@ -6,9 +6,8 @@ based on FlyEQ, AirReps Studio feature references, and a visual design adapted
 from AirReps-iOS. The app is an independent community project and is not an
 official Apple or upstream AirReps Studio product.
 
-The app requires Android 12 (API 31) or later. Its application ID remains
-`io.github.janhurn9400.flyeq` for compatibility with the existing Android
-foundation.
+The app requires Android 12 (API 31) or later. Its application ID is
+`io.github.ilay33.airrepsstudio`.
 
 ## Build and test
 

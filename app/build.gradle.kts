@@ -23,13 +23,13 @@ val signingFile = listOf(
 val signing = signingFile?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
-    namespace = "io.github.janhurn9400.flyeq"
+    namespace = "io.github.ilay33.airrepsstudio"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId = "io.github.janhurn9400.flyeq"
+        applicationId = "io.github.ilay33.airrepsstudio"
         minSdk = 31
         targetSdk = 37
         versionCode = appVersionCode
