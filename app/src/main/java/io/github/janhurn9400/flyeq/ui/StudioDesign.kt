@@ -42,6 +42,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -117,11 +122,13 @@ internal fun StudioGlassSurface(
 
 @Composable
 internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val fontScale = LocalDensity.current.fontScale
+    val barHeight = if (fontScale >= 1.35f) 92.dp else 78.dp
     val tabs = listOf(
         Triple("Controls", Icons.Rounded.Earbuds, 0), Triple("EQ", Icons.Rounded.Equalizer, 1),
         Triple("Identity", Icons.Rounded.Badge, 2), Triple("Advanced", Icons.Rounded.Tune, 3),
     )
-    Box(modifier.height(78.dp)) {
+    Box(modifier.height(barHeight)) {
         // A faint, diffuse accent below the bar separates it from the page and
         // makes the glass capsule feel suspended above the system navigation area.
         Box(
@@ -146,14 +153,14 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
                 tabs.forEach { (title, icon, index) ->
                     Column(
                         Modifier.weight(1f).fillMaxSize().clip(CircleShape)
-                            .clickableTab { onSelect(index) }
+                            .clickableTab(title, index == selectedTab) { onSelect(index) }
                             .padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) {
-                        Icon(icon, contentDescription = title, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.height(2.dp))
-                        Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -162,7 +169,11 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
     }
 }
 
-private fun Modifier.clickableTab(onClick: () -> Unit): Modifier = clickable(onClick = onClick)
+private fun Modifier.clickableTab(title: String, isSelected: Boolean, onClick: () -> Unit): Modifier =
+    clickable(role = Role.Tab, onClick = onClick).semantics(mergeDescendants = true) {
+        contentDescription = "$title tab"
+        selected = isSelected
+    }
 
 /** Palette bridge for retained FlyEQ screens, keeping their behavior and localizing visual changes. */
 @Composable

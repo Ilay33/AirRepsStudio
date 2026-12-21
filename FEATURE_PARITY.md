@@ -107,3 +107,7 @@ The globe action on disconnected and connected Controls now opens a native Liqui
 ## App icon and splash increment
 
 Replaced the placeholder adaptive icon layers with the AirReps Studio waveform mark on a teal-to-coral gradient, including a monochrome themed-icon glyph. Android 12+ now uses a dark studio splash background with the waveform mark and teal icon field; pre-12 launch windows use the matching dark base. Package and application IDs are unchanged. Emulator splash capture: `artifacts/screenshots/app-splash.png`.
+
+## Accessibility and polish increment
+
+Compose tab destinations now expose tab roles and selected state to accessibility services. Mode and preset choices announce their selection, toggles expose switch role and state, and decorative icons no longer duplicate parent labels. The connected Controls identity/settings buttons and packet-log action meet 48dp minimum targets; other compact action rows use minimum heights so larger font settings can expand them. Tab labels increased to 12sp and the bar grows at larger system font scales; Listening Mode segments also gain height to avoid clipping. Disconnected Bluetooth states explain when permission or Bluetooth is needed, and an unsupported listening-mode empty state is explicit. Contrasts continue to use the existing white/secondary text on dark glass palette. Verified by `:race:test :app:assembleDebug`; emulator captures: `artifacts/screenshots/accessibility-controls.png` and `artifacts/screenshots/accessibility-disconnected.png`. No physical hardware was involved.

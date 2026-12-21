@@ -73,3 +73,7 @@ The reconnect hardening stays in the existing FlyEQ-derived `SppLink` and `BudsS
 ## App icon and splash increment
 
 `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `ic_launcher_background.xml`, and the Android 12+ splash theme are new original Android vector/theme resources. The waveform mark is drawn from native vector paths following the approved AirReps Studio app mark direction. No third-party image asset was reused. The debug emulator capture is `artifacts/screenshots/app-splash.png`.
+
+## Accessibility and polish increment
+
+Accessibility semantics and adaptive touch/text sizing in `StudioDesign.kt` and `StudioScreens.kt` are new native Compose implementation changes. They preserve the previously approved AirReps-iOS-inspired visual direction while following Android accessibility behavior. No upstream code, assets, protocol changes, or device assumptions were introduced. Emulator captures are `artifacts/screenshots/accessibility-controls.png` and `artifacts/screenshots/accessibility-disconnected.png`.

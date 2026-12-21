@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,6 +62,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -136,6 +140,17 @@ internal fun DisconnectedStudioScreen(
             if (searching) {
                 Text("Searching for paired earbuds…", color = Color.White, fontSize = 14.sp)
                 Spacer(Modifier.height(14.dp))
+            } else {
+                val connectionHint = when (connection) {
+                    Connection.NoPermission -> "Bluetooth permission is needed to connect."
+                    Connection.BluetoothOff -> "Turn on Bluetooth, then connect your earbuds."
+                    Connection.Unsupported -> "Bluetooth is unavailable on this device."
+                    else -> null
+                }
+                connectionHint?.let {
+                    Text(it, color = StudioDesign.secondary, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(14.dp))
+                }
             }
             Spacer(Modifier.height(96.dp))
             SafetyNote(Icons.Rounded.Lock, "Only read and settings commands are sent — firmware and flash memory stay untouched.")
@@ -166,10 +181,10 @@ private fun SafetyNote(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 @Composable
 private fun ActionPill(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean) {
     Row(
-        Modifier.fillMaxWidth().height(54.dp).clip(CircleShape)
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(CircleShape)
             .background(if (primary) StudioDesign.accent else StudioDesign.accent.copy(alpha = .22f))
             .border(1.dp, Color.White.copy(alpha = if (primary) .12f else .14f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, color = (if (primary) Color.White else StudioDesign.accent).copy(alpha = if (enabled) 1f else .55f), fontSize = 17.sp,
@@ -197,10 +212,10 @@ internal fun StudioControlsScreen(
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Controls", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            StudioGlassSurface(Modifier.width(128.dp), CircleShape) {
+            StudioGlassSurface(Modifier.width(136.dp), CircleShape) {
                 Row(Modifier.height(48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(StudioDesign.good))
-                    androidx.compose.material3.IconButton(onClick = onIdentity, modifier = Modifier.size(44.dp)) {
+                    androidx.compose.material3.IconButton(onClick = onIdentity, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.Apps, "Device identity", tint = StudioDesign.accent)
                     }
                     androidx.compose.material3.IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
@@ -222,14 +237,18 @@ internal fun StudioControlsScreen(
         val supportedModes = model.noiseModes()
         val modes = listOf(NoiseControl.OFF, NoiseControl.TRANSPARENCY, NoiseControl.ADAPTIVE, NoiseControl.ANC)
             .filter { it in supportedModes }
-        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(5.dp).height(62.dp)) {
+        if (modes.isEmpty()) {
+            Text("Listening modes are not reported by this device.", color = StudioDesign.secondary, fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 12.dp))
+        } else StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+            val segmentHeight = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.35f) 88.dp else 62.dp
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(5.dp).height(segmentHeight)) {
                 val selectedIndex = modes.indexOf(buds.noiseControl).coerceAtLeast(0)
                 val selectedAnim by animateFloatAsState(selectedIndex.toFloat(), spring(dampingRatio = .74f, stiffness = 390f), label = "mode-glass-pill")
                 val itemWidth = maxWidth / modes.size.coerceAtLeast(1)
                 Box(
                     Modifier.offset { IntOffset((itemWidth.roundToPx() * selectedAnim).roundToInt(), 0) }
-                        .width(itemWidth).height(62.dp).clip(RoundedCornerShape(17.dp))
+                        .width(itemWidth).height(segmentHeight).clip(RoundedCornerShape(17.dp))
                         .background(StudioDesign.glassFill.copy(alpha = .48f))
                         .background(Brush.linearGradient(StudioDesign.rainbow))
                         .border(1.dp, StudioDesign.glassHighlight, RoundedCornerShape(17.dp))
@@ -245,7 +264,12 @@ internal fun StudioControlsScreen(
                         }
                         Column(
                             Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(17.dp))
-                                .clickable(enabled = AppModel.canWrite(buds), onClick = { model.setNoise(mode) })
+                                .clickable(enabled = AppModel.canWrite(buds), role = Role.Button,
+                                    onClick = { model.setNoise(mode) })
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = label.replace('\n', ' ')
+                                    this.selected = buds.noiseControl == mode
+                                }
                                 .padding(horizontal = 3.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
@@ -267,7 +291,12 @@ internal fun StudioControlsScreen(
                 presets.forEachIndexed { index, preset ->
                     val selected = buds.eqPreset == preset
                     Row(
-                        Modifier.fillMaxWidth().height(51.dp).clickable(enabled = AppModel.canWrite(buds), onClick = { model.setEQ(preset) })
+                        Modifier.fillMaxWidth().heightIn(min = 51.dp)
+                            .clickable(enabled = AppModel.canWrite(buds), role = Role.Button, onClick = { model.setEQ(preset) })
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Equalizer ${preset.displayName}"
+                                this.selected = buds.eqPreset == preset
+                            }
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -407,7 +436,11 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
 
 @Composable
 private fun StudioToggleOption(title: String, on: Boolean?, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(54.dp).clickable(enabled = enabled, onClick = onClick),
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable(enabled = enabled, role = Role.Switch, onClick = onClick)
+        .semantics(mergeDescendants = true) {
+            contentDescription = "$title, ${when (on) { true -> "on"; false -> "off"; null -> "not reported" }}"
+            stateDescription = when (on) { true -> "On"; false -> "Off"; null -> "Not reported" }
+        }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
         Text(when (on) { true -> "On"; false -> "Off"; null -> "Not reported" },
@@ -423,8 +456,9 @@ private fun StudioToggleOption(title: String, on: Boolean?, enabled: Boolean, on
 
 @Composable
 private fun StudioCycleOption(title: String, value: String, enabled: Boolean, valueKey: Int, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp))
-        .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = "$title: $value" },
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(12.dp))
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .semantics(mergeDescendants = true) { contentDescription = "$title: $value" }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
         Text(value, color = if (enabled) StudioDesign.accent else StudioDesign.secondary, fontSize = 13.sp)
@@ -475,8 +509,8 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             if (buds.isReady) DiagnosticsRow(model, enabled = true)
             else Text("Connect to read a diagnostic snapshot.", color = StudioDesign.secondary, fontSize = 13.sp)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onShowLog)
-                    .padding(vertical = 11.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button, onClick = onShowLog).padding(vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Terminal, null, tint = StudioDesign.accent)
