@@ -121,8 +121,16 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
         Triple("Controls", Icons.Rounded.Earbuds, 0), Triple("EQ", Icons.Rounded.Equalizer, 1),
         Triple("Identity", Icons.Rounded.Badge, 2), Triple("Advanced", Icons.Rounded.Tune, 3),
     )
-    StudioGlassSurface(modifier.height(78.dp), CircleShape) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
+    Box(modifier.height(78.dp)) {
+        // A faint, diffuse accent below the bar separates it from the page and
+        // makes the glass capsule feel suspended above the system navigation area.
+        Box(
+            Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 5.dp)
+                .offset(y = 5.dp).blur(18.dp)
+                .background(StudioDesign.accent.copy(alpha = .22f), CircleShape),
+        )
+        StudioGlassSurface(Modifier.fillMaxSize(), CircleShape) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
             val itemWidth = maxWidth / tabs.size
             val animatedIndex by animateFloatAsState(
                 selectedTab.toFloat(), spring(dampingRatio = .76f, stiffness = 360f), label = "tab-glass-pill",
@@ -148,6 +156,7 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
                         Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
+            }
             }
         }
     }

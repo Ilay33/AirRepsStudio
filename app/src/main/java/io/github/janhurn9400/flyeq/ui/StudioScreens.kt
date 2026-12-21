@@ -148,7 +148,8 @@ internal fun DisconnectedStudioScreen(
         }
         StudioTabBar(
             selectedTab, onTab,
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp),
         )
     }
 }

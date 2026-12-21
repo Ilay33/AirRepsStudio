@@ -43,6 +43,8 @@ and terminology; these tokens describe Android presentation only.
 
 - Shared glass fill: `#202124` at 54% opacity, with a 16dp soft shadow,
   1dp white edge at 16%, and a second inner edge at 7%.
+- The floating tab bar sits 24dp above the navigation inset, with a diffused
+  teal halo offset 5dp below its capsule to make the control visibly hover.
 - Specular sheen: white at 10.5% at the upper rim, fading through a 7% inner
   glow to transparent; a restrained dark lower tint adds depth.
 - Selected tab and listening-mode pills use a translucent teal, violet, coral,

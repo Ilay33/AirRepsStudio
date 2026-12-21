@@ -243,7 +243,8 @@ private fun Page(
             bottomBar = {
                 StudioTabBar(
                     tab, onTab,
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 7.dp),
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(start = 18.dp, end = 18.dp, top = 7.dp, bottom = 24.dp),
                 )
             },
         ) { padding ->
