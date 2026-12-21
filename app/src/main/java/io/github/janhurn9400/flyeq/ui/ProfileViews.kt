@@ -169,7 +169,7 @@ fun NewEarbudsCard(model: AppModel) {
                         Text(
                             when {
                                 s != null -> stringResource(R.string.profile_ask_title, s.name)
-                                n.model != null -> stringResource(R.string.profile_model_recognised, n.model!!.name)
+                                n.model != null -> stringResource(R.string.profile_model_recognised, n.model.name)
                                 else -> stringResource(R.string.profile_new_title)
                             },
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,

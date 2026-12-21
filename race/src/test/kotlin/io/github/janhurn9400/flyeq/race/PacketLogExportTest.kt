@@ -18,4 +18,19 @@ class PacketLogExportTest {
         assertFalse(text.contains("02:34:56:78:9A:BC"))
         assertFalse(text.contains("41 42"))
     }
+
+    @Test fun redactHandlesLabelVariantsAndHyphenatedAddresses() {
+        val line = "serial number: XYZ-9, bt address = 01-23-45-67-89-ab, mode=anc"
+
+        val redacted = PacketLogExport.redact(line)
+
+        assertTrue(redacted.contains("serial number: [REDACTED]"))
+        assertFalse(redacted.contains("XYZ-9"))
+        assertFalse(redacted.contains("01-23-45-67-89-ab"))
+        assertTrue(redacted.contains("mode=anc"))
+    }
+
+    @Test fun emptyLogExportsEmptyText() {
+        assertTrue(PacketLogExport.text(emptyList()).isEmpty())
+    }
 }
