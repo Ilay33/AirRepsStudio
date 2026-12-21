@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 internal enum class StudioLanguage(val tag: String, val title: String) {
-    SYSTEM("", "System default"), ENGLISH("en", "English"), GERMAN("de", "Deutsch");
+    SYSTEM("", "System default"), ENGLISH("en", "English"), GERMAN("de", "Deutsch"), HEBREW("he", "עברית");
 
     companion object {
         private const val PREFS = "ui"

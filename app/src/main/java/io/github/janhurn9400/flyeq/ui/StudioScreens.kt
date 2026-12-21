@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -111,7 +112,7 @@ internal fun DisconnectedStudioScreen(
             CircleShape,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Language, "Language and app settings", Modifier.size(26.dp), tint = StudioDesign.accent)
+                Icon(Icons.Rounded.Language, stringResource(R.string.studio_language_settings), Modifier.size(26.dp), tint = StudioDesign.accent)
             }
         }
         Column(
@@ -132,19 +133,19 @@ internal fun DisconnectedStudioScreen(
             Text("AirReps Studio", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(7.dp))
             Text(
-                "Tune your earbuds over Bluetooth LE: battery, noise control, EQ presets and live packet logs.",
+                stringResource(R.string.studio_tagline),
                 color = StudioDesign.secondary, fontSize = 15.sp, lineHeight = 21.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp),
             )
             Spacer(Modifier.height(32.dp))
             if (searching) {
-                Text("Searching for paired earbuds…", color = Color.White, fontSize = 14.sp)
+                Text(stringResource(R.string.studio_searching), color = Color.White, fontSize = 14.sp)
                 Spacer(Modifier.height(14.dp))
             } else {
                 val connectionHint = when (connection) {
-                    Connection.NoPermission -> "Bluetooth permission is needed to connect."
-                    Connection.BluetoothOff -> "Turn on Bluetooth, then connect your earbuds."
-                    Connection.Unsupported -> "Bluetooth is unavailable on this device."
+                    Connection.NoPermission -> stringResource(R.string.studio_hint_no_permission)
+                    Connection.BluetoothOff -> stringResource(R.string.studio_hint_bluetooth_off)
+                    Connection.Unsupported -> stringResource(R.string.studio_hint_unsupported)
                     else -> null
                 }
                 connectionHint?.let {
@@ -153,13 +154,13 @@ internal fun DisconnectedStudioScreen(
                 }
             }
             Spacer(Modifier.height(96.dp))
-            SafetyNote(Icons.Rounded.Lock, "Only read and settings commands are sent — firmware and flash memory stay untouched.")
+            SafetyNote(Icons.Rounded.Lock, stringResource(R.string.studio_safety_read_only))
             Spacer(Modifier.height(13.dp))
-            SafetyNote(Icons.Rounded.WifiTethering, "Your earbuds stay connected for audio; Studio uses an extra control channel.")
+            SafetyNote(Icons.Rounded.WifiTethering, stringResource(R.string.studio_safety_audio))
             Spacer(Modifier.height(28.dp))
-            ActionPill("Connect earbuds", onConnect, primary = true, enabled = !searching)
+            ActionPill(stringResource(R.string.studio_connect), onConnect, primary = true, enabled = !searching)
             Spacer(Modifier.height(10.dp))
-            ActionPill("Show all devices", onShowAllDevices, primary = false, enabled = !searching)
+            ActionPill(stringResource(R.string.studio_show_all_devices), onShowAllDevices, primary = false, enabled = !searching)
             Spacer(Modifier.height(20.dp))
         }
         StudioTabBar(

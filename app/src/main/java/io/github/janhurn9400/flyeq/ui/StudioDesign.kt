@@ -43,6 +43,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
+import io.github.janhurn9400.flyeq.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -125,9 +129,18 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
     val fontScale = LocalDensity.current.fontScale
     val barHeight = if (fontScale >= 1.35f) 92.dp else 78.dp
     val tabs = listOf(
-        Triple("Controls", Icons.Rounded.Earbuds, 0), Triple("EQ", Icons.Rounded.Equalizer, 1),
-        Triple("Identity", Icons.Rounded.Badge, 2), Triple("Advanced", Icons.Rounded.Tune, 3),
+        Triple(stringResource(R.string.studio_tab_controls), Icons.Rounded.Earbuds, 0),
+        Triple(stringResource(R.string.studio_tab_eq), Icons.Rounded.Equalizer, 1),
+        Triple(stringResource(R.string.studio_tab_identity), Icons.Rounded.Badge, 2),
+        Triple(stringResource(R.string.studio_tab_advanced), Icons.Rounded.Tune, 3),
     )
+    // In RTL the Row lays tabs out right-to-left, so the glass pill's
+    // left-based offset must mirror the selected index.
+    val visualIndex = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        tabs.lastIndex - selectedTab
+    } else {
+        selectedTab
+    }
     Box(modifier.height(barHeight)) {
         // A faint, diffuse accent below the bar separates it from the page and
         // makes the glass capsule feel suspended above the system navigation area.
@@ -140,7 +153,7 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
             BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
             val itemWidth = maxWidth / tabs.size
             val animatedIndex by animateFloatAsState(
-                selectedTab.toFloat(), spring(dampingRatio = .76f, stiffness = 360f), label = "tab-glass-pill",
+                visualIndex.toFloat(), spring(dampingRatio = .76f, stiffness = 360f), label = "tab-glass-pill",
             )
             Box(
                 Modifier.offset { IntOffset((itemWidth.roundToPx() * animatedIndex).roundToInt(), 0) }

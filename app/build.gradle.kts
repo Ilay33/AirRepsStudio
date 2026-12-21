@@ -54,7 +54,7 @@ android {
             optimization {
                 enable = true
                 keepRules {
-                    files.add(file("proguard-rules.pro"))
+                    // Rules are auto-discovered from src/release/keepRules/*.keep (or src/main/keepRules/*.keep).
                 }
             }
         }
@@ -68,7 +68,7 @@ android {
         buildConfig = true
     }
     androidResources {
-        localeFilters += listOf("en", "de")
+        localeFilters += listOf("en", "de", "he")
     }
 }
 

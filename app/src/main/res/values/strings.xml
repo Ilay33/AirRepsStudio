@@ -2,6 +2,21 @@
 <resources>
     <string name="app_name" translatable="false">AirReps Studio</string>
 
+    <string name="studio_tagline">Tune your earbuds over Bluetooth LE: battery, noise control, EQ presets and live packet logs.</string>
+    <string name="studio_searching">Searching for paired earbuds…</string>
+    <string name="studio_hint_no_permission">Bluetooth permission is needed to connect.</string>
+    <string name="studio_hint_bluetooth_off">Turn on Bluetooth, then connect your earbuds.</string>
+    <string name="studio_hint_unsupported">Bluetooth is unavailable on this device.</string>
+    <string name="studio_safety_read_only">Only read and settings commands are sent — firmware and flash memory stay untouched.</string>
+    <string name="studio_safety_audio">Your earbuds stay connected for audio; Studio uses an extra control channel.</string>
+    <string name="studio_connect">Connect earbuds</string>
+    <string name="studio_show_all_devices">Show all devices</string>
+    <string name="studio_language_settings">Language and app settings</string>
+    <string name="studio_tab_controls">Controls</string>
+    <string name="studio_tab_eq">EQ</string>
+    <string name="studio_tab_identity">Identity</string>
+    <string name="studio_tab_advanced">Advanced</string>
+
     <string name="tab_overview">Overview</string>
     <string name="tab_equalizer">Equalizer</string>
     <string name="tab_settings">Settings</string>
