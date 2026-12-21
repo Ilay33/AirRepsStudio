@@ -77,3 +77,7 @@ The reconnect hardening stays in the existing FlyEQ-derived `SppLink` and `BudsS
 ## Accessibility and polish increment
 
 Accessibility semantics and adaptive touch/text sizing in `StudioDesign.kt` and `StudioScreens.kt` are new native Compose implementation changes. They preserve the previously approved AirReps-iOS-inspired visual direction while following Android accessibility behavior. No upstream code, assets, protocol changes, or device assumptions were introduced. Emulator captures are `artifacts/screenshots/accessibility-controls.png` and `artifacts/screenshots/accessibility-disconnected.png`.
+
+## Release readiness audit
+
+Replaced the inherited FlyEQ-focused README with repository-root AirReps Studio build, test, output, safety, and attribution instructions. This is new project documentation. The existing `app/build.gradle.kts` release configuration already enables optimized R8 processing and accepts optional signing properties outside version control; the existing `app/proguard-rules.pro` Room constructor keep rule is retained for Glance/WorkManager. `:race:test :app:assembleDebug` and `:app:assembleRelease` both succeeded; release assembly ran `:app:minifyReleaseWithR8` and produced `app-release-unsigned.apk`. This increment does not change the application ID, signing configuration, protocol code, allowlists, or UI. No signing key or credential was created. The preserved license files and source attribution point to the pinned commits in the baseline table above.

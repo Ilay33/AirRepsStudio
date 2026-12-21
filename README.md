@@ -1,92 +1,77 @@
-# FlyEQ for Android
+# AirReps Studio for Android
 
-Native Android app (Kotlin, Jetpack Compose, Material 3 Expressive) with the same logic as the iOS/Mac app.
-Runs on Android 12 (API 31) and later.
+AirReps Studio is a native Kotlin and Jetpack Compose app for inspecting and
+controlling supported replica earbuds. It includes an Android implementation
+based on FlyEQ, AirReps Studio feature references, and a visual design adapted
+from AirReps-iOS. The app is an independent community project and is not an
+official Apple or upstream AirReps Studio product.
 
-## Structure
-
-- `race/` – the RACE protocol as a plain Kotlin/JVM module, mirror of `RaceKit`: framing (`Frame.kt`), Flycc channel
-  (`Flycc.kt`), allowlist (`OutgoingGuard.kt`), Airoha PEQ library (`AirohaPeq.kt`, bit-exact against
-  `shared/fixtures/airoha-peq-vectors.json`, using `StrictMath` so JVM tests and phones compute the same bits),
-  slots (`PeqSlots.kt`), session (`Session.kt`) and demo buds.
-- `app/` – the Android app: RFCOMM link (`bt/SppLink.kt`), `AppModel` (ViewModel), Compose UI.
-
-## Connection
-
-Flycc for Android speaks RACE over **RFCOMM/SPP**, not GATT (HCI snoop 2026-12-05, `docs/protocol.md`).
-FlyEQ opens the Airoha SPP service `00000000-0000-0000-0099-AABBCCDDEEFF` on the buds that are already paired and
-connected for audio. No scan, no location permission, only "Nearby devices" (`BLUETOOTH_CONNECT`).
-
-In-app updates (`update/Updater.kt`): once a day (switch in Settings › Updates) the app reads the latest GitHub
-release, downloads `FlyEQ-<version>.apk`, verifies it against `SHA256SUMS.txt` and the installed app's signing
-certificate, and hands it to `PackageInstaller` (the user confirms). This is why the app has the `INTERNET` and
-`REQUEST_INSTALL_PACKAGES` permissions; nothing else goes online. Debug builds (`….flyeq.debug`, own key) only link to
-the release page.
-The channel is exclusive: Flycc must not be connected at the same time.
-
-Everything outgoing passes `OutgoingGuard` twice (session and socket).
+The app requires Android 12 (API 31) or later. Its application ID remains
+`io.github.janhurn9400.flyeq` for compatibility with the existing Android
+foundation.
 
 ## Build and test
 
-```bash
-cd android
-./gradlew :race:test          # protocol tests against shared/fixtures
-./gradlew :app:assembleDebug  # app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+Use Android Studio's installed JDK and Android SDK, or a compatible JDK 17
+toolchain and the SDK required by the Gradle build. From the repository root
+on Windows:
+
+```powershell
+.\gradlew.bat :race:test :app:assembleDebug
+.\gradlew.bat :app:assembleRelease
 ```
 
-Demo mode without Bluetooth (debug build only):
+The debug APK is written to
+`app/build/outputs/apk/debug/app-debug.apk`. Without signing properties, the
+release APK is written to `app/build/outputs/apk/release/app-release-unsigned.apk`;
+with private signing configured, Gradle writes `app-release.apk`. The release build enables
+Android's optimized R8 processing and uses `app/proguard-rules.pro` for the
+Room/WorkManager constructor rule required by the Glance widget dependency.
 
-```bash
-adb shell am start -n io.github.janhurn9400.flyeq.debug/io.github.janhurn9400.flyeq.MainActivity --ez demo true
-```
+Release assembly does not create or require a signing key. If a maintainer
+already has release signing material, the Gradle build can read a private
+`keystore.properties` at the project root or
+`~/.android/flyeq-release.properties`; keep both that file and its keystore
+outside version control. With no signing properties configured, Gradle
+assembles an unsigned release APK. No signing key or credentials are included
+in this repository.
 
-The debug build has the package ID `io.github.janhurn9400.flyeq.debug` and can be installed next to a release.
-The debug log (terminal icon at the top right) shows every frame sent and received.
+## Project layout
 
-## Release
+- `app/` — Android app, Compose screens, Bluetooth RFCOMM transport, widget,
+  and Quick Settings tile.
+- `race/` — Kotlin/JVM RACE protocol, `BudsSession`, command guard, EQ and
+  protocol tests.
+- `references/` — local upstream checkouts for consultation only; excluded
+  from the app's Git history and Gradle build.
+- `PROVENANCE.md` — pinned upstream commits, port ledger, and asset/license
+  records.
 
-`scripts/release.sh` (repo root) builds the DMG, IPA and **APK** in one run. The version for all platforms comes from
-`FlyEQ/project.yml` (`MARKETING_VERSION` → `versionName`, `CURRENT_PROJECT_VERSION` → `versionCode`).
+## Safety and support status
 
-Releases are signed with a dedicated release key that is **not** in the repo: `~/.android/flyeq-release.jks`
-(RSA 4096, alias `flyeq`, created 2026-12-05). `~/.android/flyeq-release.properties` points to it (alternatively
-`android/keystore.properties`, gitignored):
+`BudsSession` remains the protocol transaction and outgoing-command guard
+owner. Huilian/HR and Find My Buds protocol controls remain read-only or
+blocked pending physical-hardware verification. Firmware flashing is not
+enabled. See `FEATURE_PARITY.md`, `SITE_PARITY.md`, and `PROVENANCE.md` for
+implemented scope and verification limits. Emulator and simulator checks do
+not establish physical-earbud compatibility.
 
-```properties
-storeFile=/Users/<you>/.android/flyeq-release.jks
-storePassword=…
-keyAlias=flyeq
-keyPassword=…
-```
+## Credits and licenses
 
-Every version must be signed with the **same** key, otherwise Android will not install the update over the old app.
-So keep the keystore and the passwords safe (password manager, backup). Without the file,
-`./gradlew :app:assembleRelease` builds an unsigned APK and `release.sh` stops.
+The combined application is distributed under **GNU GPL version 3.0**. See
+`LICENSE.FlyEQ` for the GPL-3.0 license text and `LICENSE.AirReps-iOS` for the
+corresponding upstream license record. The AirReps Studio upstream reference
+is MIT-licensed; see `LICENSE.AirReps-Studio`. Preserve applicable upstream
+copyright notices when redistributing derived source.
 
-SHA-256 of the signing certificate (to check a downloaded APK with `apksigner verify --print-certs`):
+- [FlyEQ](https://github.com/janhurn9400/FlyEQ) — Android technical
+  foundation and existing Airoha/RACE implementation (GPL-3.0).
+- [AirReps Studio](https://github.com/airpodsreplicas/airreps-studio) —
+  product feature/flow reference (MIT).
+- [AirReps-iOS](https://github.com/wa019a/AirReps-iOS) — native visual
+  reference and credited artwork source as recorded in `PROVENANCE.md`
+  (GPL-3.0).
 
-```
-EE:14:3F:06:6B:5E:AB:2F:69:E2:7C:A4:24:45:A1:72:16:63:E1:BE:D1:19:7C:60:F6:79:2C:34:61:3C:17:F4
-```
-
-## Status
-
-1. ✅ Transport (RFCOMM), protocol module with tests, battery + noise control (+ ANC filter, Conversation Awareness,
-   low latency in the overview). **Checked on the buds 2026-12-05** (Android 16, AB1571AM): RFCOMM connects,
-   chip, battery, noise control and ANC filter read, switching with read-back without errors.
-2. ✅ Settings and factory presets
-3. ✅ Custom EQs (basic, 10 bands, parametric)
-4. ✅ Slots on the buds
-5. ✅ Sharing, import, transfer
-6. ✅ Polish: diagnostics export (read only, same JSON as iOS/Mac), GitHub link with version, language picker only from
-   Android 13 on (it crashed on Android 12), FlyEQ no longer offered as its own share target, lint without errors.
-   Release signing and APK in `scripts/release.sh`.
-7. ✅ Home screen widget (Glance) and Quick Settings tile for noise control (ANC → Transparency → Off).
-   A tap starts `BudsActionService` (foreground, `connectedDevice`, only for those few seconds), connects if needed,
-   switches through `AppModel` (allowlist, read-back) and then releases the channel again so Flycc can use it.
-   Exception: while an EQ plays only from the app (RAM), the connection stays open as before. Without the Bluetooth
-   permission, widget and tile open the app. `AppModel` now belongs to the process (`FlyEQApp`) instead of an
-   activity. Checked in the emulator (demo), not yet on real buds.
-
-Not on Android yet: guided function test.
+This project is not endorsed by those upstream maintainers. The detailed
+source commits, derived files, and license notes are listed in
+`PROVENANCE.md`.

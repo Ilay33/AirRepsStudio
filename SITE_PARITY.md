@@ -97,3 +97,7 @@ The launcher identity now uses a native waveform mark and teal/coral gradient al
 ## Accessibility and polish increment
 
 The AirReps iOS Liquid Glass tab and Controls presentation remains in place, with Compose accessibility semantics for selected tabs, listening modes, presets, and switches. Touch targets remain at least 48dp for navigation and major actions; fixed row heights were loosened where larger system fonts could clip. Explicit Bluetooth unavailable/permission and unsupported-mode states were added. Screenshots: `artifacts/screenshots/accessibility-controls.png` and `artifacts/screenshots/accessibility-disconnected.png`. The site’s exact accessibility annotations are not observable, so this records Android behavior rather than claiming parity.
+
+## Release readiness audit
+
+This increment documents local build/test commands, debug and release APK paths, upstream credits, GPL-3.0 distribution, and release-signing expectations. No product screen or site flow changed. R8 optimization is enabled for release and the existing Room/WorkManager keep rule is retained. `:race:test :app:assembleDebug` and `:app:assembleRelease` succeeded, with R8 minification executed successfully. This documentation does not claim additional site parity.
