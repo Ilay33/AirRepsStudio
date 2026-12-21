@@ -103,3 +103,7 @@ Advanced packet diagnostics now support live text search, All/TX/RX/INFO filteri
 ## Settings and language increment
 
 The globe action on disconnected and connected Controls now opens a native Liquid Glass settings screen. It exposes System default, English, and German app-language choices, the existing System/Dark/Light appearance preference, and an About & licenses section linking FlyEQ, AirReps Studio, and AirReps-iOS upstreams. Language selection persists locally; Android 13+ uses the platform per-app locale setting, while Android 12 applies a recreated activity configuration. App strings remain largely English, so German translation coverage is still open. No Bluetooth command or session behavior changed. Emulator screenshot: `artifacts/screenshots/studio-settings.png`.
+
+## App icon and splash increment
+
+Replaced the placeholder adaptive icon layers with the AirReps Studio waveform mark on a teal-to-coral gradient, including a monochrome themed-icon glyph. Android 12+ now uses a dark studio splash background with the waveform mark and teal icon field; pre-12 launch windows use the matching dark base. Package and application IDs are unchanged. Emulator splash capture: `artifacts/screenshots/app-splash.png`.

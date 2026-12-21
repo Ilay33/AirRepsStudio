@@ -69,3 +69,7 @@ The reconnect hardening stays in the existing FlyEQ-derived `SppLink` and `BudsS
 ## Settings and language increment
 
 `StudioSettingsScreen.kt` and the globe navigation wiring are new Android implementation code. The screen follows the established AirReps-iOS Liquid Glass design direction while feature content and terminology follow the AirReps Studio product reference. It links to the upstream FlyEQ (GPL-3.0), AirReps Studio (MIT), and AirReps-iOS (GPL-3.0) repositories; no upstream code or artwork was copied for this screen. Preference storage is local. The language selector uses Android app locales and only English/German selection metadata is provided; full German localization is not claimed.
+
+## App icon and splash increment
+
+`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `ic_launcher_background.xml`, and the Android 12+ splash theme are new original Android vector/theme resources. The waveform mark is drawn from native vector paths following the approved AirReps Studio app mark direction. No third-party image asset was reused. The debug emulator capture is `artifacts/screenshots/app-splash.png`.

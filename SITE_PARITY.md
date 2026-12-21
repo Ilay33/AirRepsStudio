@@ -89,3 +89,7 @@ The Advanced packet log now has event-direction filters, case-insensitive search
 ## Settings and language increment
 
 Implemented the globe entry from disconnected and connected Controls as a Settings destination. The screen reuses the current Liquid Glass palette and offers app-language selection, appearance selection, and upstream credits/license links. Language choice persists locally and is applied through Android's app-locale API on Android 13+, with a context configuration fallback on Android 12. Complete translated string resources and verified live-site parity remain open. Screenshot: `artifacts/screenshots/studio-settings.png`.
+
+## App icon and splash increment
+
+The launcher identity now uses a native waveform mark and teal/coral gradient aligned with the approved AirReps iOS visual direction. Android 12+ system splash uses the waveform on a dark background. This is newly drawn vector artwork; no AirReps or Apple artwork was copied. Screenshot: `artifacts/screenshots/app-splash.png`.
