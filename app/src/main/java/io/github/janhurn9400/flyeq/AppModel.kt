@@ -7,6 +7,7 @@ import android.media.AudioAttributes
 import android.app.Application
 import io.github.janhurn9400.flyeq.bt.DemoHuilian
 import io.github.janhurn9400.flyeq.race.HR
+import io.github.janhurn9400.flyeq.race.Huilian
 import io.github.janhurn9400.flyeq.race.CloneModels
 import io.github.janhurn9400.flyeq.race.DeviceProfile
 import io.github.janhurn9400.flyeq.race.ProfileMatch
@@ -366,7 +367,7 @@ class AppModel(private val app: Application) {
     private val hrResultValue get() = _hrResult.value
 
     /**
-     * HR check on the connected buds (user's tap, see [SppLink.probeHR]): sends only `AT+CB`. The answer (without
+     * HR check on the connected buds (user's tap): the session sends only `AT+CB`. The answer (without
      * serials) is kept for the diagnostics export. Throws with the reason when the channel cannot be opened.
      */
     /** Chip name and SDP cache fit an HR build (nothing sent): the check is offered. */
@@ -375,7 +376,7 @@ class AppModel(private val app: Application) {
     suspend fun probeHR(): HRResult {
         val text = try {
             if (DemoMode.hr) { delay(800); DEMO_HR_ANSWER }
-            else (link ?: throw java.io.IOException("Bluetooth not available")).probeHR()
+            else session.probeHr(link?.connectedUuids).raw
         } catch (e: Exception) {
             _hrResult.value = HRResult(false, emptyMap(), mapOf("AT+CB" to "channel not open: ${e.message ?: e.javaClass.simpleName}"))
             throw e
@@ -444,13 +445,20 @@ class AppModel(private val app: Application) {
     private val bluetrumProbed = mutableSetOf<String>()
 
     /**
-     * Runs the harmless Huilian read test on one connected device (user's tap, see [SppLink.probeHuilian]) and keeps
+     * Runs the harmless Huilian read test on one connected device (user's tap, serialized by [session]) and keeps
      * the answers for the report. Returns them readable for the dialog, or throws with the reason.
      */
     suspend fun probeHuilian(address: String): List<SppLink.ProbeAnswer> {
         val answers = try {
             if (DemoMode.huilian && address == DemoHuilian.ADDRESS) DemoHuilian.probe()
-            else (link ?: throw java.io.IOException("Bluetooth not available")).probeHuilian(address)
+            else {
+                val device = (link ?: throw java.io.IOException("Bluetooth not available"))
+                    .unknownDeviceEntries().firstOrNull { it.first == address }?.second
+                if (device?.connected != true) throw java.io.IOException("Device not connected")
+                val ids = device.uuids
+                if (!Huilian.looksLikeHuilian(ids)) throw BudsError.Blocked("Huilian service identifiers not confirmed")
+                session.probeHuilian(address, ids).map { SppLink.ProbeAnswer(it.cmd, it.label, it.raw, it.payload) }
+            }
         } catch (e: Exception) {
             probeResults[address] = mapOf("SPP" to "could not connect: ${e.message ?: e.javaClass.simpleName}")
             throw e

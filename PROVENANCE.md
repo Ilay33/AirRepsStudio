@@ -24,6 +24,9 @@ The Identity increment adds a Compose read-only metadata/diagnostics screen in `
 
 The Advanced increment routes the retained `SettingsScreen` and settings subpages through the existing `StudioPalette`, and adds a Diagnostics section to the settings screen. It calls the existing read-only `makeDiagnostics()` exporter when connected and opens the existing packet log route. These are FlyEQ foundation paths styled with the approved AirReps-iOS visual reference; no protocol source or commands were added, and the AirReps Studio repository remains the feature/flow reference. Existing write allowlists and `BudsSession` ownership are unchanged. Screenshot: `artifacts/screenshots/advanced-studio.png`; emulator-only, with physical behavior unverified.
 
+The multi-protocol session increment adds read-only Huilian and HR probe entry points to FlyEQ-derived `race/.../Session.kt`. It reuses pinned AirReps Studio protocol definitions from `race/.../Huilian.kt` and `race/.../HR.kt`; those files were already in the Android foundation and no TypeScript protocol code was copied. The session's existing request mutex now encloses each RFCOMM read probe, validates the existing command guards, and matches Huilian response command IDs. Huilian selection requires both positive SPP and AAP identifiers. HR requires a guarded `AT+CB` reply parsed with `CB=` before identification. `app/.../SppLink.kt` supplies raw channel I/O only. The same-mutex fake-transport test is new. This port adds no control writes and remains hardware-unverified.
+
+
 ### Reused Controls artwork
 
 The connected Controls screen uses the exact assets selected by `DeviceArtwork.forModel` for Pro-named devices in AirReps-iOS v0.1.0:

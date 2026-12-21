@@ -23,7 +23,7 @@ reported as live-site verification.
 | Find My Buds | Unavailable unless already supported | Current Android Airoha driver does not expose a verified find command; the screen reports unavailable and sends no command. |
 | Identity | Read-only first pass | Device/model/chip/firmware/build and access tier when reported, read-only diagnostic export, and packet log. Serial is explicitly unavailable because this driver has no verified serial read. Identity writes remain absent. |
 | Advanced | Existing guarded settings in the iOS palette, plus diagnostics export and packet-log entry | Diagnostics calls the existing read-only exporter; packet log opens the existing event view. Settings remain on existing `BudsSession` allowlists. No new commands or firmware flashing. |
-| Connection/chipset detection | Partial | TigerBuilder/Airoha production flow uses `EarbudTransport` through `SppLink`; `BudsSession` remains the sole protocol/request owner. Huilian/HR Android integration and physical validation remain open. BES GATT stays read-only and separate. |
+| Connection/chipset detection | Partial, read-only probes | TigerBuilder/Airoha production flow uses `EarbudTransport` through `SppLink`; `BudsSession` remains the sole protocol/request owner. Huilian's read-only probe is gated by positive SPP and AAP identifiers; HR requires a guarded status response containing `CB=`. Neither family has normal controls enabled, and both remain hardware-unverified. BES GATT stays read-only and separate. |
 | Firmware | Missing / disabled | No flashing enabled. Add only after model/chip/checksum/battery/recovery safeguards and physical interruption testing. |
 | Widgets and Quick Settings | Existing baseline retained | Current screens were not changed to fabricate chipset-specific capability support. Restyle/verify after parity mapping. |
 
@@ -36,9 +36,13 @@ reported as live-site verification.
    connecting it safely to the Android device picker.
 3. Validate TigerBuilder SPP reconnect and command/read-back behavior on
    physical hardware; BES GATT remains read-only pending evidence.
-4. Integrate Huilian and HR without adding a second protocol queue, with
-   hardware validation.
-5. Port Sound Check Lab; validate Studio share-code compatibility against current site/repository examples when accessible (the parser and preview already exist in the Android foundation).
+4. Validate Huilian and HR read-only probes and transport behavior on physical
+   hardware before adding control operations. The probes are gated and
+   serialized by `BudsSession`; they do not establish hardware support.
+5. Calibrate Sound Check Lab with physical earbuds if it is meant to measure
+   them; current output uses the phone speaker/headphones only. Confirm Studio
+   share-code compatibility against live-site examples when available; the
+   encoder is based on the pinned repository format.
 6. Expand identity/diagnostics only with verified read paths and keep any
    persistent identity operation behind read-before-write verification and
    command allowlists.
@@ -63,3 +67,8 @@ The Identity tab now presents device name/model/chip/firmware/build and command 
 ## Advanced tab increment
 
 The existing settings path is now presented within the approved iOS-derived palette. Its Diagnostics section links to the existing read-only diagnostic report and packet log. No protocol behavior or allowlists changed; firmware flashing remains absent. Screenshot: `artifacts/screenshots/advanced-studio.png`, captured in debug simulation. Live-site flow parity and physical-device behavior remain unverified.
+
+## Read-only multi-protocol session increment
+
+Huilian and HR read probes now run through the shared `BudsSession` request mutex and transport boundary. Huilian requires both positive SDP service identifiers before opening RFCOMM and uses only the existing four read allowlist entries. HR is considered identified only after the guarded status response includes `CB=`. This is repository-derived support, not physical-hardware validation; no normal Huilian/HR controls are enabled. BES GATT remains separate and read-only.
+

@@ -38,6 +38,24 @@ interface EarbudTransport {
     }
 }
 
+/** A transport that can open an auxiliary RFCOMM protocol channel for a session-owned read-only probe. */
+interface ReadOnlyProtocolChannelProvider {
+    val activeAddress: String?
+    suspend fun openReadOnlyChannel(address: String, serviceUuid: String): ReadOnlyProtocolChannel
+}
+
+/** Raw channel I/O only. BudsSession validates frames, serializes exchanges, and matches protocol replies. */
+interface ReadOnlyProtocolChannel : AutoCloseable {
+    suspend fun write(frame: ByteArray)
+    suspend fun read(timeoutMillis: Long): ByteArray?
+    override fun close()
+}
+
+data class HuilianProbeAnswer(val cmd: Int, val label: String, val raw: ByteArray?, val payload: ByteArray?)
+data class HrProbeResult(val raw: String, val answer: Map<String, String>) {
+    val isHR: Boolean get() = HR.isHR(answer)
+}
+
 class TransportException(message: String) : Exception(message)
 
 sealed class BudsError(message: String) : Exception(message) {
@@ -185,6 +203,60 @@ class BudsSession(
 
     /** NVKEY answers do not name their key, so NVKEY reads run one after another (never two in flight). */
     private val nvkeyLock = Mutex()
+
+    /** User-started Huilian read-only probe. Positive SDP identity is mandatory before any SPP channel is opened. */
+    suspend fun probeHuilian(address: String, serviceUuids: List<String>?): List<HuilianProbeAnswer> =
+        requestLock.withLock {
+            if (!Huilian.looksLikeHuilian(serviceUuids)) throw BudsError.Blocked("Huilian service identifiers not confirmed")
+            val provider = transport as? ReadOnlyProtocolChannelProvider
+                ?: throw TransportException("read-only protocol channel unavailable")
+            provider.openReadOnlyChannel(address, Huilian.SPP_UUID).use { channel ->
+                Huilian.probeReads.map { (cmd, label) ->
+                    val frame = Huilian.readFrame(cmd)
+                    if (!Huilian.Guard.check(frame)) throw BudsError.Blocked("Huilian read allowlist")
+                    channel.write(frame)
+                    val reader = Huilian.ReplyReader()
+                    val raw = java.io.ByteArrayOutputStream()
+                    var payload: ByteArray? = null
+                    var deadline = System.nanoTime() + Huilian.TIMEOUT_MS * 1_000_000
+                    while (System.nanoTime() < deadline) {
+                        val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+                        val bytes = channel.read(left) ?: break
+                        raw.write(bytes)
+                        if (payload == null) {
+                            payload = reader.feed(bytes, cmd)
+                            if (payload != null) deadline = System.nanoTime() + 200_000_000
+                        }
+                    }
+                    HuilianProbeAnswer(cmd, label, raw.toByteArray().takeIf { it.isNotEmpty() }, payload)
+                }
+            }
+        }
+
+    /** User-started HR identity probe. `AT+CB` is guarded, then CB= must be present before HR is identified. */
+    suspend fun probeHr(serviceUuids: List<String>?): HrProbeResult = requestLock.withLock {
+        val chipName = _state.value.chip?.name
+        if (!HR.mightBeHR(chipName, serviceUuids)) throw BudsError.Blocked("HR chip/SPP eligibility not confirmed")
+        val provider = transport as? ReadOnlyProtocolChannelProvider
+            ?: throw TransportException("read-only protocol channel unavailable")
+        val address = provider.activeAddress
+            ?: throw TransportException("connected device address unavailable")
+        provider.openReadOnlyChannel(address, HR.SPP_UUID).use { channel ->
+            val frame = HR.READ_STATUS
+            if (!HR.Guard.check(frame)) throw BudsError.Blocked("HR read allowlist")
+            channel.write(frame)
+            val raw = StringBuilder()
+            var deadline = System.nanoTime() + HR.TIMEOUT_MS * 1_000_000
+            while (System.nanoTime() < deadline && raw.length < 4096) {
+                val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+                val bytes = channel.read(left) ?: break
+                raw.append(String(bytes, Charsets.US_ASCII))
+                val parsed = HR.parse(raw.toString())
+                if (HR.isHR(parsed)) break
+            }
+            HrProbeResult(raw.toString(), HR.parse(raw.toString()))
+        }
+    }
 
     init {
         transport.attach(object : EarbudTransport.Listener {

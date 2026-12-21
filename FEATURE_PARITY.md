@@ -53,3 +53,11 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - Added a Diagnostics section with the existing read-only diagnostic exporter and a packet-log link. The exporter remains available only when the session is ready; disconnected state explains the requirement.
 - No protocol commands, allowlists, reconnect logic, or read-back behavior changed. Firmware flashing remains disabled, and BES GATT remains separate/read-only.
 - Verified with `:race:test :app:assembleDebug`; screenshot: `artifacts/screenshots/advanced-studio.png` (debug simulator). The emulator did not use physical earbuds, so diagnostics and settings behavior are not hardware-verified.
+
+## Multi-protocol read-only session increment
+
+- Added read-only Huilian and HR probes behind `BudsSession`'s existing request mutex. The session validates protocol allowlists, owns the exchange, and matches replies; `SppLink` exposes only raw RFCOMM channel I/O. RACE requests and these probes cannot interleave.
+- Huilian probing requires both positive SDP identifiers (SPP and AAP) before opening a channel. It sends only the four allowlisted `C0` read requests and associates each reply with its requested command. HR selection remains contingent on a guarded `AT+CB` response containing `CB=`; the probe is not an automatic control path.
+- No Huilian/HR writes, guessed frames, firmware operations, chip-family write verification, or BES GATT changes were added. Existing TigerBuilder guards, chip checks, persistent read-back, and reconnect flow remain owned by `BudsSession`.
+- Fake-transport tests cover positive-identifier gating, matched Huilian replies, HR `CB=` identification, chip/SPP eligibility, and shared serialization with RACE. Verified by `:race:test :app:assembleDebug`; Huilian and HR remain hardware-unverified.
+
