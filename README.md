@@ -171,5 +171,16 @@ The combined application is distributed under **GNU GPL version 3.0** — see
 Preserve applicable upstream copyright notices when redistributing derived
 source; details are in `docs/PROVENANCE.md`.
 
+From **AirReps Studio** (MIT): the product design, firmware catalog and
+flashing flow, the battery and status decoding for Huilian and HR earbuds, the
+ids of the read-only "More from the Earbuds" settings and the AirReps EQ code
+format for import. From **FlyEQ** (GPL-3.0): the Android app foundation and
+Airoha RACE protocol implementation; EQ coefficients ported from PairFree
+(GPL-3.0); the glass lens on Android follows Kyant's AndroidLiquidGlass
+(Apache-2.0); protocol notes from sonabud, the ERNW race-toolkit and BudsBar.
+From **AirReps-iOS** (GPL-3.0): the visual design and Liquid Glass look.
+AirReps Studio for Android is independent and not affiliated with Apple,
+Airoha, Flycc or any earbud maker. Licensed under GPL-3.0.
+
 Built by the AirReps community. Not affiliated with or endorsed by Apple,
 Airoha, FlyCC, StarFun, or BullSuper.
