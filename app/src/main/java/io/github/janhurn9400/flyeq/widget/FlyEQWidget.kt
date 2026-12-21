@@ -15,9 +15,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
+import androidx.glance.unit.ColorProvider
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.layout.ContentScale
 import androidx.glance.ImageProvider
@@ -49,6 +49,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.compose.ui.graphics.Color
 import io.github.janhurn9400.flyeq.MainActivity
 import io.github.janhurn9400.flyeq.R
 
@@ -66,7 +67,7 @@ class FlyEQWidget : GlanceAppWidget() {
         provideContent {
             // Read in the composition: a running widget session recomposes when the app saves a new state.
             val state by flow.collectAsState()
-            GlanceTheme { Content(state) }
+            Content(state)
         }
     }
 
@@ -78,7 +79,7 @@ class FlyEQWidget : GlanceAppWidget() {
             connected = true, left = io.github.janhurn9400.flyeq.race.Level(82, false),
             right = io.github.janhurn9400.flyeq.race.Level(85, false), case = io.github.janhurn9400.flyeq.race.Level(60, false),
         )
-        provideContent { GlanceTheme { Content(sample) } }
+        provideContent { Content(sample) }
     }
 
     companion object {
@@ -104,28 +105,31 @@ private fun Content(state: WidgetSnapshot) {
     val chips = wide && state.items.isNotEmpty()
     // The room the curve gets (widget minus padding, header, name, arrows, chip column), drawn at exactly that size.
     val curveW = (size.width - 28.dp - (if (chips) 122.dp else 0.dp) - (if (arrows && compact) 84.dp else 0.dp)).coerceAtLeast(40.dp)
-    val curveH = (size.height - 28.dp - 16.dp - 8.dp - 24.dp - 12.dp - (if (arrows && !compact) 36.dp else 0.dp)).coerceIn(14.dp, 120.dp)
+    val curveH = (size.height - 28.dp - 16.dp - 4.dp - 14.dp - 5.dp - 24.dp - 12.dp -
+        (if (arrows && !compact) 36.dp else 0.dp)).coerceIn(14.dp, 120.dp)
     val density = context.resources.displayMetrics.density
     val curve = remember(state.curve, curveW, curveH) {
         curveBitmap(state.curve, (curveW.value * density).toInt(), (curveH.value * density).toInt(), density)
     }
     Row(
-        GlanceModifier.fillMaxSize().appWidgetBackground().background(GlanceTheme.colors.widgetBackground)
+        GlanceModifier.fillMaxSize().appWidgetBackground().background(R.drawable.bg_widget_glass)
             .cornerRadius(20.dp).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-            Header(state, wide)
-            Spacer(GlanceModifier.height(8.dp))
+            Header()
+            Spacer(GlanceModifier.height(4.dp))
+            BatterySummary(state)
+            Spacer(GlanceModifier.height(5.dp))
             Text(
                 state.activeName ?: context.getString(if (state.items.isEmpty()) R.string.widget_no_eqs else R.string.widget_no_eq),
                 maxLines = 1,
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = WidgetColors.primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold),
             )
             val image = @Composable { modifier: GlanceModifier ->
                 Image(
                     ImageProvider(curve), contentDescription = null,
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                    colorFilter = ColorFilter.tint(WidgetColors.teal),
                     contentScale = ContentScale.Fit,
                     modifier = modifier,
                 )
@@ -158,19 +162,25 @@ private fun Content(state: WidgetSnapshot) {
 }
 
 @Composable
-private fun Header(state: WidgetSnapshot, wide: Boolean) {
-    val context = LocalContext.current
+private fun Header() {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Image(ImageProvider(R.drawable.ic_flyeq_glyph), contentDescription = null,
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary), modifier = GlanceModifier.size(16.dp))
+            colorFilter = ColorFilter.tint(WidgetColors.teal), modifier = GlanceModifier.size(16.dp))
         Spacer(GlanceModifier.width(6.dp))
-        val text = if (state.left == null && state.right == null) context.getString(R.string.widget_not_connected)
-        else if (wide) "L ${state.left.text()} · R ${state.right.text()}" +
-            (state.case?.takeIf { it.percent in 0..100 }?.let { " · ${context.getString(R.string.battery_case)} ${it.text()}" } ?: "")
-        else "L ${state.left.text()} · R ${state.right.text()}"
-        Text(text, maxLines = 1, style = TextStyle(
-            color = if (state.connected) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.outline, fontSize = 11.sp))
+        Text("AirReps Studio", maxLines = 1, style = TextStyle(color = WidgetColors.primaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium))
     }
+}
+
+@Composable
+private fun BatterySummary(state: WidgetSnapshot) {
+    Text(
+        widgetBatterySummary(state.left, state.right, state.case),
+        maxLines = 1,
+        style = TextStyle(
+            color = if (state.connected) WidgetColors.secondaryText else WidgetColors.dimText,
+            fontSize = 10.sp,
+        ),
+    )
 }
 
 @Composable
@@ -182,7 +192,7 @@ private fun Arrows(state: WidgetSnapshot, canAct: Boolean) {
         Spacer(GlanceModifier.defaultWeight())
         val index = state.items.indexOfFirst { it.first == state.activeID }
         Text(if (index >= 0) "${index + 1}/${state.items.size}" else "–/${state.items.size}",
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
+            style = TextStyle(color = WidgetColors.secondaryText, fontSize = 12.sp))
         Spacer(GlanceModifier.defaultWeight())
         ArrowButton(R.drawable.ic_chevron_right, R.string.widget_next, step(1))
     }
@@ -191,11 +201,11 @@ private fun Arrows(state: WidgetSnapshot, canAct: Boolean) {
 @Composable
 private fun ArrowButton(icon: Int, description: Int, action: Action) {
     Box(
-        GlanceModifier.size(36.dp).cornerRadius(18.dp).background(GlanceTheme.colors.secondaryContainer).clickable(action),
+        GlanceModifier.size(36.dp).cornerRadius(18.dp).background(WidgetColors.softSurface).clickable(action),
         contentAlignment = Alignment.Center,
     ) {
         Image(ImageProvider(icon), contentDescription = LocalContext.current.getString(description),
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSecondaryContainer), modifier = GlanceModifier.size(20.dp))
+            colorFilter = ColorFilter.tint(WidgetColors.primaryText), modifier = GlanceModifier.size(20.dp))
     }
 }
 
@@ -203,14 +213,22 @@ private fun ArrowButton(icon: Int, description: Int, action: Action) {
 private fun Chip(name: String, active: Boolean, action: Action) {
     Box(
         GlanceModifier.fillMaxWidth().height(28.dp).cornerRadius(14.dp)
-            .background(if (active) GlanceTheme.colors.primary else GlanceTheme.colors.secondaryContainer)
+            .background(if (active) WidgetColors.teal else WidgetColors.softSurface)
             .clickable(action).padding(horizontal = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(name, maxLines = 1, style = TextStyle(
-            color = if (active) GlanceTheme.colors.onPrimary else GlanceTheme.colors.onSecondaryContainer,
+            color = if (active) WidgetColors.primaryText else WidgetColors.secondaryText,
             fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium))
     }
+}
+
+private object WidgetColors {
+    val teal = ColorProvider(Color(0xFF39B8C8))
+    val primaryText = ColorProvider(Color(0xFFF7F7F7))
+    val secondaryText = ColorProvider(Color(0xFFBFC4C5))
+    val dimText = ColorProvider(Color(0xFF858B8C))
+    val softSurface = ColorProvider(Color(0xFF303638))
 }
 
 /** Step through the user's EQs (or open the app without the Bluetooth permission). */

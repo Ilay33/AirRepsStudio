@@ -7,7 +7,7 @@
 | Huilian | Protocol/session support in shared JVM race module and simulator coverage | StarFun framing/LFSR, controls/EQ/OTA | Same web protocol with iOS wrapper | Existing code inventory; Android hardware validation remains open |
 | HR/BullSuper | Shared HR codecs/probes in race module; app support varies by flow | AT over SPP and broad controls | Same Studio UI in iOS wrapper | Protocol source exists in FlyEQ baseline; integration/hardware validation open |
 | BLE | BES GATT read-only probe, explicitly hardware-unverified | Experimental BLE paths; some untested on hardware | Browser BLE pathways | Kept read-only; common transport adapter not yet wired to it |
-| EQ and sound | EQ, profiles, Personal Tuning, Find My Sound, share/import, widget | 10-band EQ, presets/share codes, Sound Check Lab | Same Studio features | EQ tab retained and restyled with an active-preset/curve hero; existing `AIRREPS-EQ1:` import preview is compatible; Sound Check Lab remains unported |
+| EQ and sound | EQ, profiles, Personal Tuning, Find My Sound, share/import, widget | 10-band EQ, presets/share codes, Sound Check Lab | Same Studio features | EQ tab retained and restyled with an active-preset/curve hero; `AIRREPS-EQ1:` import/export is compatible; local Sound Check Lab is available |
 | Identity/diagnostics | Device info, guarded logs and diagnostics | Identity, serial, QC, NVKEY lab | Same Studio components and some iOS-specific presentation | New read-only Identity summary shows reported device/model/chip/firmware/build and access level, plus existing diagnostics export and packet log. Serial/QC/NVKEY writes remain unavailable. |
 | Firmware | Out of scope; no flash or erase | TigerBuilder and experimental Huilian flashing | Firmware UI present | Not enabled |
 | Design | FlyEQ Material 3 Expressive / Aura | Dark neutral studio, coral primary, teal accent, chipset color coding | Studio interface inside native shell | Actual CSS tokens documented in `DESIGN_TOKENS.md`; full Compose restyle pending |
@@ -80,4 +80,11 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - All writes continue through `AppModel.setOption` and the existing `BudsSession` write path. The session retains command allowlisting, chip verification, serialized request ownership, read-before-write where required, and read-back verification. The UI disables options when the reported value is absent, a sentinel, or outside the supported range.
 - Head tracking is only exposed where the model capability map includes it. Hearing assistance remains the existing local Personal Tuning feature in Sound; no unverified earbud command was invented. Huilian/HR remain read-only and BES GATT remains separate/read-only.
 - Verified by `:race:test :app:assembleDebug`; emulator screenshot: `artifacts/screenshots/controls-completeness.png` (debug simulator). Physical feature behavior remains unverified.
+
+## Widget and Quick Settings increment
+
+- Restyled the Glance home widget with a dark teal-to-coral gradient, light edge, AirReps Studio header, and the session's separate left, right, and case battery values. Charging marks appear on only the charging part; unknown/out-of-range values remain independent dashes. The widget retains its EQ curve and preset actions.
+- The Quick Settings tile shows compact `L… R… C…` values and keeps the noise-mode action. Its accessibility state description spells out the mode and each part's battery state. The saved snapshot retains the last per-part values while disconnected.
+- Android launcher widgets and SystemUI tiles are hosted/rendered by the system and cannot apply app-side live Compose backdrop blur. The native surfaces use the app palette, gradient, and edge treatment; floating in-app glass controls are unaffected.
+- Verified by `:app:testDebugUnitTest :race:test :app:assembleDebug`; emulator screenshot: `artifacts/screenshots/widget-quick-settings.png`. No physical battery telemetry was available; displayed simulator or unknown data is not claimed as hardware verified.
 

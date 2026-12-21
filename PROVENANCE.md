@@ -53,3 +53,7 @@ The Controls completeness increment adds Compose rows in `app/.../StudioScreens.
 - Production TigerBuilder/Airoha now uses `SppLink` through `EarbudTransport`, with `BudsSession` as the sole protocol, serialization, matched-response, chip-verification, and read-back owner. BES GATT remains a separate read-only path; BLE control integration remains open pending hardware evidence.
 - Visual screen behavior is emulator-only and not physical-hardware verified. Find My Buds remains unavailable unless a verified driver capability is present; no speculative command was added. The live AirReps Studio site remains inaccessible from the agent browser and therefore unverified.
 
+## Widget and Quick Settings increment
+
+The AirReps Studio widget remains the existing FlyEQ-derived Glance widget and reads the `WidgetSnapshot` saved by `WidgetState` from the application session. The new `WidgetBatterySummary.kt` formatting maps each independently reported FlyEQ `Level` to its own L/R/case value and charging mark, preserving unknown values as dashes. The tile reads the same snapshot and retains the existing guarded noise-mode action. No protocol source, Bluetooth permissions, command, or allowlist was added or changed. `bg_widget_glass.xml` is new Android drawable styling derived from the approved AirReps-iOS color direction; no third-party artwork was copied. Android system-hosted widgets/tiles cannot use the app's live Compose blur. Unit coverage is in `WidgetBatterySummaryTest.kt`; screenshot: `artifacts/screenshots/widget-quick-settings.png`.
+

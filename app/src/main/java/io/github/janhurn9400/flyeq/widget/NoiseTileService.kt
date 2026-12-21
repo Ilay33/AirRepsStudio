@@ -10,7 +10,6 @@ import android.service.quicksettings.TileService
 import io.github.janhurn9400.flyeq.R
 import io.github.janhurn9400.flyeq.flyEQ
 import io.github.janhurn9400.flyeq.race.NoiseControl
-import io.github.janhurn9400.flyeq.ui.title
 
 /**
  * Quick Settings tile for noise control: each tap goes noise cancelling → transparency → off. Shows the last mode
@@ -21,8 +20,23 @@ class NoiseTileService : TileService() {
         val state = WidgetState.load(this)
         val tile = qsTile ?: return
         tile.icon = Icon.createWithResource(this, R.drawable.ic_flyeq_glyph)
-        tile.label = getString(R.string.tile_noise)
-        tile.subtitle = state.noise?.let { getString(it.title()) } ?: getString(R.string.tile_unknown)
+        tile.label = getString(R.string.app_name)
+        val noise = when (state.noise) {
+            NoiseControl.OFF -> "Off"
+            NoiseControl.ANC -> "ANC"
+            NoiseControl.TRANSPARENCY -> "Transparency"
+            NoiseControl.ADAPTIVE -> "Adaptive"
+            null -> getString(R.string.tile_unknown)
+        }
+        tile.subtitle = tileBatterySummary(state.left, state.right, state.case)
+        if (Build.VERSION.SDK_INT >= 30) {
+            tile.stateDescription = buildString {
+                append(noise)
+                append(". Left "); append(state.left.text())
+                append(". Right "); append(state.right.text())
+                append(". Case "); append(state.case.text())
+            }
+        }
         tile.state = when (state.noise) {
             null -> Tile.STATE_INACTIVE
             NoiseControl.OFF -> Tile.STATE_INACTIVE
@@ -38,8 +52,9 @@ class NoiseTileService : TileService() {
         }
         // Shown right away; the buds confirm by reading back, and the tile redraws from what they report.
         qsTile?.let { t ->
-            val next = flyEQ.nextNoise(WidgetState.load(this).noise)
-            t.subtitle = getString(next.title())
+            val state = WidgetState.load(this)
+            val next = flyEQ.nextNoise(state.noise)
+            t.subtitle = tileBatterySummary(state.left, state.right, state.case)
             t.state = if (next == NoiseControl.OFF) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
             t.updateTile()
         }

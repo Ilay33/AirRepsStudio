@@ -1,0 +1,18 @@
+package io.github.janhurn9400.flyeq.widget
+
+import io.github.janhurn9400.flyeq.race.Level
+
+/** Compact but explicit battery presentation shared by the home widget and Quick Settings tile. */
+internal fun widgetBatterySummary(left: Level?, right: Level?, case: Level?): String =
+    listOf("L ${batteryValue(left)}", "R ${batteryValue(right)}", "Case ${batteryValue(case)}")
+        .joinToString(" · ")
+
+/** Short form sized for the two-line system Quick Settings tile. `C` means case. */
+internal fun tileBatterySummary(left: Level?, right: Level?, case: Level?): String =
+    listOf("L${batteryValue(left)}", "R${batteryValue(right)}", "C${batteryValue(case)}")
+        .joinToString(" ")
+
+private fun batteryValue(level: Level?): String = level
+    ?.takeIf { it.percent in 0..100 }
+    ?.let { "${it.percent}%${if (it.charging) "⚡" else ""}" }
+    ?: "–"
