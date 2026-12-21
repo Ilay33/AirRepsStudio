@@ -257,17 +257,21 @@ private fun Page(
                     Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onSettings = { open("studio-settings") },
                         onIdentity = { onTab(Tab.IDENTITY.ordinal) }, padding = padding)
                     Tab.EQ -> StudioPalette {
+                        Box(Modifier.fillMaxSize().background(StudioDesign.background)) {
                         EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
                             onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
                             onFindSound = { openTask("sound") }, onGallery = { open("gallery") },
                             onSoundCheck = { openTask("soundcheck") })
+                        }
                     }
                     Tab.IDENTITY -> StudioPalette { StudioIdentityScreen(model, connection, padding, showLog) }
                     Tab.ADVANCED -> StudioPalette {
+                        Box(Modifier.fillMaxSize().background(StudioDesign.background)) {
                         SettingsScreen(model, padding, onShowLog = showLog,
                             onOpen = { open("settings:${it.name}") },
                             onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },
                             onFindSound = { openTask("sound") })
+                        }
                     }
                 } }
             }

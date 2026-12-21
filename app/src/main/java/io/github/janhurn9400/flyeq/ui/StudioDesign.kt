@@ -70,9 +70,9 @@ internal object StudioDesign {
     val glassEdge = Color.White.copy(alpha = .16f)
     val glassInnerGlow = Color.White.copy(alpha = .07f)
     val rainbow = listOf(
-        Color(0xFF4EC8E8).copy(alpha = .52f), Color(0xFFA184F5).copy(alpha = .42f),
-        Color(0xFFFF8495).copy(alpha = .46f), Color(0xFFFFD47E).copy(alpha = .38f),
-        Color(0xFF4EC8E8).copy(alpha = .52f),
+        Color(0xFF4EC8E8).copy(alpha = .30f), Color(0xFFA184F5).copy(alpha = .24f),
+        Color(0xFFFF8495).copy(alpha = .26f), Color(0xFFFFD47E).copy(alpha = .20f),
+        Color(0xFF4EC8E8).copy(alpha = .30f),
     )
 }
 
@@ -202,7 +202,10 @@ internal fun StudioPalette(content: @Composable () -> Unit) {
             onSecondary = Color.White,
             tertiary = StudioDesign.coral,
             onTertiary = Color.White,
+            background = StudioDesign.background,
+            onBackground = Color.White,
             surface = StudioDesign.background,
+            onSurface = Color.White,
             surfaceVariant = StudioDesign.card,
             surfaceContainerLowest = Color(0xFF0B0D0F).copy(alpha = .72f),
             surfaceContainerLow = Color(0xFF141619).copy(alpha = .78f),

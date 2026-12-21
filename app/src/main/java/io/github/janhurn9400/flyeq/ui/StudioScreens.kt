@@ -153,7 +153,7 @@ internal fun DisconnectedStudioScreen(
                     Spacer(Modifier.height(14.dp))
                 }
             }
-            Spacer(Modifier.height(96.dp))
+            Spacer(Modifier.height(56.dp))
             SafetyNote(Icons.Rounded.Lock, stringResource(R.string.studio_safety_read_only))
             Spacer(Modifier.height(13.dp))
             SafetyNote(Icons.Rounded.WifiTethering, stringResource(R.string.studio_safety_audio))
@@ -182,7 +182,7 @@ private fun SafetyNote(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 @Composable
 private fun ActionPill(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(CircleShape)
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(CircleShape)
             .background(if (primary) StudioDesign.accent else StudioDesign.accent.copy(alpha = .22f))
             .border(1.dp, Color.White.copy(alpha = if (primary) .12f else .14f), CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
