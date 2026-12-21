@@ -2,10 +2,12 @@ package io.github.janhurn9400.flyeq.race
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.Base64
 
 /**
@@ -44,6 +46,39 @@ object EQTextImport {
             val BROKEN_CODE get() = Failure("brokenCode")
             val TOO_LONG get() = Failure("tooLong")
         }
+    }
+
+    /** Encode a parametric preset using AirReps Studio's AIRREPS-EQ1 v1 wire format. */
+    fun encodeAirReps(preset: SharedPreset): String {
+        val curve = preset.curve as? SharedPreset.Curve.Parametric
+            ?: throw Failure.ONLY_UNSUPPORTED
+        if (curve.bands.isEmpty() || curve.bands.size > AirohaPEQ.MAX_BANDS || curve.bands.any {
+                !it.frequency.isFinite() || !it.gain.isFinite() || !it.q.isFinite() || it.q <= 0.0
+            }) throw Failure.BROKEN_CODE
+        val rows = curve.bands.map { band ->
+            // Match JavaScript Math.round used by AirReps Studio's peq.ts.
+            fun jsRound(value: Double) = kotlin.math.floor(value + 0.5)
+            val type = when (band.kind) {
+                PEQBand.Kind.LOW_SHELF -> "ls"
+                PEQBand.Kind.HIGH_SHELF -> "hs"
+                else -> null
+            }
+            JsonArray(buildList {
+                add(JsonPrimitive(jsRound(band.frequency.coerceIn(20.0, 20_000.0)).toInt()))
+                add(JsonPrimitive(jsRound(band.gain.coerceIn(-12.0, 12.0) * 10.0) / 10.0))
+                add(JsonPrimitive(jsRound(band.q.coerceIn(0.3, 10.0) * 100.0) / 100.0))
+                add(JsonPrimitive(if (band.enabled) 1 else 0))
+                type?.let { add(JsonPrimitive(it)) }
+            })
+        }
+        if (rows.isEmpty() || rows.size > AirohaPEQ.MAX_BANDS) throw Failure.ONLY_UNSUPPORTED
+        val json = buildJsonObject {
+            put("v", 1)
+            put("n", preset.name.take(24))
+            put("b", JsonArray(rows))
+        }
+        val bytes = json.toString().toByteArray(Charsets.UTF_8)
+        return AIRREPS_PREFIX + Base64.getEncoder().encodeToString(bytes)
     }
 
     /** [name]: used when the text names nothing itself (e.g. the file name without extension). */

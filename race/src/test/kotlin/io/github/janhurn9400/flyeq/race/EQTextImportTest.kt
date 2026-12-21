@@ -81,4 +81,21 @@ class EQTextImportTest {
         b[b.size - 1] = SharedPreset.crc8(b.copyOf(b.size - 1))
         assertEquals(PresetError.Invalid("unknown filter type 7"), runCatching { SharedPreset.fromBinary(b) }.exceptionOrNull())
     }
+
+    @Test fun studioShareCodeRoundTripsThroughStudioCompatibleWireFormat() {
+        val bands = listOf(
+            PEQBand(104.7, 2.34, 0.713, PEQBand.Kind.LOW_SHELF),
+            PEQBand(1000.0, -1.25, 1.414, enabled = false),
+            PEQBand(9900.0, -2.65, 0.68, PEQBand.Kind.HIGH_SHELF),
+        )
+        val source = SharedPreset("Studio shelves", null, null, SharedPreset.Curve.Parametric(bands))
+        val code = EQTextImport.encodeAirReps(source)
+        assertTrue(code.startsWith("AIRREPS-EQ1:"))
+        val decoded = EQTextImport.parse(code)
+        assertEquals(EQTextImport.Source.AIRREPS_CODE, decoded.source)
+        assertEquals("Studio shelves", decoded.preset.name)
+        assertEquals(1, decoded.switchedOff)
+        assertEquals(listOf(PEQBand(105.0, 2.3, 0.71, PEQBand.Kind.LOW_SHELF), PEQBand(9900.0, -2.6, 0.68, PEQBand.Kind.HIGH_SHELF)),
+            (decoded.preset.curve as SharedPreset.Curve.Parametric).bands)
+    }
 }

@@ -19,7 +19,7 @@ reported as live-site verification.
 | Disconnected home | Implemented, initial visual pass | Connect uses the existing app start/permission flow. Show all devices opens Android Bluetooth settings. Copy and safety notes are adapted from the iOS visual reference; confirm exact site terminology/flow after live access. |
 | Connected Controls | Implemented, initial visual pass | Displays session-provided device and battery state, supported noise modes, and driver-provided EQ presets. Generic earbud artwork is drawn locally. |
 | Native visual system | Implemented, initial visual pass | Compose colors, aura, rounded mark, rings, capsules, and floating navigation follow iOS v0.1.0. Details are in `DESIGN_TOKENS.md`. |
-| EQ | Existing engine wired and restyled | Presets, custom filters, slots, edit/share/import/gallery, and Find My Sound use the retained FlyEQ engine. The screen now has a teal active-EQ/response-curve summary. Existing import preview accepts Studio `AIRREPS-EQ1:` codes; Sound Check Lab remains open. |
+| EQ | Existing engine wired and restyled | Presets, custom filters, slots, edit/share/import/gallery, and Find My Sound use the retained FlyEQ engine. The screen now has a teal active-EQ/response-curve summary. Studio `AIRREPS-EQ1:` import/export is supported; a local-output Sound Check Lab is available. |
 | Find My Buds | Unavailable unless already supported | Current Android Airoha driver does not expose a verified find command; the screen reports unavailable and sends no command. |
 | Identity | Read-only first pass | Device/model/chip/firmware/build and access tier when reported, read-only diagnostic export, and packet log. Serial is explicitly unavailable because this driver has no verified serial read. Identity writes remain absent. |
 | Advanced | Existing guarded settings in the iOS palette, plus diagnostics export and packet-log entry | Diagnostics calls the existing read-only exporter; packet log opens the existing event view. Settings remain on existing `BudsSession` allowlists. No new commands or firmware flashing. |
@@ -71,4 +71,8 @@ The existing settings path is now presented within the approved iOS-derived pale
 ## Read-only multi-protocol session increment
 
 Huilian and HR read probes now run through the shared `BudsSession` request mutex and transport boundary. Huilian requires both positive SDP service identifiers before opening RFCOMM and uses only the existing four read allowlist entries. HR is considered identified only after the guarded status response includes `CB=`. This is repository-derived support, not physical-hardware validation; no normal Huilian/HR controls are enabled. BES GATT remains separate and read-only.
+
+## Sound Check Lab and EQ share-code increment
+
+The Sound Check Lab produces phone-local audio only: tone, left/right channel, log sweep, or noise; it does not measure earbud output or issue Bluetooth commands. Its safe-gain and logarithmic sweep math follows the pinned Studio browser implementation. EQ export supports the repository's `AIRREPS-EQ1:` JSON/Base64 form in addition to FlyEQ's format. An emulator capture is at `artifacts/screenshots/soundcheck-lab.png`. Physical calibration and live-site comparison remain open.
 

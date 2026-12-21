@@ -218,7 +218,11 @@ class SheetClose {
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun TaskSheet(onDismiss: () -> Unit, content: @Composable (SheetClose, close: () -> Unit) -> Unit) {
+fun TaskSheet(
+    onDismiss: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    content: @Composable (SheetClose, close: () -> Unit) -> Unit,
+) {
     val guard = remember { SheetClose() }
     val state = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { value ->
         if (value == androidx.compose.material3.SheetValue.Hidden && !guard.allowed) { guard.onAttempt(); false } else true
@@ -228,6 +232,7 @@ fun TaskSheet(onDismiss: () -> Unit, content: @Composable (SheetClose, close: ()
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
+        containerColor = containerColor,
         // Below the status bar, so the dimmed app stays in sight above the sheet (as in Google's own apps).
         modifier = Modifier.statusBarsPadding().padding(top = 8.dp),
         // While the sheet is held, back goes to the content (which asks) instead of closing the sheet.

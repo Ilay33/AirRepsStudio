@@ -128,7 +128,7 @@ fun EQPreset.icon(): ImageVector = when (this) {
 @Composable
 fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Unit, onEdit: (String) -> Unit, onNew: (String) -> Unit,
                     onShare: (String) -> Unit, onScan: () -> Unit,
-                    onFindSound: () -> Unit, onGallery: () -> Unit) {
+                    onFindSound: () -> Unit, onGallery: () -> Unit, onSoundCheck: () -> Unit) {
     val buds by model.buds.collectAsStateWithLifecycle()
     // "New EQ" with the list full: pick an EQ to delete first.
     val makeRoom = rememberMakeRoom(model)
@@ -314,9 +314,15 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                 }
                 item(key = "find") {
                     val usable = model.canUseHearing(buds)
-                    androidx.compose.material3.FilledTonalButton(onClick = onFindSound, enabled = usable) {
-                        Icon(Icons.Rounded.LibraryMusic, null)
-                        Text(stringResource(R.string.sound_finder_title), Modifier.padding(start = 8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.FilledTonalButton(onClick = onFindSound, enabled = usable) {
+                            Icon(Icons.Rounded.LibraryMusic, null)
+                            Text(stringResource(R.string.sound_finder_title), Modifier.padding(start = 8.dp))
+                        }
+                        androidx.compose.material3.FilledTonalButton(onClick = onSoundCheck) {
+                            Icon(Icons.Rounded.GraphicEq, null)
+                            Text("Sound Check", Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
                 item(key = "gallery") {

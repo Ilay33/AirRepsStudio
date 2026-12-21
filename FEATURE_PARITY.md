@@ -61,3 +61,10 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - No Huilian/HR writes, guessed frames, firmware operations, chip-family write verification, or BES GATT changes were added. Existing TigerBuilder guards, chip checks, persistent read-back, and reconnect flow remain owned by `BudsSession`.
 - Fake-transport tests cover positive-identifier gating, matched Huilian replies, HR `CB=` identification, chip/SPP eligibility, and shared serialization with RACE. Verified by `:race:test :app:assembleDebug`; Huilian and HR remain hardware-unverified.
 
+## Sound Check Lab and Studio EQ code increment
+
+- Added a local Android audio-output Sound Check Lab with tone, channel, log-sweep, and noise options. It uses Studio's maximum gain and logarithmic sweep mapping; playback uses the phone's audio output and sends no earbud protocol command.
+- Added `AIRREPS-EQ1:` export compatibility alongside FlyEQ's existing EQ sharing. The Studio-compatible codec uses the repository-defined Base64 JSON wire shape and is covered by round-trip tests including shelves and JavaScript-compatible rounding.
+- Verified by `:race:test :app:assembleDebug`. The audio bench has not been calibrated against physical earbuds, and share-code compatibility is repository-derived rather than live-site verified.
+- Captured the emulator Sound Check screen at `artifacts/screenshots/soundcheck-lab.png`.
+

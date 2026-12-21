@@ -26,6 +26,8 @@ The Advanced increment routes the retained `SettingsScreen` and settings subpage
 
 The multi-protocol session increment adds read-only Huilian and HR probe entry points to FlyEQ-derived `race/.../Session.kt`. It reuses pinned AirReps Studio protocol definitions from `race/.../Huilian.kt` and `race/.../HR.kt`; those files were already in the Android foundation and no TypeScript protocol code was copied. The session's existing request mutex now encloses each RFCOMM read probe, validates the existing command guards, and matches Huilian response command IDs. Huilian selection requires both positive SPP and AAP identifiers. HR requires a guarded `AT+CB` reply parsed with `CB=` before identification. `app/.../SppLink.kt` supplies raw channel I/O only. The same-mutex fake-transport test is new. This port adds no control writes and remains hardware-unverified.
 
+The Sound Check Lab increment adds `ui/SoundCheckLab.kt`, local Android AudioTrack playback that follows the pinned AirReps Studio `src/lib/audioBench.ts` gain ceiling and logarithmic sweep math. It does not capture audio or measure earbud output. The EQ compatibility increment adds `encodeAirReps` to FlyEQ-derived `race/.../EQTextImport.kt`, based on the `AIRREPS-EQ1:` format in pinned Studio `src/lib/peq.ts`; the Android code is an independent Kotlin implementation. Protocol/session permissions are unchanged. The audio path is phone-local and uncalibrated; format compatibility is repository-derived and not live-site verified.
+
 
 ### Reused Controls artwork
 

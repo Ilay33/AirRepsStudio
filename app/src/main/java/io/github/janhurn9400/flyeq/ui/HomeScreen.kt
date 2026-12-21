@@ -173,8 +173,12 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
         task?.let { t ->
             // key: the hearing result opens Find my sound as a new sheet in its place.
             androidx.compose.runtime.key(t) {
-                TaskSheet(onDismiss = { task = null }) { guard, closeSheet ->
+                TaskSheet(
+                    onDismiss = { task = null },
+                    containerColor = if (t == "soundcheck") StudioDesign.background else MaterialTheme.colorScheme.surfaceContainerLow,
+                ) { guard, closeSheet ->
                     if (t == "sound") SoundFinderScreen(model, guard, onBack = closeSheet)
+                    else if (t == "soundcheck") StudioPalette { SoundCheckLabScreen(onBack = closeSheet) }
                     else HearingTestScreen(model, adjust = t == "hearing:adjust", guard, onBack = closeSheet,
                         onFindSound = { task = "sound" }, sample = t == "hearing:sample")
                 }
@@ -252,7 +256,8 @@ private fun Page(
                     Tab.EQ -> StudioPalette {
                         EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
                             onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
-                            onFindSound = { openTask("sound") }, onGallery = { open("gallery") })
+                            onFindSound = { openTask("sound") }, onGallery = { open("gallery") },
+                            onSoundCheck = { openTask("soundcheck") })
                     }
                     Tab.IDENTITY -> StudioPalette { StudioIdentityScreen(model, connection, padding, showLog) }
                     Tab.ADVANCED -> StudioPalette {

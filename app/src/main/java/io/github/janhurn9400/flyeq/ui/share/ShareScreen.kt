@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,6 +92,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.janhurn9400.flyeq.AppModel
 import io.github.janhurn9400.flyeq.R
 import io.github.janhurn9400.flyeq.race.SharedPreset
+import io.github.janhurn9400.flyeq.race.EQTextImport
 import io.github.janhurn9400.flyeq.race.displayBands
 import io.github.janhurn9400.flyeq.race.effectiveTheme
 import io.github.janhurn9400.flyeq.race.shared
@@ -328,6 +330,21 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                         AnimatedContent(copied, label = "copied", transitionSpec = { popThrough(motion) }) { c ->
                             Icon(if (c) Icons.Rounded.Check else Icons.Rounded.Link, stringResource(R.string.share_copy_link))
                         }
+                    }
+                }
+                val studioCode = valid?.let { runCatching { EQTextImport.encodeAirReps(it) }.getOrNull() }
+                if (studioCode != null) {
+                    TextButton(
+                        onClick = {
+                            context.getSystemService(android.content.ClipboardManager::class.java)
+                                .setPrimaryClip(ClipData.newPlainText("AIRREPS-EQ1", studioCode))
+                            Toast.makeText(context, "Studio EQ code copied", Toast.LENGTH_SHORT).show()
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Rounded.Link, null)
+                        Text("Copy Studio EQ code", Modifier.padding(start = 8.dp))
                     }
                 }
                 var submitting by remember { mutableStateOf(false) }
