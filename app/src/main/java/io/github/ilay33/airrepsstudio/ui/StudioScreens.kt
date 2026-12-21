@@ -85,6 +85,18 @@ import io.github.ilay33.airrepsstudio.race.EQPreset
 import io.github.ilay33.airrepsstudio.race.NoiseControl
 import io.github.ilay33.airrepsstudio.race.BudsOption
 import io.github.ilay33.airrepsstudio.race.ANCFilter
+import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun DisconnectedStudioScreen(
@@ -203,8 +215,14 @@ internal fun StudioControlsScreen(
     onIdentity: () -> Unit,
     padding: PaddingValues,
 ) {
-    val ready = buds.isReady && connection is Connection.Ready
-    val profile = if (ready) model.connectedProfile()?.name ?: connection.name else "Earbuds"
+    val profiles by model.profiles.collectAsStateWithLifecycle()
+    val connectedProfileID by model.connectedProfileID.collectAsStateWithLifecycle()
+    val currentProfileID by model.currentProfileID.collectAsStateWithLifecycle()
+    // The name the user chose for this device, right under the Controls title.
+    val profile = profiles.firstOrNull { it.id == connectedProfileID }?.name
+        ?: profiles.firstOrNull { it.id == currentProfileID }?.name
+        ?: (connection as? Connection.Ready)?.name
+        ?: "Earbuds"
     val chip = buds.chip?.shortName ?: "Chipset pending"
     val deviceModel = model.detectedModel()?.name ?: "Model not identified"
     Column(
@@ -510,6 +528,148 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
     }
 }
 
+/** Firmware tab, like the site's Firmware & iOS Popup section. Verify-only for now. */
+@Composable
+internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, padding: PaddingValues) {
+    val buds by model.buds.collectAsStateWithLifecycle()
+    Column(
+        Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        Text("Firmware", Modifier.padding(top = 14.dp), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Firmware & iOS Popup", color = StudioDesign.secondary, fontSize = 14.sp)
+        StudioIdentityPanel("Installed") {
+            StudioIdentityValue("Connection", if (buds.isReady) "Connected" else "Not connected")
+            StudioIdentityValue("Model", model.detectedModel()?.name ?: "Not identified")
+            StudioIdentityValue("Chipset", buds.chip?.name ?: "Not read")
+            StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported")
+            StudioIdentityValue("Project", FirmwareFileVerify.extractProjectCode(buds.chip?.firmware) ?: "Unknown")
+        }
+        StudioIdentityPanel("Included packages") {
+            BundledFirmwarePanel(buds.chip?.firmware)
+        }
+        StudioIdentityPanel("Verify a package") {
+            FirmwareVerifyPanel(buds.chip?.firmware)
+        }
+        StudioIdentityPanel("Flashing") {
+            Text("Flashing and iOS popup restore are not enabled yet. " +
+                "They unlock only after package verification, battery and recovery safeguards are in place.",
+                color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
+    }
+}
+
+/** Verify-only firmware package check: hashes a local file, sends nothing. */
+@Composable
+private fun FirmwareVerifyPanel(deviceFirmware: String?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var report by remember { mutableStateOf<FirmwareFileVerify.Report?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; error = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "firmware.bin"
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("Could not read file")
+                    require(bytes.size <= 16 * 1024 * 1024) { "File is too large for a firmware package" }
+                    FirmwareFileVerify.inspect(name, bytes, deviceFirmware)
+                }
+            }
+            busy = false
+            report = result.getOrNull()
+            error = result.exceptionOrNull()?.message
+        }
+    }
+    Text("Check a firmware package against these earbuds. Verify-only: nothing is sent or flashed.",
+        color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+    Spacer(Modifier.height(10.dp))
+    ActionPill(if (busy) "Checking…" else "Choose firmware file", { picker.launch(arrayOf("*/*")) },
+        primary = true, enabled = !busy)
+    error?.let {
+        Spacer(Modifier.height(8.dp))
+        Text(it, color = Color(0xFFF2555A), fontSize = 13.sp)
+    }
+    report?.let { r -> FirmwareReportView(r) }
+}
+
+@Composable
+private fun FirmwareReportView(r: FirmwareFileVerify.Report) {
+        Spacer(Modifier.height(10.dp))
+        StudioIdentityValue("File", r.fileName)
+        StudioIdentityValue("Size", "${r.sizeBytes / 1024} KB")
+        r.packageVersion?.let { StudioIdentityValue("Package version", it) }
+        StudioIdentityValue("Package project", r.packageProject ?: "Unknown")
+        StudioIdentityValue("Earbuds project", r.deviceProject ?: "Unknown — connect first")
+        StudioIdentityValue("SHA-256", r.sha256.take(16) + "…")
+        Spacer(Modifier.height(6.dp))
+        val (text, color) = when (r.verdict) {
+            FirmwareFileVerify.Verdict.MATCH ->
+                "Project matches these earbuds. Flashing is not enabled yet." to StudioDesign.good
+            FirmwareFileVerify.Verdict.MISMATCH ->
+                "Wrong project for these earbuds — do not flash this file." to Color(0xFFF2555A)
+            FirmwareFileVerify.Verdict.UNKNOWN_DEVICE ->
+                "Connect the earbuds so the package can be checked against them." to StudioDesign.secondary
+            FirmwareFileVerify.Verdict.UNKNOWN_PACKAGE ->
+                "Could not identify this package's project from its name." to Color(0xFFF2555A)
+            FirmwareFileVerify.Verdict.EMPTY ->
+                "File is empty." to Color(0xFFF2555A)
+        }
+        Text(text, color = color, fontSize = 13.sp, lineHeight = 18.sp)
+}
+
+/** Firmware packages bundled in the app (assets/firmware), tap to verify. */
+@Composable
+private fun BundledFirmwarePanel(deviceFirmware: String?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var report by remember { mutableStateOf<FirmwareFileVerify.Report?>(null) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    val names = remember {
+        runCatching { context.assets.list("firmware")?.sorted().orEmpty() }.getOrDefault(emptyList())
+    }
+    if (names.isEmpty()) {
+        Text("No packages included.", color = StudioDesign.secondary, fontSize = 13.sp)
+        return
+    }
+    Text("Tap a package to verify it against these earbuds.", color = StudioDesign.secondary, fontSize = 12.sp)
+    Spacer(Modifier.height(6.dp))
+    names.forEach { name ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
+                .clickable(enabled = busy == null, role = Role.Button) {
+                    busy = name
+                    scope.launch {
+                        report = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val bytes = context.assets.open("firmware/$name").use { it.readBytes() }
+                                FirmwareFileVerify.inspect(name, bytes, deviceFirmware)
+                            }.getOrNull()
+                        }
+                        busy = null
+                    }
+                }.padding(vertical = 10.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(name.removeSuffix("_fota.bin"), color = Color.White, fontSize = 13.sp)
+                Text(FirmwareFileVerify.extractProjectCode(name) ?: "Unknown project",
+                    color = StudioDesign.secondary, fontSize = 11.sp)
+            }
+            Text(if (busy == name) "Checking…" else "Verify", color = StudioDesign.accent, fontSize = 13.sp)
+        }
+    }
+    report?.let { FirmwareReportView(it) }
+}
+
 @Composable
 private fun StudioIdentityPanel(title: String, content: @Composable () -> Unit) {
     StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
@@ -564,15 +724,10 @@ private fun BatteryOverview(buds: BudsState) {
             contentScale = ContentScale.Fit,
             modifier = Modifier.offset(x = caseCenter - 90.35.dp, y = 0.dp).size(width = 180.7.dp, height = 125.dp),
         )
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.Top,
-        ) {
-            BatteryUnit("L", battery.left, Modifier.weight(1f))
-            BatteryUnit("R", battery.right, Modifier.weight(1f))
-            BatteryUnit("Case", battery.case, Modifier.weight(1f))
-        }
+        // Each ring sits directly under its artwork: left bud, right bud, case.
+        BatteryUnit("L", battery.left, Modifier.align(Alignment.BottomStart).offset(x = budsCenter - 67.dp).width(70.dp))
+        BatteryUnit("R", battery.right, Modifier.align(Alignment.BottomStart).offset(x = budsCenter - 3.dp).width(70.dp))
+        BatteryUnit("Case", battery.case, Modifier.align(Alignment.BottomStart).offset(x = caseCenter - 35.dp).width(70.dp))
     }
 }
 

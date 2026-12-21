@@ -33,10 +33,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -132,7 +134,8 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
         Triple(stringResource(R.string.studio_tab_controls), Icons.Rounded.Tune, 0),
         Triple(stringResource(R.string.studio_tab_eq), Icons.Rounded.Equalizer, 1),
         Triple(stringResource(R.string.studio_tab_identity), Icons.Rounded.Badge, 2),
-        Triple(stringResource(R.string.studio_tab_advanced), Icons.Rounded.BugReport, 3),
+        Triple(stringResource(R.string.studio_tab_firmware), Icons.Rounded.Bolt, 3),
+        Triple(stringResource(R.string.studio_tab_advanced), Icons.Rounded.BugReport, 4),
     )
     // In RTL the Row lays tabs out right-to-left, so the glass pill's
     // left-based offset must mirror the selected index.
@@ -157,9 +160,9 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
             )
             Box(
                 Modifier.offset { IntOffset((itemWidth.roundToPx() * animatedIndex).roundToInt(), 0) }
-                    .width(itemWidth).fillMaxSize().clip(CircleShape)
+                    .width(itemWidth).fillMaxSize().clip(RoundedCornerShape(percent = 50))
                     .background(Color.Black.copy(alpha = .45f))
-                    .border(1.dp, StudioDesign.glassHighlight, CircleShape)
+                    .border(1.dp, StudioDesign.glassHighlight, RoundedCornerShape(percent = 50))
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEach { (title, icon, index) ->

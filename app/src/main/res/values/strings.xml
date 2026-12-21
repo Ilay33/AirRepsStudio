@@ -14,6 +14,7 @@
     <string name="studio_language_settings">Language and app settings</string>
     <string name="studio_tab_controls">Controls</string>
     <string name="studio_tab_eq">EQ</string>
+    <string name="studio_tab_firmware">Firmware</string>
     <string name="studio_tab_identity">Identity</string>
     <string name="studio_tab_advanced">Advanced</string>
 

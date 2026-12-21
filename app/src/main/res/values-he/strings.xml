@@ -13,6 +13,7 @@
     <string name="studio_language_settings">שפה והגדרות אפליקציה</string>
     <string name="studio_tab_controls">בקרים</string>
     <string name="studio_tab_eq">EQ</string>
+    <string name="studio_tab_firmware">קושחה</string>
     <string name="studio_tab_identity">זהות</string>
     <string name="studio_tab_advanced">מתקדם</string>
 

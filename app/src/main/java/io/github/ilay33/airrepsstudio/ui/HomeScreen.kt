@@ -77,7 +77,7 @@ import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
 
-private enum class Tab(val title: String) { CONTROLS("Controls"), EQ("EQ"), IDENTITY("Identity"), ADVANCED("Advanced") }
+private enum class Tab(val title: String) { CONTROLS("Controls"), EQ("EQ"), IDENTITY("Identity"), FIRMWARE("Firmware"), ADVANCED("Advanced") }
 
 /** Three tabs like the iPhone app (overview, equalizer, settings); the debug log opens over them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -258,6 +258,7 @@ private fun Page(
                             onSoundCheck = { openTask("soundcheck") })
                         }
                     }
+                    Tab.FIRMWARE -> StudioPalette { StudioFirmwareScreen(model, connection, padding) }
                     Tab.IDENTITY -> StudioPalette { StudioIdentityScreen(model, connection, padding, showLog) }
                     Tab.ADVANCED -> StudioPalette {
                         Box(Modifier.fillMaxSize().background(StudioDesign.background)) {
