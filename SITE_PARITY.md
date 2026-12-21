@@ -101,3 +101,7 @@ The AirReps iOS Liquid Glass tab and Controls presentation remains in place, wit
 ## Release readiness audit
 
 This increment documents local build/test commands, debug and release APK paths, upstream credits, GPL-3.0 distribution, and release-signing expectations. No product screen or site flow changed. R8 optimization is enabled for release and the existing Room/WorkManager keep rule is retained. `:race:test :app:assembleDebug` and `:app:assembleRelease` succeeded, with R8 minification executed successfully. This documentation does not claim additional site parity.
+
+## Hardware test readiness
+
+Added a tester-facing checklist and documented current debug simulator launch paths. It covers the site's per-part battery/control expectations while explicitly separating emulator results from physical-device claims. Find My Buds is listed only as a blocked/no-packet verification, and Huilian/HR remain read-only. This is test documentation, not a new site feature or flow claim.

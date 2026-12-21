@@ -81,3 +81,7 @@ Accessibility semantics and adaptive touch/text sizing in `StudioDesign.kt` and 
 ## Release readiness audit
 
 Replaced the inherited FlyEQ-focused README with repository-root AirReps Studio build, test, output, safety, and attribution instructions. This is new project documentation. The existing `app/build.gradle.kts` release configuration already enables optimized R8 processing and accepts optional signing properties outside version control; the existing `app/proguard-rules.pro` Room constructor keep rule is retained for Glance/WorkManager. `:race:test :app:assembleDebug` and `:app:assembleRelease` both succeeded; release assembly ran `:app:minifyReleaseWithR8` and produced `app-release-unsigned.apk`. This increment does not change the application ID, signing configuration, protocol code, allowlists, or UI. No signing key or credential was created. The preserved license files and source attribution point to the pinned commits in the baseline table above.
+
+## Hardware test readiness
+
+`HARDWARE_TESTING.md` is new documentation authored for this repository. It names the already-available debug simulator flags in `MainActivity.kt`, `AppModel.kt`, and `DemoHuilian.kt`, and records which scenarios are simulated versus hardware-unverified. It adds no upstream code, protocol frames, permissions, allowlist entries, or device assumptions. The Find My Buds test explicitly verifies the current block rather than authorizing a locate command.

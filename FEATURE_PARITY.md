@@ -115,3 +115,7 @@ Compose tab destinations now expose tab roles and selected state to accessibilit
 ## Release readiness audit
 
 Added repository-root build, test, output-path, license, credit, and safety-status instructions. The release build type enables optimized R8 processing and retains the Room database constructor rule required by the Glance/WorkManager dependency. The package/application ID is unchanged. No signing keys or credentials were created or added; release assembly is unsigned unless a maintainer supplies an existing private signing-properties file. Verified with `:race:test :app:assembleDebug` and `:app:assembleRelease`; release assembly executed `:app:minifyReleaseWithR8` successfully. No UI changed in this phase, so no new screenshot was needed.
+
+## Hardware test readiness
+
+Added `HARDWARE_TESTING.md` with an Ilay Xiaomi/physical-earbud checklist for chipset evidence, connection, separate L/R/case battery, supported controls, EQ read-back, reconnect, diagnostics, and explicit Find My Buds/firmware blocks. It documents the existing debug launch scenarios for Airoha, Huilian read-only, HR status-probe, and no-response paths, and clearly distinguishes those simulations from hardware evidence. Existing protocol tests cover additional unknown/malformed/guard cases; interactive fault injection for all transport failures is not present. No UI or protocol behavior changed.
