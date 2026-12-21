@@ -17,7 +17,7 @@ reported as live-site verification.
 | Product area | Android status | Notes |
 | --- | --- | --- |
 | Disconnected home | Implemented, initial visual pass | Connect uses the existing app start/permission flow. Show all devices opens Android Bluetooth settings. Copy and safety notes are adapted from the iOS visual reference; confirm exact site terminology/flow after live access. |
-| Connected Controls | Implemented, initial visual pass | Displays session-provided device and battery state, supported noise modes, and driver-provided EQ presets. Generic earbud artwork is drawn locally. |
+| Connected Controls | Implemented, initial visual pass | Uses the same Pro-style bud/case assets as the approved iOS reference and shows separate L/R/case battery rings with per-part charging where known. Unknown or out-of-range values are dimmed with a dash. Airoha/RACE provides all three session values; Huilian/HR are not yet integrated into the active dashboard state and therefore remain unknown. |
 | Native visual system | Implemented, initial visual pass | Compose colors, aura, rounded mark, rings, capsules, and floating navigation follow iOS v0.1.0. Details are in `DESIGN_TOKENS.md`. |
 | EQ | Existing engine wired and restyled | Presets, custom filters, slots, edit/share/import/gallery, and Find My Sound use the retained FlyEQ engine. The screen now has a teal active-EQ/response-curve summary. Studio `AIRREPS-EQ1:` import/export is supported; a local-output Sound Check Lab is available. |
 | Find My Buds | Unavailable unless already supported | Current Android Airoha driver does not expose a verified find command; the screen reports unavailable and sends no command. |

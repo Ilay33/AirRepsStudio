@@ -22,8 +22,8 @@ class DemoBuds(
 
     var settings: ByteArray = hexBytes("0a0100000201020201025400010101010164642001000100000000ffffff01ffff0100ffff00ff")!!
 
-    /** right 100 %, left 95 % charging, case 62 %, lid open */
-    var info: ByteArray = bytesOf(0x09, 0x91, 0xAD, 0x63, 0x63, 0x21, 0x78, 0x1B, 0x00, 0x64, 0xDF, 0x3E, 0x85)
+    /** right 81 %, left 95 % charging, case 63 %, lid open */
+    var info: ByteArray = bytesOf(0x09, 0x91, 0xAD, 0x63, 0x63, 0x21, 0x78, 0x1B, 0x00, 0x51, 0xDF, 0x3F, 0x85)
 
     /** Simulates firmware that acks but does not apply. */
     var ignoreSets = false

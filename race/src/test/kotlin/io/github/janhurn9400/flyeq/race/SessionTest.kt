@@ -53,7 +53,8 @@ class SessionTest {
         val (s, buds) = make()
         s.refresh()
         val st = s.state.value
-        assertEquals(100, st.battery!!.right.percent)
+        assertEquals(81, st.battery!!.right.percent)
+        assertEquals(63, st.battery!!.case.percent)
         assertEquals(95, st.battery!!.left.percent)
         assertTrue(st.battery!!.left.charging)
         assertEquals(NoiseControl.ANC, st.noiseControl)

@@ -68,3 +68,9 @@ AirReps-iOS is a fork of AirReps Studio on `ios-shell-prototype`; its README cal
 - Verified by `:race:test :app:assembleDebug`. The audio bench has not been calibrated against physical earbuds, and share-code compatibility is repository-derived rather than live-site verified.
 - Captured the emulator Sound Check screen at `artifacts/screenshots/soundcheck-lab.png`.
 
+## Separate Controls battery indicators
+
+- Connected Controls now shows independent left bud, right bud, and case rings, percentages, and labels. Charging is shown per part from the corresponding session battery reading; absent or out-of-range readings render dimmed with a dash and no charging claim.
+- The Airoha/RACE battery model supplies all three values. Demo telemetry uses distinct L 95% (charging), R 81%, and case 63% so the separate mapping is visible in captures. Huilian/HR read-only probe results are not part of the active Controls state, so their values remain unknown there until a safe connected-state integration exists.
+- No protocol commands, writes, guards, or session behavior changed. Verified with `:race:test :app:assembleDebug`; emulator screenshot: `artifacts/screenshots/controls-battery.png`. Physical-device battery presentation remains unverified.
+

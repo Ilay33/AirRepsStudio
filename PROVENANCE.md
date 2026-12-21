@@ -40,6 +40,8 @@ The connected Controls screen uses the exact assets selected by `DeviceArtwork.f
 
 The SVGs are retained as the source copies; PNGs are rasterized versions for Android resources. Compose uses the iOS Controls proportions and placement: buds at 104×82 dp and case at 180.7×125 dp, centered near 25% and 70% of content width, with the buds/case battery rings beneath. Do not substitute unrelated model art for these assets.
 
+The separate left, right, and case battery indicators use the existing FlyEQ-derived `race/.../Flycc.kt` `Battery`/`Level` readings and the session's published state; no AirReps Studio or iOS protocol implementation was copied. The UI mapping in `race/.../BatteryIndicators.kt` preserves each percentage and charging bit independently and treats missing/out-of-range values as unknown. `DemoBuds` uses distinct values only for debug simulation. Huilian and HR battery fixtures exist in the reference protocol tests, but those read-only probes do not feed the active Android Controls state, so this change does not present those protocol fixtures as live device data. Emulator capture: `artifacts/screenshots/controls-battery.png`; no physical hardware was connected.
+
 ## Phase 0/1 verification
 
 - `.\gradlew.bat :race:test :app:assembleDebug` succeeds; the race suite passes 174 tests and the Android debug APK assembles.

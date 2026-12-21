@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
@@ -72,6 +73,7 @@ import io.github.janhurn9400.flyeq.AppModel
 import io.github.janhurn9400.flyeq.Connection
 import io.github.janhurn9400.flyeq.R
 import io.github.janhurn9400.flyeq.race.BudsState
+import io.github.janhurn9400.flyeq.race.BatteryIndicators
 import io.github.janhurn9400.flyeq.race.EQPreset
 import io.github.janhurn9400.flyeq.race.NoiseControl
 
@@ -383,11 +385,8 @@ private fun SectionTitle(title: String) {
 /** Exact Pro-style source artwork and relative positions used by iOS BatteryOverview. */
 @Composable
 private fun BatteryOverview(buds: BudsState) {
-    val left = buds.battery?.left?.percent
-    val right = buds.battery?.right?.percent
-    val budsPercent = listOfNotNull(left, right).minOrNull()
-    val casePercent = buds.battery?.case?.percent
-    BoxWithConstraints(Modifier.fillMaxWidth().height(222.dp).padding(top = 18.dp)) {
+    val battery = BatteryIndicators.from(buds.battery)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(232.dp).padding(top = 12.dp)) {
         val budsCenter = maxWidth * .25f - 9.dp
         val caseCenter = maxWidth * .70f + 7.dp
         Image(
@@ -402,21 +401,38 @@ private fun BatteryOverview(buds: BudsState) {
             contentScale = ContentScale.Fit,
             modifier = Modifier.offset(x = caseCenter - 90.35.dp, y = 0.dp).size(width = 180.7.dp, height = 125.dp),
         )
-        BatteryUnit("Earbuds", budsPercent, Modifier.offset(x = budsCenter - 42.dp, y = 136.dp))
-        BatteryUnit("Case", casePercent, Modifier.offset(x = caseCenter - 42.dp, y = 136.dp))
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Top,
+        ) {
+            BatteryUnit("L", battery.left, Modifier.weight(1f))
+            BatteryUnit("R", battery.right, Modifier.weight(1f))
+            BatteryUnit("Case", battery.case, Modifier.weight(1f))
+        }
     }
 }
 
 @Composable
-private fun BatteryUnit(label: String, percent: Int?, modifier: Modifier = Modifier) {
-    Column(modifier.size(width = 84.dp, height = 86.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(46.dp)) {
-            drawCircle(Color(0xFF29292C), style = Stroke(width = 3.dp.toPx()))
-            if (percent != null) drawArc(StudioDesign.good, -90f, 360f * percent.coerceIn(0, 100) / 100f, false,
+private fun BatteryUnit(label: String, indicator: BatteryIndicators.Indicator, modifier: Modifier = Modifier) {
+    val percent = indicator.percent
+    val alpha = if (percent == null) .46f else 1f
+    Column(modifier.height(90.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(Color(0xFF29292C).copy(alpha = alpha), style = Stroke(width = 3.dp.toPx()))
+                if (percent != null) drawArc(StudioDesign.good, -90f, 360f * percent.coerceIn(0, 100) / 100f, false,
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            }
+            if (indicator.charging && percent != null) {
+                Icon(Icons.Rounded.Bolt, contentDescription = "Charging", modifier = Modifier.size(20.dp), tint = StudioDesign.good)
+            }
         }
         Spacer(Modifier.height(4.dp))
         Text(percent?.let { "$it%" } ?: "–", color = Color(0xFF9A9A9D), fontSize = 16.sp,
-            modifier = Modifier.semantics { contentDescription = "$label battery ${percent?.let { "$it percent" } ?: "unknown"}" })
+            modifier = Modifier.semantics {
+                contentDescription = "$label battery ${percent?.let { "$it percent" } ?: "unknown"}${if (indicator.charging && percent != null) ", charging" else ""}"
+            })
+        Text(label, color = StudioDesign.secondary.copy(alpha = alpha), fontSize = 11.sp)
     }
 }
