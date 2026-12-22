@@ -1,0 +1,41 @@
+diff a/app/build.gradle.kts b/app/build.gradle.kts	(rejected hunks)
+@@ -70,6 +70,30 @@ android {
+     androidResources {
+         localeFilters += listOf("en", "de", "he")
+     }
++    packaging {
++        resources {
++            excludes += setOf(
++                "/META-INF/{AL2.0,LGPL2.1}",
++                "/META-INF/DEPENDENCIES",
++                "/META-INF/LICENSE*",
++                "/META-INF/NOTICE*",
++                "kotlin/**.kotlin_metadata",
++            )
++        }
++        jniLibs {
++            useLegacyPackaging = false
++        }
++    }
++    // Per-ABI APKs for releases: phones get arm64 only instead of every
++    // CameraX native lib. Debug/emulator builds stay universal.
++    splits {
++        abi {
++            isEnable = System.getenv("ABI_SPLITS") == "1"
++            reset()
++            include("arm64-v8a", "armeabi-v7a")
++            isUniversalApk = false
++        }
++    }
+ }
+ 
+ dependencies {
+@@ -82,7 +106,7 @@ dependencies {
+     implementation(libs.androidx.compose.material.icons)
+     implementation(libs.androidx.compose.ui)
+     implementation(libs.androidx.compose.ui.graphics)
+-    implementation(libs.androidx.compose.ui.tooling.preview)
++    debugImplementation(libs.androidx.compose.ui.tooling.preview)
+     implementation(libs.androidx.core.ktx)
+     implementation(libs.androidx.lifecycle.viewmodel.compose)
+     implementation(libs.androidx.lifecycle.runtime.compose)

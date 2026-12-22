@@ -1,0 +1,41 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" || true
+      - name: Test and build
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :race:test :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "AirRepsStudio-${GITHUB_REF_NAME}.apk"
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: AirReps Studio for Android ${{ github.ref_name }}
+          prerelease: true
+          files: AirRepsStudio-${{ github.ref_name }}.apk
+          body: |
+            First public build, built by Ilay33.
+
+            - Controls / EQ / Identity / Firmware / Advanced, iOS Liquid Glass style
+            - Separate L / R / Case battery, Listening Mode, gestures, Game mode
+            - Single EQ area with presets, editor and Sound Check Lab
+            - Firmware tab: live Studio catalog, model picker, download-on-demand + verify, safeguarded flashing (held/tester builds follow Studio's target checks)
+            - Hebrew localization, widget + Quick Settings tile, packet log diagnostics
+
+            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is implemented with safeguards but not yet hardware-verified. Real AirPods are not supported (replica protocols only).
+
+            Credits: AirReps Studio (MIT), FlyEQ (GPL-3.0), AirReps-iOS (GPL-3.0). Licensed GPL-3.0.

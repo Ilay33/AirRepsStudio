@@ -1,0 +1,9 @@
+diff a/gradle.properties b/gradle.properties	(rejected hunks)
+@@ -3,3 +3,7 @@ org.gradle.configuration-cache=true
+ org.gradle.parallel=true
+ android.useAndroidX=true
+ kotlin.code.style=official
++android.nonTransitiveRClass=true
++android.r8.fullMode=true
++kotlin.incremental=true
++org.gradle.caching=true
