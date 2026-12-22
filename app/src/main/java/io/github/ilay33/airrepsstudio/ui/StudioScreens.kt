@@ -87,6 +87,7 @@ import io.github.ilay33.airrepsstudio.race.BudsOption
 import io.github.ilay33.airrepsstudio.race.ANCFilter
 import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
 import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+import io.github.ilay33.airrepsstudio.race.ExtraSetting
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -332,6 +333,19 @@ internal fun StudioControlsScreen(
     }
 }
 
+/** Read-only extra settings, scattered to where the site shows them (no Lab dump). */
+@Composable
+private fun ExtraReadingRows(buds: BudsState, vararg settings: ExtraSetting) {
+    val readings = buds.extraReadings().filter { it.setting in settings }
+    for (r in readings) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(extraTitle(r.setting), Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+            Text(extraValue(r.value), color = StudioDesign.secondary, fontSize = 13.sp)
+        }
+    }
+}
+
 /** Additional verified TigerBuilder controls. All writes return through BudsSession via AppModel. */
 @Composable
 private fun StudioControlOptions(model: AppModel, buds: BudsState) {
@@ -372,6 +386,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                     current(BudsOption.CONVERSATION_AWARENESS) != null && model.optionWritable(BudsOption.CONVERSATION_AWARENESS, buds),
                 ) { model.setOption(BudsOption.CONVERSATION_AWARENESS,
                     if (current(BudsOption.CONVERSATION_AWARENESS) == BudsOption.CONVERSATION_AWARENESS.onValue) 2 else 1) }
+                ExtraReadingRows(buds, ExtraSetting.ADAPTIVE_ANC, ExtraSetting.VIVID_TRANSPARENCY)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -380,7 +395,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
     val gestureOptions = listOf(BudsOption.WEAR_DETECTION, BudsOption.GAME_MODE, BudsOption.PRESS_SENSITIVITY_LEFT,
         BudsOption.PRESS_SENSITIVITY_RIGHT, BudsOption.PRESS_TIMING, BudsOption.END_CALL)
         .filter(shows)
-    if (gestureOptions.isNotEmpty()) {
+    if (gestureOptions.isNotEmpty() || buds.extraReadings().any { it.setting.group == ExtraSetting.Group.CONTROLS }) {
         SectionTitle("Gesture controls")
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
@@ -419,6 +434,13 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                         if (value != null) model.setOption(BudsOption.END_CALL, 1 - value)
                     }
                 }
+                ExtraReadingRows(buds, ExtraSetting.DOUBLE_TAP_LEFT, ExtraSetting.DOUBLE_TAP_RIGHT,
+                    ExtraSetting.PRESS_AND_HOLD_LEFT, ExtraSetting.PRESS_AND_HOLD_RIGHT,
+                    ExtraSetting.TRIPLE_TAP_LEFT, ExtraSetting.TRIPLE_TAP_RIGHT,
+                    ExtraSetting.FIVE_TAPS_LEFT, ExtraSetting.FIVE_TAPS_RIGHT,
+                    ExtraSetting.TOUCH_WHILE_WORN, ExtraSetting.IN_EAR_SENSITIVITY_LEFT,
+                    ExtraSetting.IN_EAR_SENSITIVITY_RIGHT, ExtraSetting.HEAD_GESTURES,
+                    ExtraSetting.DIGITAL_CROWN, ExtraSetting.ANC_BUTTON)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -437,6 +459,18 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                 }
                 Text("Hearing assistance uses the Personal Tuning EQ in Sound.", color = StudioDesign.secondary,
                     fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+
+    val featureSettings = arrayOf(ExtraSetting.HEY_SIRI, ExtraSetting.CASE_CHIME,
+        ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING)
+    if (buds.extraReadings().any { it.setting in featureSettings }) {
+        SectionTitle("Features")
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
+                ExtraReadingRows(buds, *featureSettings)
             }
         }
     }
@@ -555,6 +589,11 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
         StudioIdentityPanel("Verify a package") {
             FirmwareVerifyPanel(buds.chip?.firmware)
         }
+        if (buds.extraReadings().any { it.setting == ExtraSetting.CONNECTION_POPUP }) {
+            StudioIdentityPanel("iOS Popup") {
+                ExtraReadingRows(buds, ExtraSetting.CONNECTION_POPUP)
+            }
+        }
         StudioIdentityPanel("Flashing") {
             Text("Install a verified package from the list above. Flashing checks the package " +
                 "SHA-256, target chip and project, both batteries, and reads back both buds before committing. " +
@@ -618,7 +657,7 @@ private fun FirmwareReportView(r: FirmwareFileVerify.Report) {
             FirmwareFileVerify.Verdict.MATCH ->
                 "Project matches these earbuds." to StudioDesign.good
             FirmwareFileVerify.Verdict.MISMATCH ->
-                "Wrong project for these earbuds — do not flash this file." to Color(0xFFF2555A)
+                "⚠ WARNING: This package is for a different model (${r.packageProject ?: "unknown"}) than your earbuds (${r.deviceProject ?: "unknown"}). Flashing it can brick them — Install is blocked." to Color(0xFFF2555A)
             FirmwareFileVerify.Verdict.UNKNOWN_DEVICE ->
                 "Connect the earbuds so the package can be checked against them." to StudioDesign.secondary
             FirmwareFileVerify.Verdict.UNKNOWN_PACKAGE ->
@@ -679,7 +718,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     )
     val activeModel = selectedModel ?: if (deviceProject != null) "My earbuds" else "All"
     val activeProjects = models.firstOrNull { it.first == activeModel }?.second.orEmpty()
-    val names = catalogNames.filter { name ->
+    val names = catalogNames.filter { !FirmwareCatalog.isWithheld(it) }.filter { name ->
         when {
             activeModel == "All" -> true
             activeModel == "Pro 2 HR" -> name.startsWith("HR")
@@ -713,6 +752,12 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         },
         color = StudioDesign.secondary, fontSize = 12.sp,
     )
+    if (deviceProject != null && activeModel != "My earbuds" && deviceProject !in activeProjects) {
+        Spacer(Modifier.height(6.dp))
+        Text("⚠ WARNING: $activeModel is not your earbuds' model ($deviceProject). " +
+            "Flashing a package for another model can brick your earbuds — Install stays blocked for mismatches.",
+            color = Color(0xFFF2555A), fontSize = 12.sp, lineHeight = 17.sp)
+    }
     Spacer(Modifier.height(6.dp))
     names.forEach { name ->
         Row(
@@ -741,8 +786,9 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(name.removeSuffix("_fota.bin").removeSuffix(".up"), color = Color.White, fontSize = 13.sp)
-                Text(FirmwareFileVerify.extractProjectCode(name) ?: "Other model",
-                    color = StudioDesign.secondary, fontSize = 11.sp)
+                Text((FirmwareFileVerify.extractProjectCode(name) ?: "Other model") +
+                    if (FirmwareCatalog.isTester(name)) " · TESTER — not confirmed on hardware" else "",
+                    color = if (FirmwareCatalog.isTester(name)) Color(0xFFFFB340) else StudioDesign.secondary, fontSize = 11.sp)
             }
             Text(
                 when {
@@ -756,7 +802,20 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     error?.let { Text(it, color = Color(0xFFF2555A), fontSize = 13.sp) }
     report?.let { FirmwareReportView(it) }
-    val installable = report?.takeIf { it.verdict == FirmwareFileVerify.Verdict.MATCH }
+    val testerBlocked = report?.takeIf {
+        FirmwareCatalog.isTester(it.fileName) && !FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware)
+    }
+    if (testerBlocked != null) {
+        Spacer(Modifier.height(8.dp))
+        Text("⚠ TESTER build: nobody has confirmed it on real hardware, and it is only for earbuds " +
+            "already running ${FirmwareCatalog.testerFromVersions[testerBlocked.fileName]?.joinToString(" / ") ?: "a confirmed base version"}. " +
+            "Your earbuds run ${deviceFirmware ?: "unknown"} — Install is blocked.",
+            color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)
+    }
+    val installable = report?.takeIf {
+        it.verdict == FirmwareFileVerify.Verdict.MATCH &&
+            (!FirmwareCatalog.isTester(it.fileName) || FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware))
+    }
     if (installable != null && flashProgress == null && !flashDone) {
         Spacer(Modifier.height(10.dp))
         ActionPill("Install ${installable.fileName.removeSuffix("_fota.bin")}",
@@ -785,7 +844,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     confirmInstall?.let { name ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmInstall = null },
-            title = { Text("Install firmware?") },
+            title = { Text(if (FirmwareCatalog.isTester(name)) "Install TESTER firmware?" else "Install firmware?") },
             text = {
                 Text("$name will be written to both earbuds. Both buds must be out of the case, " +
                     "above 20% battery, and stay near the phone until they reboot. " +

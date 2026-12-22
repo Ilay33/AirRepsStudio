@@ -119,6 +119,15 @@ class FotaFlash(
         onProgress(FotaProgress(0, "Verifying FOTA package SHA-256…"))
         val pkg = FotaPackage.parse(data)
         require(pkg.sha256Valid) { "FOTA package failed SHA-256 integrity check — file may be corrupt." }
+        require(!FirmwareCatalog.isWithheldHeaderSha(pkg.headerSha256)) {
+            "This build is held back by AirReps Studio pending hardware confirmation and is not flashable. Nothing was written."
+        }
+        FirmwareCatalog.testerHeaderShas[pkg.headerSha256.lowercase()]?.let { from ->
+            require(deviceFirmware != null && from.any { deviceFirmware.contains(it) }) {
+                "Tester build: only for earbuds already running ${from.joinToString(" / ")}. " +
+                    "Your earbuds run ${deviceFirmware ?: "unknown"}, so this build is not confirmed for them. Nothing was written."
+            }
+        }
         require(pkg.isAB1571Compatible) {
             "Target chip mismatch: package is for \"${pkg.targetChip ?: "unknown"}\", expected AB1571*."
         }

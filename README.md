@@ -182,5 +182,5 @@ From **AirReps-iOS** (GPL-3.0): the visual design and Liquid Glass look.
 AirReps Studio for Android is independent and not affiliated with Apple,
 Airoha, Flycc or any earbud maker. Licensed under GPL-3.0.
 
-Built by the AirReps community. Not affiliated with or endorsed by Apple,
+Built by Ilay (Ilay33), on top of open-source work from the AirReps community (see Credits). Not affiliated with or endorsed by Apple,
 Airoha, FlyCC, StarFun, or BullSuper.

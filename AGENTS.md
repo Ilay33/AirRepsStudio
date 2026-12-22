@@ -53,7 +53,7 @@ overrides theirs:
   read-before-write and read-back verification. Firmware flashing is isolated
   behind preflight checks (package SHA-256, target chip, project match, both
   batteries known and ≥20%, both buds connected) and read-back hashing before
-  commit. Never expand the allowlist on assumption — a command documented for
+  commit. Keep the same target checks as the Studio catalog, including builds held (`WITHHELD_FIRMWARES`) or marked for testers (`tester.fromVersions`) in Studio's `models.ts`: held builds are never listed or flashable, tester builds only go on earbuds already running a confirmed base version, with their own confirmation. Never expand the allowlist on assumption — a command documented for
   another chipset (e.g. Find My Buds `0x2C01` for AB158x) stays disabled until
   verified on the physical chipset.
 - Real AirPods do not work with this app; it speaks replica protocols

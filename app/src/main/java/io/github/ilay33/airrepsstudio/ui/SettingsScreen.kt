@@ -164,14 +164,7 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
             }
             // Not an EQ: the result is worked into every EQ automatically, so it lives here.
             item { HearingSection(model, buds, onHearing, onFindSound) }
-            // Like the site's Advanced Lab: one place for diagnostics and extra readings.
-            // Noise, gestures and spatial live in Controls; identity lives in Identity — not duplicated here.
-            val budsPages = listOf(SettingsPage.MORE).filter { it.shows(buds, model) }
-            if (budsPages.isNotEmpty()) item {
-                Section("Lab") {
-                    Column { budsPages.forEach { PageRow(it, onOpen) } }
-                }
-            }
+            // Extra readings are scattered to where the site shows them (Controls/Firmware), not dumped in a Lab here.
             item {
                 Section(stringResource(R.string.section_app)) {
                     Column {
