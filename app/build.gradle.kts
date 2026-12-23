@@ -25,7 +25,7 @@ val signing = signingFile?.let { f -> Properties().apply { f.inputStream().use(:
 android {
     namespace = "io.github.ilay33.airrepsstudio"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
@@ -102,6 +102,8 @@ android {
 dependencies {
     implementation(project(":race"))
     implementation(platform(libs.androidx.compose.bom))
+    implementation("io.github.kyant0:backdrop:2.0.2")
+    implementation("io.github.kyant0:shapes:1.2.1")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.navigation3.runtime)

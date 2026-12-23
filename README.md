@@ -16,10 +16,14 @@
   &nbsp;&middot;&nbsp;
   <a href="https://airpodsreplicas.com">AirReps Ultimate Guide</a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/Ilay33/AirRepsStudio/releases">Releases</a>
+  <a href="https://github.com/Ilay33/AirRepsStudio/releases/latest"><img src="https://img.shields.io/github/v/release/Ilay33/AirRepsStudio?include_prereleases&label=download&color=14B8A6" alt="Latest release"></a>
 </p>
 
 ---
+
+## Download
+
+Get the latest APK from the [latest release](https://github.com/Ilay33/AirRepsStudio/releases/latest) — one universal APK for everyone.
 
 ## Why AirReps Studio for Android?
 

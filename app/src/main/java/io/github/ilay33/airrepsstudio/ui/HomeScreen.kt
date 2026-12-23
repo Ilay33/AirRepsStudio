@@ -38,6 +38,8 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.CompositionLocalProvider
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -247,7 +249,8 @@ private fun Page(
             val showLog = { open("log") }
             val scheme = MaterialTheme.motionScheme
             // No fade between tabs: both screens transparent mid-fade flashed the background.
-            Box { val current = tab
+            val backdrop = rememberLayerBackdrop()
+            Box(Modifier.layerBackdrop(backdrop)) { val current = tab
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
                     Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onSettings = { open("studio-settings") },
                         onIdentity = { onTab(Tab.IDENTITY.ordinal) }, padding = padding)
@@ -271,11 +274,11 @@ private fun Page(
                     }
                 } }
             }
-            StudioTabBar(
+            CompositionLocalProvider(LocalStudioBackdrop provides backdrop) { StudioTabBar(
                 tab, onTab,
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
                     .padding(start = 18.dp, end = 18.dp, top = 7.dp, bottom = 24.dp),
-            )
+            ) }
         }
     }
 }
