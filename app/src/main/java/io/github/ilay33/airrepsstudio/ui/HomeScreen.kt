@@ -68,7 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import io.github.ilay33.airrepsstudio.flyEQUpdater
+import io.github.ilay33.airrepsstudio.studioUpdater
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,7 +108,7 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
 
     // Updates from the GitHub releases: at most once a day, while the automatic check is on.
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { if (!model.isDemo) context.flyEQUpdater.checkIfDue() }
+    LaunchedEffect(Unit) { if (!model.isDemo) context.studioUpdater.checkIfDue() }
     // The pages over the tabs, as a back stack: "home", "log", "eq:<id>" (the editor; "new:<id>" when the button for
     // a new EQ opened it), "share:<id>", "settings:<SettingsPage>", "hearing", "hearing:adjust", "sound", "scan", "scan:transfer".
     val stack = rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(HOME) }
@@ -175,16 +175,16 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
             androidx.compose.runtime.key(t) {
                 TaskSheet(
                     onDismiss = { task = null },
-                    containerColor = if (t == "soundcheck") StudioDesign.background else MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = StudioDesign.background,
                 ) { guard, closeSheet ->
-                    if (t == "sound") SoundFinderScreen(model, guard, onBack = closeSheet)
+                    if (t == "sound") StudioPalette { SoundFinderScreen(model, guard, onBack = closeSheet) }
                     else if (t == "soundcheck") StudioPalette { SoundCheckLabScreen(onBack = closeSheet) }
-                    else HearingTestScreen(model, adjust = t == "hearing:adjust", guard, onBack = closeSheet,
-                        onFindSound = { task = "sound" }, sample = t == "hearing:sample")
+                    else StudioPalette { HearingTestScreen(model, adjust = t == "hearing:adjust", guard, onBack = closeSheet,
+                        onFindSound = { task = "sound" }, sample = t == "hearing:sample") }
                 }
             }
         }
-        IncomingSheets(model)
+        StudioPalette { IncomingSheets(model) }
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (stack.size == 1) 72.dp else 8.dp),
         ) {
@@ -215,15 +215,15 @@ private fun Page(
     when {
         page == "studio-settings" -> StudioPalette { StudioSettingsScreen(onBack = close) }
         page == "log" -> StudioPalette { LogScreen(model, onBack = close) }
-        page == "battery" -> BatteryScreen(model, onBack = close)
-        page == "gallery" -> io.github.ilay33.airrepsstudio.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") })
+        page == "battery" -> StudioPalette { BatteryScreen(model, onBack = close) }
+        page == "gallery" -> StudioPalette { io.github.ilay33.airrepsstudio.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") }) }
         page.startsWith("settings:") -> StudioPalette {
             SettingsPageScreen(model, SettingsPage.valueOf(page.removePrefix("settings:")), onBack = close,
                 onShowLog = { open("log") }, onScanTransfer = { open("scan:transfer") })
         }
-        page.startsWith("eq:") || page.startsWith("new:") ->
-            EQEditorScreen(model, page.substringAfter(':'), onBack = close, onShare = { open("share:$it") }, onFindSound = { openTask("sound") })
-        page.startsWith("share:") -> ShareScreen(model, page.removePrefix("share:"), onBack = close)
+        page.startsWith("eq:") || page.startsWith("new:") -> StudioPalette {
+            EQEditorScreen(model, page.substringAfter(':'), onBack = close, onShare = { open("share:$it") }, onFindSound = { openTask("sound") }) }
+        page.startsWith("share:") -> StudioPalette { ShareScreen(model, page.removePrefix("share:"), onBack = close) }
         page == "scan" || page == "scan:transfer" -> {
             val transfer = page == "scan:transfer"
             ScannerScreen(if (transfer) R.string.scan_hint_transfer else R.string.scan_hint,
@@ -246,7 +246,8 @@ private fun Page(
             val padding = PaddingValues(bottom = 110.dp)
             val showLog = { open("log") }
             val scheme = MaterialTheme.motionScheme
-            AnimatedContent(tab, transitionSpec = { fadeIn(scheme.fastEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()) }, label = "tab") { current ->
+            // No fade between tabs: both screens transparent mid-fade flashed the background.
+            Box { val current = tab
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
                     Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onSettings = { open("studio-settings") },
                         onIdentity = { onTab(Tab.IDENTITY.ordinal) }, padding = padding)

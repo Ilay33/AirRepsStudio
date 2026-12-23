@@ -121,7 +121,7 @@ private object GalleryLoader {
             c.connectTimeout = 15_000
             c.readTimeout = 15_000
             c.useCaches = false
-            c.setRequestProperty("User-Agent", "FlyEQ")
+            c.setRequestProperty("User-Agent", "studio")
             try {
                 check(c.responseCode == 200)
                 val data = c.inputStream.use { it.readNBytes(PresetGallery.MAX_FILE_SIZE + 1) }
@@ -254,7 +254,7 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
     }
 }
 
-/** A tile: badge (community or FlyEQ), the curve, name, what it is for, and who shared it. */
+/** A tile: badge (community or studio), the curve, name, what it is for, and who shared it. */
 @Composable
 private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Boolean, enabled: Boolean = true, modifier: Modifier, onClick: () -> Unit) {
     val preset = entry.preset
@@ -283,7 +283,7 @@ private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Bool
                 Surface(shape = CircleShape, color = tint.copy(alpha = 0.15f)) {
                     Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (community) Icons.Rounded.Groups else Icons.Rounded.Verified, null, Modifier.size(12.dp), tint = tint)
-                        Text(if (community) stringResource(R.string.gallery_community) else "FlyEQ",
+                        Text(if (community) stringResource(R.string.gallery_community) else "studio",
                             style = MaterialTheme.typography.labelSmall, color = tint, modifier = Modifier.padding(start = 4.dp))
                     }
                 }

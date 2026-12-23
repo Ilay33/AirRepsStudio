@@ -13,6 +13,7 @@ camerax = "1.7.0"
 zxing = "3.5.4"
 glance = "1.2.0"
 navigation3 = "1.2.2"
+profileinstaller = "1.4.1"
 
 [libraries]
 androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
@@ -38,6 +39,7 @@ androidx-camera-compose = { group = "androidx.camera", name = "camera-compose", 
 glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -227,7 +227,7 @@ fun BatteryScreen(model: AppModel, onBack: () -> Unit) {
                             val health = summary?.health?.get(side)
                             ListItem(
                                 colors = transparentItem(),
-                                // Compared with the first week FlyEQ measured, not with new earbuds: the date says which.
+                                // Compared with the first week studio measured, not with new earbuds: the date says which.
                                 supportingContent = health?.let { change ->
                                     val since = summary.weekly.get(side)?.firstOrNull()?.time ?: return@let null
                                     @Composable {

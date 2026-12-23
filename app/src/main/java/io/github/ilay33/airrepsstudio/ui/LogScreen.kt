@@ -73,9 +73,9 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
                 is Connection.Reconnecting -> "Reconnecting"
             }
             val chipLabel = buds.chip?.name ?: if (buds.chipUnknown) "Unidentified" else "Not read"
-            StudioGlassSurface(Modifier.fillMaxWidth().heightIn(max = 112.dp).padding(bottom = 10.dp), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+            StudioGlassSurface(Modifier.fillMaxWidth().padding(bottom = 10.dp), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Session diagnostics", color = androidx.compose.ui.graphics.Color.White,
+                    Text("Session diagnostics", color = StudioDesign.text,
                         style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
                     Text("$connectionLabel · $chipLabel · ${buds.writeAccess.name.lowercase()} · ${log.size} retained events",
                         color = StudioDesign.secondary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
@@ -91,7 +91,7 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
                         onValueChange = { query = it },
                         modifier = Modifier.weight(1f).padding(start = 10.dp),
                         singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = androidx.compose.ui.graphics.Color.White),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = StudioDesign.text),
                         decorationBox = { inner ->
                             if (query.isEmpty()) Text("Search recent events", color = StudioDesign.secondary)
                             inner()

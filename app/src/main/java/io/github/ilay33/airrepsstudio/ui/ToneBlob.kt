@@ -92,7 +92,7 @@ import kotlin.math.sqrt
  * rim lit by its angle to the light. Kyant's lens only knows rounded rectangles, so here the signed distance and
  * the normal come from the drop's own metaball outline. Needs Android 13; Android 12 gets the magnification and a
  * drawn rim.
- * Colours are FlyEQ's own on both platforms (the glow and the accent), not the wallpaper's.
+ * Colours are studio's own on both platforms (the glow and the accent), not the wallpaper's.
  */
 @Composable
 fun ToneBlob(tone: List<Double>, names: List<String>, onChange: (List<Double>) -> Unit, onFocus: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -622,7 +622,7 @@ half4 main(float2 coord) {
 private val ANGLES = listOf(150.0, 270.0, 30.0).map { it * PI / 180 }
 private const val MAGNIFICATION = 1.22f
 private const val SAG = 0.28f
-/** FlyEQ's accent and the drop's glow colours, as on the iPhone. */
+/** studio's accent and the drop's glow colours, as on the iPhone. */
 private val ACCENT = Color(0.20f, 0.45f, 0.95f)
 /** The default aura's colours: the glow under the drop and behind the gallery tiles. */
 internal val GLOW = listOf(Color(0.35f, 0.80f, 1.0f), Color(0.36f, 0.52f, 1.0f), Color(0.70f, 0.48f, 1.0f), Color(1.0f, 0.55f, 0.85f), Color(0.35f, 0.80f, 1.0f))

@@ -78,8 +78,8 @@ sealed interface Connection {
 
 /**
  * Owns the Bluetooth link and the session; UI, widget and tile actions go through here. One per process
- * ([FlyEQApp.model]), so the widget and the Quick Settings tile share it with the screens.
- * Mirror of FlyEQ/Sources/AppModel.swift.
+ * ([AirRepsStudioApp.model]), so the widget and the Quick Settings tile share it with the screens.
+ * Mirror of studio/Sources/AppModel.swift.
  */
 class AppModel(private val app: Application) {
     private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -352,7 +352,7 @@ class AppModel(private val app: Application) {
     ): io.github.ilay33.airrepsstudio.race.Diagnostics? {
         if (!buds.value.isReady) return null
         val platform = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
-            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, FlyEQ ${BuildConfig.VERSION_NAME}"
+            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, studio ${BuildConfig.VERSION_NAME}"
         return runCatching { session.collectDiagnostics(platform) }.onFailure { report(it) }.getOrNull()
             ?.let { d -> hrResultValue?.let { d.copy(hrProbe = it.report) } ?: d }
             ?.let { d -> d.copy(model = cloneModelKey(d.chip)?.let { _cloneModels.value[it] } ?: detectedModel()?.id) }
@@ -402,7 +402,7 @@ class AppModel(private val app: Application) {
     fun makeUnknownDevicesReport(earbuds: String, clone: String? = null): io.github.ilay33.airrepsstudio.race.Diagnostics? {
         if (link == null && !DemoMode.huilian) return null
         val platform = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
-            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, FlyEQ ${BuildConfig.VERSION_NAME}"
+            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, studio ${BuildConfig.VERSION_NAME}"
         val entries = unknownDeviceEntries()
         val report = io.github.ilay33.airrepsstudio.race.UnknownDevicesReport(
             methods = buildList {
@@ -830,7 +830,7 @@ class AppModel(private val app: Application) {
     }
 
     /**
-     * A `flyeq://preset` or `flyeq://library` link. Only parses and validates; nothing is stored or sent yet.
+     * A `studio://preset` or `studio://library` link. Only parses and validates; nothing is stored or sent yet.
      * `transfer`: opened from "Transfer to another device"; a collection that arrives any other way comes with a warning.
      */
     fun openLink(link: String, transfer: Boolean = false) = receive(transfer) {
@@ -840,7 +840,7 @@ class AppModel(private val app: Application) {
     }
 
     /**
-     * A `.flyeq` or `.flyeqlib` file (content of at most 512 KB), or a text file with Equalizer APO / AutoEQ filters
+     * A `.studio` or `.flyeqlib` file (content of at most 512 KB), or a text file with Equalizer APO / AutoEQ filters
      * ([name]: the file name without extension, the EQ's name then).
      */
     fun openFile(data: ByteArray, transfer: Boolean = false, name: String? = null) = receive(transfer) {
@@ -1225,7 +1225,7 @@ class AppModel(private val app: Application) {
     //
     // Own EQs live in the app; the four slots on the buds are copies that play without the app and survive a restart.
     // The buds button in an EQ's row writes or updates it. Curves other apps stored are not listed; they only come up
-    // when a slot has to be replaced. Mirror of the slot part of FlyEQ/Sources/AppModel.swift.
+    // when a slot has to be replaced. Mirror of the slot part of studio/Sources/AppModel.swift.
 
     sealed interface BudsSlotState {
         /** Slots not read (not connected, or a chip whose layout is unknown). */
@@ -1273,7 +1273,7 @@ class AppModel(private val app: Application) {
     }
 
     /**
-     * The app's EQ whose curve is on this slot: the one FlyEQ saved there, or, for an EQ without factory base,
+     * The app's EQ whose curve is on this slot: the one studio saved there, or, for an EQ without factory base,
      * identical values.
      */
     fun slotOwner(slot: CustomSlot): CustomEQ? {
@@ -1309,7 +1309,7 @@ class AppModel(private val app: Application) {
     }
 
     /**
-     * Recognises slots that hold an EQ FlyEQ saved on another device (or before a reinstall): the curve on the buds
+     * Recognises slots that hold an EQ studio saved on another device (or before a reinstall): the curve on the buds
      * is recomputed from the EQ and the factory tuning, the same way it was saved. Nothing is written.
      */
     private suspend fun matchSlotsByCurve() {
@@ -1355,7 +1355,7 @@ class AppModel(private val app: Application) {
     sealed interface SlotEntry {
         val slot: CustomSlot
         data class Own(override val slot: CustomSlot, val eq: CustomEQ) : SlotEntry
-        /** A curve FlyEQ did not save (Flycc, another app). */
+        /** A curve studio did not save (Flycc, another app). */
         data class Foreign(override val slot: CustomSlot, val bands: List<PEQBand>) : SlotEntry
         /** Saved, but the layout could not be read. */
         data class Unknown(override val slot: CustomSlot) : SlotEntry
@@ -1483,7 +1483,7 @@ class AppModel(private val app: Application) {
 
     /**
      * EQs on the buds that are outdated only because Personal Tuning changed since they were written (switched,
-     * strength, new test): the buds play them with the old tuning when FlyEQ is not connected.
+     * strength, new test): the buds play them with the old tuning when studio is not connected.
      */
     fun slotsWithOldTuning(s: BudsState): List<Pair<CustomEQ, Int>> {
         if (!canUseSlots(s)) return emptyList()

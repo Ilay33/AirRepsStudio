@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.BuildConfig
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.flyEQUpdater
+import io.github.ilay33.airrepsstudio.studioUpdater
 import io.github.ilay33.airrepsstudio.update.Updater
 import io.github.ilay33.airrepsstudio.update.Updater.State
 
@@ -55,7 +55,7 @@ fun showsUpdate(state: State, dismissed: String?, includeDismissed: Boolean): Bo
 }
 
 /**
- * The offer of a newer FlyEQ from the GitHub releases: update (download, check, system installer), what's new, or
+ * The offer of a newer studio from the GitHub releases: update (download, check, system installer), what's new, or
  * skip this version. While downloading it shows a wavy progress bar.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -71,7 +71,7 @@ fun UpdateCard(updater: Updater, allowDismiss: Boolean = true) {
         else -> null
     } ?: return
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    // Installing needs "Install unknown apps" for FlyEQ once: ask for it first and continue when it was allowed.
+    // Installing needs "Install unknown apps" for studio once: ask for it first and continue when it was allowed.
     val allowInstalls = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (context.packageManager.canRequestPackageInstalls()) updater.install(release)
     }
@@ -142,7 +142,7 @@ fun UpdateCard(updater: Updater, allowDismiss: Boolean = true) {
 /** Settings: automatic check on/off, check now (with the result), and the offer itself. */
 @Composable
 fun UpdateSection(title: Boolean = true) {
-    val updater = LocalContext.current.flyEQUpdater
+    val updater = LocalContext.current.studioUpdater
     val auto by updater.autoCheck.collectAsStateWithLifecycle()
     val state by updater.state.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

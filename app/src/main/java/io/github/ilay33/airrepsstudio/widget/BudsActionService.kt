@@ -14,7 +14,7 @@ import androidx.core.app.ServiceCompat
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.MainActivity
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.flyEQ
+import io.github.ilay33.airrepsstudio.studio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -108,7 +108,7 @@ class BudsActionService : Service() {
 
         /** The action itself, shared by the service and the fallback. */
         suspend fun perform(context: Context, action: String?, intent: Intent?) {
-            val model = context.flyEQ
+            val model = context.studio
             model.start()
             if (!model.awaitReady(CONNECT_TIMEOUT)) {
                 model.releaseWhenIdle(0)

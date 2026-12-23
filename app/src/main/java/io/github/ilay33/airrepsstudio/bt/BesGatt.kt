@@ -22,7 +22,7 @@ import java.io.IOException
 import java.util.UUID
 
 /**
- * Best-effort read-only probe for BES2600 earbuds (HBluetooth app, issue #13) over **BLE GATT**. The rest of FlyEQ
+ * Best-effort read-only probe for BES2600 earbuds (HBluetooth app, issue #13) over **BLE GATT**. The rest of studio
  * Android talks RFCOMM; BES clones publish a BLE GATT service instead, so this is the one GATT path in the app. It
  * connects to one already-connected device, discovers the BES service, subscribes to the notify characteristic, writes
  * **only** the five getters from [Bes.Read] — each checked by [Bes.Guard] first — collects the raw reply and

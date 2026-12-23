@@ -1,0 +1,53 @@
+package io.github.ilay33.airrepsstudio.race
+
+/** Read-only installed-firmware verification, mirroring AirReps Studio's
+ * firmwareVerify.ts (MIT): hash active CM4 + ROFS via RACE 0x0431 and match
+ * Studio's catalog. Never writes. */
+object InstalledFirmwareVerify {
+    data class Entry(val project: String, val version: String, val channel: String,
+                     val cm4Length: Int, val cm4Sha: String, val rofsSha: String)
+    data class Result(val status: String, val detail: String, val cm4Sha: String?, val rofsSha: String?)
+
+    const val CM4_ADDR = 0x001CA000
+    const val ROFS_ADDR = 0x0046F000
+    const val ROFS_LENGTH = 0x00032000
+
+    val ENTRIES = listOf(
+        Entry("S705", "V310.1.705.59.ULTRA.v1.7.0", "latest", 0x00195000,
+            "1790124e0f7a525acaef616b731d8b06d785f1ecfe1e5bea02f8592f60d9916f",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S705", "V310.1.705.59.ULTRA.v1.5.0", "older", 0x00195000,
+            "9ee2c4efb55f0269c81ef31e15faa5b3a2e019127e40b119e9122167ab5e98da",
+            "82edc4e29cdc5e13b5419d78c64dd20b17e2e1d3b62404ca112987db7ab5395e"),
+        Entry("S705", "V310.1.705.59.CC (Official Stock)", "stock", 0x00195000,
+            "540a8375b143df90c20f73570c557b97065af79c15a837b00eda770687cd1afe",
+            "2f7b8123263d8531f03c0a3aacbcbbdd48a3230a76eca56a428954ee5777dde1"),
+        Entry("S865", "V310.1.865.10.ULTRA.v1.7.0", "latest", 0x0019D000,
+            "6268a8a6feef894b65d07bf1fe287d20956281b11dcb17fe55d647a66e9a632c",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S865", "V310.1.865.10.ULTRA.v1.5.0", "older", 0x0019D000,
+            "3b9599afaa52ee55b763e5a5cda70655aa6c5ebd516bb3c7a18e71ad71ac93f6",
+            "82edc4e29cdc5e13b5419d78c64dd20b17e2e1d3b62404ca112987db7ab5395e"),
+        Entry("S865", "V310.1.865.10 (Official Stock)", "stock", 0x0019D000,
+            "cc95be57057c00970c665756c29eb94c9d071a2f4734bdf1f289ededecb10f20",
+            "2f7b8123263d8531f03c0a3aacbcbbdd48a3230a76eca56a428954ee5777dde1"),
+    )
+
+    fun classify(project: String?, cm4Sha: String?, rofsSha: String?): Result {
+        val entries = ENTRIES.filter { it.project == project }
+        if (entries.isEmpty()) return Result("unsupported",
+            "No catalog entries for project ${project ?: "unknown"} (S705/S865 only).", cm4Sha, rofsSha)
+        if (cm4Sha == null || rofsSha == null) return Result("unsupported",
+            "Earbuds did not return a valid partition SHA-256 over RACE 0x0431.", cm4Sha, rofsSha)
+        val match = entries.firstOrNull { it.cm4Sha == cm4Sha && it.rofsSha == rofsSha }
+        if (match != null) return Result(match.channel, when (match.channel) {
+            "latest" -> "Verified latest recommended firmware (${match.version})."
+            "stock" -> "Verified stock firmware (${match.version}). Update available: ${entries.first().version}."
+            else -> "Verified older firmware (${match.version}). Latest: ${entries.first().version}."
+        }, cm4Sha, rofsSha)
+        val cm4Only = entries.firstOrNull { it.cm4Sha == cm4Sha }
+        return Result("unrecognized", if (cm4Only != null)
+            "CM4 matches ${cm4Only.version}, but ROFS chimes SHA-256 is unrecognized."
+            else "Active flash SHA-256 did not match any cataloged $project build.", cm4Sha, rofsSha)
+    }
+}

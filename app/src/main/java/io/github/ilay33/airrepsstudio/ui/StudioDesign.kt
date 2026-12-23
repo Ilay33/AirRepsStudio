@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,15 +62,18 @@ internal object StudioDesign {
     val accent = Color(0xFF18879B)
     val coral = Color(0xFFF84A32)
     val good = Color(0xFF29A86B)
-    val background = Color(0xFF080A0B)
-    val card = Color.White.copy(alpha = .115f)
-    val capsule = Color.White.copy(alpha = .17f)
-    val secondary = Color.White.copy(alpha = .62f)
-    val border = Color.White.copy(alpha = .10f)
-    val glassFill = Color(0xFF202124).copy(alpha = .34f)
-    val glassHighlight = Color.White.copy(alpha = .24f)
-    val glassEdge = Color.White.copy(alpha = .16f)
-    val glassInnerGlow = Color.White.copy(alpha = .07f)
+    val dark: Boolean get() = Appearance.resolvedDark.value
+    val text: Color get() = if (dark) Color.White else Color(0xFF111417)
+    // Transparent in Aura look so the aura shows through.
+    val background: Color get() = if (Appearance.style.value == AppStyle.AURA) Color.Transparent else if (dark) Color(0xFF080A0B) else Color(0xFFF2F4F5)
+    val card: Color get() = text.copy(alpha = .08f)
+    val capsule: Color get() = text.copy(alpha = .12f)
+    val secondary: Color get() = text.copy(alpha = .62f)
+    val border: Color get() = text.copy(alpha = .10f)
+    val glassFill: Color get() = if (dark) Color(0xFF202124).copy(alpha = .34f) else Color.White.copy(alpha = .55f)
+    val glassHighlight: Color get() = text.copy(alpha = .24f)
+    val glassEdge: Color get() = text.copy(alpha = .16f)
+    val glassInnerGlow: Color get() = text.copy(alpha = .07f)
     val rainbow = listOf(
         Color(0xFF4EC8E8).copy(alpha = .30f), Color(0xFFA184F5).copy(alpha = .24f),
         Color(0xFFFF8495).copy(alpha = .26f), Color(0xFFFFD47E).copy(alpha = .20f),
@@ -101,7 +105,7 @@ internal fun StudioGlassSurface(
         // This softly blurs the tint layer on API 31+; on older supported Android
         // versions it falls back to the translucent fill and highlights below.
         Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = .72f }
+            Modifier.matchParentSize().graphicsLayer { alpha = .72f }
                 .blur(if (android.os.Build.VERSION.SDK_INT >= 31) 18.dp else 0.dp)
                 .background(Brush.linearGradient(listOf(
                     StudioDesign.accent.copy(alpha = .20f), Color.White.copy(alpha = .10f),
@@ -120,7 +124,7 @@ internal fun StudioGlassSurface(
                 ),
             ),
         )
-        Box(Modifier.fillMaxSize().padding(top = 1.dp).border(1.dp, Color.White.copy(alpha = .075f), shape))
+        Box(Modifier.matchParentSize().padding(top = 1.dp).border(1.dp, Color.White.copy(alpha = .075f), shape))
         content()
     }
 }
@@ -160,7 +164,7 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
             Box(
                 Modifier.offset { IntOffset((itemWidth.roundToPx() * animatedIndex).roundToInt(), 0) }
                     .width(itemWidth).fillMaxSize().clip(RoundedCornerShape(percent = 50))
-                    .background(Color.Black.copy(alpha = .45f))
+                    .background(StudioDesign.text.copy(alpha = .14f))
                     .border(1.dp, StudioDesign.glassHighlight, RoundedCornerShape(percent = 50))
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +176,7 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) {
-                        val tint = if (index == selectedTab) StudioDesign.accent else Color.White
+                        val tint = if (index == selectedTab) StudioDesign.accent else StudioDesign.secondary
                         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.height(2.dp))
                         Text(title, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -199,24 +203,45 @@ internal fun StudioPalette(content: @Composable () -> Unit) {
             primary = StudioDesign.accent,
             onPrimary = Color.White,
             primaryContainer = StudioDesign.accent.copy(alpha = .24f),
-            onPrimaryContainer = Color.White,
-            secondary = StudioDesign.good,
+            onPrimaryContainer = StudioDesign.text,
+            secondary = StudioDesign.accent,
             onSecondary = Color.White,
             tertiary = StudioDesign.coral,
             onTertiary = Color.White,
             background = StudioDesign.background,
-            onBackground = Color.White,
-            surface = StudioDesign.background,
-            onSurface = Color.White,
+            onBackground = StudioDesign.text,
+            surface = if (StudioDesign.dark) Color(0xFF141619).copy(alpha = .88f) else Color(0xFFF7F9FA).copy(alpha = .88f),
+            onSurface = StudioDesign.text,
             surfaceVariant = StudioDesign.card,
-            surfaceContainerLowest = Color(0xFF0B0D0F).copy(alpha = .72f),
-            surfaceContainerLow = Color(0xFF141619).copy(alpha = .78f),
-            surfaceContainer = Color(0xFF1A1C20).copy(alpha = .82f),
-            surfaceContainerHigh = Color(0xFF222428).copy(alpha = .84f),
-            surfaceContainerHighest = Color(0xFF292B30).copy(alpha = .86f),
+            surfaceContainerLowest = if (StudioDesign.dark) Color(0xFF0B0D0F).copy(alpha = .72f) else Color(0xFFFFFFFF).copy(alpha = .72f),
+            surfaceContainerLow = if (StudioDesign.dark) Color(0xFF141619).copy(alpha = .78f) else Color(0xFFF7F9FA).copy(alpha = .78f),
+            surfaceContainer = if (StudioDesign.dark) Color(0xFF1A1C20).copy(alpha = .82f) else Color(0xFFEEF2F3).copy(alpha = .82f),
+            surfaceContainerHigh = if (StudioDesign.dark) Color(0xFF222428).copy(alpha = .84f) else Color(0xFFE6ECEE).copy(alpha = .84f),
+            surfaceContainerHighest = if (StudioDesign.dark) Color(0xFF292B30).copy(alpha = .86f) else Color(0xFFDDE6E8).copy(alpha = .86f),
             onSurfaceVariant = StudioDesign.secondary,
+            outline = StudioDesign.border,
             outlineVariant = StudioDesign.border,
+            secondaryContainer = StudioDesign.accent.copy(alpha = .22f),
+            onSecondaryContainer = StudioDesign.text,
+            tertiaryContainer = StudioDesign.coral.copy(alpha = .22f),
+            onTertiaryContainer = StudioDesign.text,
+            inverseSurface = StudioDesign.text,
+            inverseOnSurface = StudioDesign.background,
+            scrim = Color.Black.copy(alpha = .55f),
         ),
+        shapes = androidx.compose.material3.Shapes(
+            small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp)),
         content = content,
     )
+}
+
+/** Liquid-glass dialog: translucent surface, specular edge, pill buttons via content. */
+@Composable
+internal fun GlassDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(28.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+        }
+    }
 }

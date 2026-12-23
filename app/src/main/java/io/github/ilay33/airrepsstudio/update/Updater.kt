@@ -94,6 +94,7 @@ class Updater(private val context: Context) {
             }
             val release = json?.let(::parse)
             _state.value = when {
+                json == "" -> State.UpToDate // no release published yet
                 release == null -> State.Failed(Reason.NETWORK, null)
                 isNewer(release.version) -> State.Available(release)
                 else -> State.UpToDate
@@ -110,7 +111,7 @@ class Updater(private val context: Context) {
         val apkUrl = release.apkUrl ?: return
         job = scope.launch {
             _state.value = State.Downloading(release, null)
-            val file = File(context.cacheDir, "update/FlyEQ.apk")
+            val file = File(context.cacheDir, "update/studio.apk")
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     file.parentFile?.mkdirs()
@@ -141,7 +142,7 @@ class Updater(private val context: Context) {
             // Cancelled in the system dialog: offer it again instead of showing an error.
             _state.value = if (aborted) State.Available(s.release) else State.Failed(Reason.INSTALL, s.release)
         }
-        File(context.cacheDir, "update/FlyEQ.apk").delete()
+        File(context.cacheDir, "update/studio.apk").delete()
     }
 
     // MARK: Network
@@ -151,12 +152,13 @@ class Updater(private val context: Context) {
         readTimeout = 30_000
         instanceFollowRedirects = true
         setRequestProperty("Accept", "application/vnd.github+json")
-        setRequestProperty("User-Agent", "FlyEQ-Android")
+        setRequestProperty("User-Agent", "studio-Android")
     }
 
     private fun get(url: String): String {
         val c = open(url)
         try {
+            if (c.responseCode == 404) return "" // no release published yet
             if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally { c.disconnect() }
@@ -225,7 +227,7 @@ class Updater(private val context: Context) {
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
-            session.openWrite("FlyEQ.apk", 0, apk.length()).use { out ->
+            session.openWrite("studio.apk", 0, apk.length()).use { out ->
                 apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
@@ -239,7 +241,7 @@ class Updater(private val context: Context) {
     // MARK: Parsing
 
     private fun parse(json: String): Release? = runCatching {
-        val o = JSONObject(json)
+        val o = if (json.trimStart().startsWith("[")) org.json.JSONArray(json).getJSONObject(0) else JSONObject(json)
         val tag = o.getString("tag_name")
         val version = tag.removePrefix("v")
         val assets = o.optJSONArray("assets")
@@ -259,8 +261,9 @@ class Updater(private val context: Context) {
     companion object {
         private const val TAG = "FlyEQUpdate"
         const val RELEASE_ID = "io.github.ilay33.airrepsstudio"
-        const val RELEASES_PAGE = "https://github.com/janhurn9400/FlyEQ/releases/latest"
-        private const val LATEST_URL = "https://api.github.com/repos/janhurn9400/FlyEQ/releases/latest"
+        const val RELEASES_PAGE = "https://github.com/Ilay33/AirRepsStudio/releases/latest"
+        // List (not /latest) so pre-releases count too.
+        private const val LATEST_URL = "https://api.github.com/repos/Ilay33/AirRepsStudio/releases?per_page=1"
         private const val DAY_MILLIS = 24L * 60 * 60 * 1000
         private const val MAX_APK_BYTES = 200L * 1024 * 1024
         private const val KEY_AUTO = "autoCheck"

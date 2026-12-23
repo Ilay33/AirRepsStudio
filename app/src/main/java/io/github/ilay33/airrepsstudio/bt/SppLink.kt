@@ -225,7 +225,7 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
     }
 
     private fun open(device: BluetoothDevice): BluetoothSocket? {
-        // No cancelDiscovery(): it needs BLUETOOTH_SCAN, and FlyEQ never scans.
+        // No cancelDiscovery(): it needs BLUETOOTH_SCAN, and studio never scans.
         val s = try {
             device.createRfcommSocketToServiceRecord(AIROHA_SPP)
         } catch (_: Exception) {
@@ -265,7 +265,7 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
     /**
      * Buds to try: only devices that are connected for audio right now (A2DP / headset), Airoha ones first.
      * Never paired buds that are not connected: opening the socket would page them and make the phone set up the
-     * audio link itself (or take the buds away from another phone or Mac). FlyEQ waits until they connect.
+     * audio link itself (or take the buds away from another phone or Mac). studio waits until they connect.
      */
     private fun candidates(adapter: BluetoothAdapter): List<BluetoothDevice> {
         val connected = buildList {
@@ -443,7 +443,7 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
     }
 
     companion object {
-        private const val TAG = "FlyEQ.spp"
+        private const val TAG = "studio.spp"
         private fun ByteArray.hex() = joinToString(" ") { "%02X".format(it) }
         val AIROHA_SPP: UUID = UUID.fromString("00000000-0000-0000-0099-AABBCCDDEEFF")
     }

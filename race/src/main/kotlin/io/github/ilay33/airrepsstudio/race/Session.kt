@@ -1,5 +1,6 @@
 package io.github.ilay33.airrepsstudio.race
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -840,6 +841,57 @@ class BudsSession(
      * Holds the request lock for the whole update and pauses the keep-alive,
      * so no settings read can interleave with FOTA frames.
      */
+    /** Read-only: hash active CM4+ROFS (0x0431) and match Studio's catalog. */
+    suspend fun verifyInstalledFirmware(): InstalledFirmwareVerify.Result {
+        val project = FirmwareFileVerify.extractProjectCode(_state.value.chip?.firmware)
+        val cm4Length = InstalledFirmwareVerify.ENTRIES.firstOrNull { it.project == project }?.cm4Length
+            ?: return InstalledFirmwareVerify.classify(project, null, null)
+        suspend fun hash(addr: Int, len: Int): String? {
+            val q = ByteArray(10); q[1] = 0
+            le32(addr.toLong()).copyInto(q, 2); le32(len.toLong()).copyInto(q, 6)
+            repeat(2) {
+                try {
+                    val msg = request(RaceFrame.encode(RaceType.COMMAND, 0x0431, q),
+                        maxOf(8000L, (len / 65536 + 1) * 1000L)) {
+                        it is FlyccMessage.Other && it.packet.id == 0x0431 &&
+                            it.packet.type == RaceType.INDICATION && it.packet.payload.size >= 43
+                    }
+                    val p = (msg as FlyccMessage.Other).packet.payload
+                    if (p[0].toInt() == 0) return p.copyOfRange(11, 43).joinToString("") { "%02x".format(it) }
+                } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            }
+            return null
+        }
+        val rofs = hash(InstalledFirmwareVerify.ROFS_ADDR, InstalledFirmwareVerify.ROFS_LENGTH)
+        val cm4 = if (rofs != null) hash(InstalledFirmwareVerify.CM4_ADDR, cm4Length) else null
+        return InstalledFirmwareVerify.classify(project, cm4, rofs)
+    }
+
+    /** Lab Firmware Dumper (site parity): read-only flash pages via 0x0403. */
+    suspend fun dumpFlash(startAddr: Int, length: Int, onProgress: (Int, Int) -> Unit): ByteArray {
+        require(startAddr % 256 == 0 && length % 256 == 0 && length > 0 && startAddr + length <= 0x01000000)
+        val pages = length / 256; val out = ByteArray(length)
+        for (i in 0 until pages) {
+            val addr = startAddr + i * 256
+            val q = ByteArray(6); q[1] = 1; le32(addr.toLong()).copyInto(q, 2)
+            var done = false
+            repeat(3) {
+                if (!done) try {
+                    val msg = request(RaceFrame.encode(RaceType.COMMAND, 0x0403, q), 5000) {
+                        it is FlyccMessage.Other && it.packet.id == 0x0403 && it.packet.payload.size >= 8
+                    }
+                    val p = (msg as FlyccMessage.Other).packet.payload
+                    if (p[0].toInt() == 0 && p.size == 8 + 256) {
+                        p.copyOfRange(8, 8 + 256).copyInto(out, i * 256); done = true
+                    }
+                } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            }
+            if (!done) error("Flash read failed at 0x${addr.toString(16)}")
+            if (i % 8 == 0 || i + 1 == pages) onProgress(i + 1, pages)
+        }
+        return out
+    }
+
     suspend fun flashFirmware(data: ByteArray, onProgress: (FotaProgress) -> Unit): FotaPackageInfo {
         checkWritable()
         val s = _state.value
@@ -1013,7 +1065,7 @@ class BudsSession(
          * NVKEYs that may hold what the user typed (the earbuds' name): the session log and the diagnostics report
          * show only their length, since reports often end up in public GitHub issues. Mirror of RaceKit.
          */
-        val PRIVATE_NVKEYS = setOf(0xF203)
+        val PRIVATE_NVKEYS = setOf(0xF203, 0xFB00, 0xFB01, 0xFB17, 0xFB18, 0xFB02, 0xFB07, 0xFB19, 0xFB24)
 
         /**
          * After an NVKEY read timed out, the next one waits this long: the answer names no key, so a late answer to

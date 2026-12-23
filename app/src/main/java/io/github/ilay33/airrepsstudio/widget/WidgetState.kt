@@ -125,13 +125,13 @@ object WidgetState {
 
     /** Saves the current state and redraws the widgets and the tile. */
     suspend fun update(context: Context) {
-        val model = context.applicationContext.let { (it as io.github.ilay33.airrepsstudio.FlyEQApp).model }
+        val model = context.applicationContext.let { (it as io.github.ilay33.airrepsstudio.AirRepsStudioApp).model }
         val now = of(model)
         // Keep last-known readings while disconnected; the UI marks the connection separately.
         val shown = now.withLastKnownBattery(load(context))
         context.getSharedPreferences(PREFS, 0).edit().putString(KEY, shown.json()).apply()
         (flow(context) as MutableStateFlow).value = shown
-        runCatching { FlyEQWidget().updateAll(context) }
+        runCatching { AirRepsStudioWidget().updateAll(context) }
         TileService.requestListeningState(context, ComponentName(context, NoiseTileService::class.java))
     }
 

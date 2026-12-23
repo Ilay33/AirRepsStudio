@@ -24,6 +24,19 @@ object OutgoingGuard {
         BudsOption.PRESS_TIMING.raw to BudsOption.PRESS_TIMING.values.toSet(),
         BudsOption.WIND_SENSITIVITY.raw to setOf(0, 1, 2),
         BudsOption.END_CALL.raw to setOf(0, 1),
+        BudsOption.CONNECTION_POPUP.raw to setOf(0, 1), // site/Flycc setting 3, inverted
+        BudsOption.HEY_SIRI.raw to setOf(0, 1),
+        BudsOption.CASE_CHIME.raw to setOf(0, 1),
+        BudsOption.DOUBLE_TAP_LEFT.raw to (0..4).toSet(), BudsOption.DOUBLE_TAP_RIGHT.raw to (0..4).toSet(),
+        BudsOption.PRESS_AND_HOLD_LEFT.raw to (0..11).toSet(), BudsOption.PRESS_AND_HOLD_RIGHT.raw to (0..11).toSet(),
+        BudsOption.TRIPLE_TAP_LEFT.raw to (0..2).toSet(), BudsOption.TRIPLE_TAP_RIGHT.raw to (0..2).toSet(),
+        BudsOption.FIVE_TAPS_LEFT.raw to setOf(0, 1), BudsOption.FIVE_TAPS_RIGHT.raw to setOf(0, 1),
+        BudsOption.TOUCH_WHILE_WORN.raw to setOf(0, 1),
+        BudsOption.IN_EAR_SENSITIVITY_LEFT.raw to (0..100 step 5).toSet(),
+        BudsOption.IN_EAR_SENSITIVITY_RIGHT.raw to (0..100 step 5).toSet(),
+        BudsOption.HEAD_GESTURES.raw to setOf(0, 0x10, 0x11),
+        BudsOption.MULTIPOINT.raw to setOf(1, 2), BudsOption.MULTIPOINT_SWITCHING.raw to setOf(0, 1),
+        BudsOption.ADAPTIVE_ANC.raw to setOf(0, 1), BudsOption.VIVID_TRANSPARENCY.raw to setOf(0, 1),
     )
 
     /** Whether every value of a further setting may be written (the UI enables its control only then). */
@@ -101,6 +114,8 @@ object OutgoingGuard {
             0x1C13 -> if (d.size == 4 && d.u16(0) in states && d.u16(0) == d.u16(2)) ok("FOTA TWS write state") else bad("TWS state shape")
             0x1C01 -> if (d.size == 3 && d.u8(0) == 1 && d.u8(1) in setOf(0, 1)) ok("FOTA integrity check") else bad("integrity shape")
             0x0431, 0x0433 -> if (d.size == 10 && d.u8(1) in setOf(0, 1)) ok("FOTA partition hash/status read") else bad("hash shape")
+            // Lab Firmware Dumper: read one 256-byte flash page, storage 0 only. Read-only.
+            0x0403 -> if (d.size == 6 && d.u8(0) == 0 && d.u8(1) == 1) ok("Lab flash page read") else bad("page read shape")
             0x0432 -> {
                 if (d.size != 18) bad("dual erase size")
                 else if (u32(1) !in setOf(0L, 4096L) || u32(10) !in setOf(0L, 4096L) ||

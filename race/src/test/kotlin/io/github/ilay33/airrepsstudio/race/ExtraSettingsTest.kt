@@ -25,7 +25,7 @@ class ExtraSettingsTest {
 
     /** None of these may become writable by accident: their ids stay out of the outgoing allowlist. */
     @Test fun neverWritable() {
-        for (s in ExtraSetting.entries) {
+        for (s in ExtraSetting.entries.filter { it !in setOf(ExtraSetting.CONNECTION_POPUP, ExtraSetting.HEY_SIRI, ExtraSetting.CASE_CHIME, ExtraSetting.DOUBLE_TAP_LEFT, ExtraSetting.DOUBLE_TAP_RIGHT, ExtraSetting.PRESS_AND_HOLD_LEFT, ExtraSetting.PRESS_AND_HOLD_RIGHT, ExtraSetting.TRIPLE_TAP_LEFT, ExtraSetting.TRIPLE_TAP_RIGHT, ExtraSetting.FIVE_TAPS_LEFT, ExtraSetting.FIVE_TAPS_RIGHT, ExtraSetting.TOUCH_WHILE_WORN, ExtraSetting.IN_EAR_SENSITIVITY_LEFT, ExtraSetting.IN_EAR_SENSITIVITY_RIGHT, ExtraSetting.HEAD_GESTURES, ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING, ExtraSetting.ADAPTIVE_ANC, ExtraSetting.VIVID_TRANSPARENCY) }) { // popup writable since 2026-12-22
             assertNull(s.key, BudsOption.entries.firstOrNull { it.raw == s.index })
             val frame = RaceFrame.encode(RaceType.COMMAND, 0x2100, byteArrayOf(VendorSub.SET.toByte(), s.index.toByte(), 0, 0, 1))
             assertFalse(s.key, OutgoingGuard.check(frame).allowed)

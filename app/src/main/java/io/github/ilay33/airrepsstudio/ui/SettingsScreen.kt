@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.TextAutoSize
@@ -44,7 +45,12 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
 import io.github.ilay33.airrepsstudio.ui.share.TransferSendDialog
 import io.github.ilay33.airrepsstudio.ui.share.readLimited
 import kotlinx.coroutines.launch
@@ -95,7 +101,7 @@ private fun BudsState.shows(model: AppModel, vararg options: BudsOption) = optio
     model.optionShown(o) && (!isReady || settings?.value(o)?.let { it in o.values } == true)
 }
 
-/** Settings the buds report that FlyEQ shows but cannot change (read only). */
+/** Settings the buds report that studio shows but cannot change (read only). */
 fun BudsState.extraReadings(): List<ExtraSetting.Reading> =
     settings?.let { ExtraSetting.read(it.raw, deviceInfo) } ?: emptyList()
 
@@ -105,7 +111,7 @@ enum class SettingsPage(val title: Int, val icon: ImageVector) {
     PLAYBACK(R.string.section_playback, Icons.Rounded.PlayArrow),
     CONTROLS(R.string.section_controls, Icons.Rounded.TouchApp),
     SPATIAL(R.string.section_spatial, Icons.Rounded.SpatialAudio),
-    /** Read only: what the buds report beyond the options FlyEQ can change. */
+    /** Read only: what the buds report beyond the options studio can change. */
     MORE(R.string.extra_page, Icons.AutoMirrored.Rounded.List),
     APPEARANCE(R.string.appearance, Icons.Rounded.Palette),
     TRANSFER(R.string.transfer_title, Icons.Rounded.SwapHoriz),
@@ -124,7 +130,7 @@ enum class SettingsPage(val title: Int, val icon: ImageVector) {
 }
 
 /**
- * Settings, like the system Settings app (and FlyEQ on the iPhone): sound on top (used most), the earbuds' options
+ * Settings, like the system Settings app (and studio on the iPhone): sound on top (used most), the earbuds' options
  * and the app's own settings one level down, each on its own page.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -135,18 +141,13 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
 
-    Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).nestedScroll(scroll.nestedScrollConnection)) {
-        MediumFlexibleTopAppBar(
-            colors = barColors(),
-            title = { Text("Advanced") },
-            actions = { LogAction(onShowLog) },
-            scrollBehavior = scroll,
-        )
+    Column(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp),
+            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 120.dp), // clearance under glass tab bar
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            item { Text("Advanced", Modifier.statusBarsPadding().padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
             if (!buds.isReady) item { Footer(stringResource(R.string.not_connected_footer)) }
             item {
                 Section("Diagnostics") {
@@ -164,6 +165,7 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
             }
             // Not an EQ: the result is worked into every EQ automatically, so it lives here.
             item { HearingSection(model, buds, onHearing, onFindSound) }
+            item { LabSection(model, buds.isReady, onShowLog) }
             // Extra readings are scattered to where the site shows them (Controls/Firmware), not dumped in a Lab here.
             item {
                 Section(stringResource(R.string.section_app)) {
@@ -457,25 +459,17 @@ private fun ChoiceRow(
             supportingContent = detail?.let { { Text(stringResource(it)) } },
             colors = transparentItem(),
         ) { OptionTitle(option, title, isSaved(model, option)) }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            choices.forEachIndexed { i, (value, name) ->
-                FilledTonalToggleButton(
-                    checked = shown == value,
-                    onCheckedChange = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onPick(value) },
-                    enabled = enabled,
-                    shapes = when (i) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(name), maxLines = 1, softWrap = false,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
+        StudioGlassSurface(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(48.dp), androidx.compose.foundation.shape.CircleShape) {
+            Row(Modifier.fillMaxSize().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                choices.forEach { (value, name) ->
+                    val sel = shown == value
+                    Box(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (sel) StudioDesign.accent else Color.Transparent)
+                        .clickable(enabled = enabled) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onPick(value) },
+                        contentAlignment = Alignment.Center) {
+                        Text(stringResource(name), maxLines = 1, softWrap = false,
+                            color = if (sel) Color.White else StudioDesign.secondary, fontSize = 13.sp)
+                    }
                 }
             }
         }

@@ -42,7 +42,7 @@ val SharedPreset.posterBaseTitle: String get() = base?.let(EQPreset::of)?.displa
 
 /** A file name without characters file managers reject. */
 val SharedPreset.fileBaseName: String
-    get() = name.map { if (it in "/\\:?%*|\"<>") '-' else it }.joinToString("").ifEmpty { "FlyEQ-Preset" }
+    get() = name.map { if (it in "/\\:?%*|\"<>") '-' else it }.joinToString("").ifEmpty { "studio-Preset" }
 
 /**
  * The shared image (iOS: PresetPoster): colour blobs, a frosted panel with name, curve and QR code.
@@ -82,7 +82,7 @@ object Poster {
         var name = measure(preset.name, nameSize, FontWeight.Bold, primary, 2)
         while (name.hasVisualOverflow && nameSize > 17f) { nameSize -= 1f; name = measure(preset.name, nameSize, FontWeight.Bold, primary, 2) }
         val subtitle = measure(listOfNotNull("Base: ${preset.posterBaseTitle}", preset.author).joinToString(" · "), 13f, FontWeight.Medium, secondary)
-        val hint = measure("Scan with your camera to open it in FlyEQ", 11f, FontWeight.Medium, secondary)
+        val hint = measure("Scan with your camera to open it in studio", 11f, FontWeight.Medium, secondary)
         val gap = 14 * u
         val content = 22 * u + gap + name.size.height + gap + subtitle.size.height + gap + 56 * u + gap + 210 * u + gap + hint.size.height
         val panelH = content + 48 * u
@@ -93,9 +93,9 @@ object Poster {
 
         val left = panelX + 24 * u
         var y = panelY + 24 * u
-        // Header: mark, "FlyEQ", the mode as a small capsule.
+        // Header: mark, "studio", the mode as a small capsule.
         drawAppMark(Offset(left, y), 22 * u)
-        val brand = measure("FlyEQ", 14f, FontWeight.Bold, primary, align = TextAlign.Start)
+        val brand = measure("studio", 14f, FontWeight.Bold, primary, align = TextAlign.Start)
         drawText(brand, topLeft = Offset(left + 30 * u, y + (22 * u - brand.size.height) / 2))
         val mode = measurer.measure(preset.posterModeTitle.uppercase(), TextStyle(color = primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp))
         val chipW = mode.size.width + 16 * u

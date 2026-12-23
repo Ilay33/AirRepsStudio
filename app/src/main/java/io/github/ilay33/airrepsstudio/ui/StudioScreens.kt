@@ -31,12 +31,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.PersonOutline
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoiseAware
@@ -57,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -128,7 +147,7 @@ internal fun DisconnectedStudioScreen(
             CircleShape,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Language, stringResource(R.string.studio_language_settings), Modifier.size(26.dp), tint = StudioDesign.accent)
+                Icon(Icons.Rounded.Settings, stringResource(R.string.studio_language_settings), Modifier.size(26.dp), tint = StudioDesign.accent)
             }
         }
         Column(
@@ -146,7 +165,7 @@ internal fun DisconnectedStudioScreen(
             Spacer(Modifier.height(7.dp))
             Text(
                 stringResource(R.string.studio_tagline),
-                color = StudioDesign.secondary, fontSize = 15.sp, lineHeight = 21.sp,
+                color = Color.White.copy(alpha = .72f), fontSize = 15.sp, lineHeight = 21.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp),
             )
             Spacer(Modifier.height(32.dp))
@@ -161,7 +180,7 @@ internal fun DisconnectedStudioScreen(
                     else -> null
                 }
                 connectionHint?.let {
-                    Text(it, color = StudioDesign.secondary, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text(it, color = Color.White.copy(alpha = .72f), fontSize = 14.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
                 }
             }
@@ -187,12 +206,12 @@ internal fun DisconnectedStudioScreen(
 private fun SafetyNote(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, null, Modifier.size(20.dp).padding(top = 1.dp), tint = StudioDesign.accent)
-        Text(text, color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(text, color = Color.White.copy(alpha = .72f), fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
 @Composable
-private fun ActionPill(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean) {
+internal fun ActionPill(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(CircleShape)
             .background(if (primary) StudioDesign.accent else StudioDesign.accent.copy(alpha = .22f))
@@ -218,32 +237,30 @@ internal fun StudioControlsScreen(
     val connectedProfileID by model.connectedProfileID.collectAsStateWithLifecycle()
     val currentProfileID by model.currentProfileID.collectAsStateWithLifecycle()
     // The name the user chose for this device, right under the Controls title.
-    val profile = profiles.firstOrNull { it.id == connectedProfileID }?.name
+    val profileName = profiles.firstOrNull { it.id == connectedProfileID }?.name
         ?: profiles.firstOrNull { it.id == currentProfileID }?.name
-        ?: (connection as? Connection.Ready)?.name
-        ?: "Earbuds"
+    // Show the Bluetooth name under Controls; profile name only as fallback.
+    val profile = (connection as? Connection.Ready)?.name?.takeIf { it.isNotBlank() }
+        ?: profileName ?: "Earbuds"
     val chip = buds.chip?.shortName ?: "Chipset pending"
     val deviceModel = model.detectedModel()?.name ?: "Model not identified"
     Column(
         Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp).verticalScroll(rememberScrollState()),
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Controls", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Controls", color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            StudioGlassSurface(Modifier.width(136.dp), CircleShape) {
-                Row(Modifier.height(48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            StudioGlassSurface(Modifier.width(64.dp).height(40.dp), CircleShape) {
+                Row(Modifier.height(40.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(StudioDesign.good))
-                    androidx.compose.material3.IconButton(onClick = onIdentity, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Apps, "Device identity", tint = StudioDesign.accent)
-                    }
-                    androidx.compose.material3.IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Language, "Language and app settings", tint = StudioDesign.accent)
+                    androidx.compose.material3.IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.Settings, "App settings", tint = StudioDesign.accent)
                     }
                 }
             }
         }
-        Text(profile, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(profile, color = StudioDesign.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(9.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             InfoChip(chip)
@@ -255,7 +272,7 @@ internal fun StudioControlsScreen(
             Spacer(Modifier.height(14.dp))
             StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    Text("New earbuds", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("New earbuds", color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Add ${new.bluetoothName} to enable controls. Until then the app is read-only.",
                         color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
@@ -272,8 +289,9 @@ internal fun StudioControlsScreen(
         if (modes.isEmpty()) {
             Text("Listening modes are not reported by this device.", color = StudioDesign.secondary, fontSize = 13.sp,
                 modifier = Modifier.padding(vertical = 12.dp))
-        } else StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
-            val segmentHeight = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.35f) 88.dp else 62.dp
+        } else Column {
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+            val segmentHeight = 48.dp
             BoxWithConstraints(Modifier.fillMaxWidth().padding(5.dp).height(segmentHeight)) {
                 val selectedIndex = modes.indexOf(buds.noiseControl).coerceAtLeast(0)
                 val selectedAnim by animateFloatAsState(selectedIndex.toFloat(), spring(dampingRatio = .74f, stiffness = 390f), label = "mode-glass-pill")
@@ -303,15 +321,21 @@ internal fun StudioControlsScreen(
                                     this.selected = buds.noiseControl == mode
                                 }
                                 .padding(horizontal = 3.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
-                            Icon(if (mode == NoiseControl.OFF) Icons.Rounded.NoiseControlOff else Icons.Rounded.NoiseAware, null,
-                                Modifier.size(18.dp), tint = Color.White.copy(alpha = if (selected) 1f else .76f))
-                            Text(label, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, minLines = 2)
+                            Icon(painterResource(when (mode) { NoiseControl.OFF -> R.drawable.listening_off; NoiseControl.TRANSPARENCY -> R.drawable.listening_transparency; NoiseControl.ADAPTIVE -> R.drawable.listening_adaptive; NoiseControl.ANC -> R.drawable.listening_anc }), null, Modifier.size(28.dp), tint = StudioDesign.text.copy(alpha = if (selected) 1f else .76f))
                         }
                     }
                 }
             }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            modes.forEach { mode ->
+                Text(when (mode) { NoiseControl.OFF -> "Off"; NoiseControl.TRANSPARENCY -> "Transparency"; NoiseControl.ADAPTIVE -> "Adaptive"; NoiseControl.ANC -> "Noise Cancellation" },
+                    Modifier.weight(1f), color = if (buds.noiseControl == mode) StudioDesign.text else StudioDesign.secondary,
+                    fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
+            }
+        }
         }
         Spacer(Modifier.height(17.dp))
         StudioControlOptions(model, buds)
@@ -323,7 +347,7 @@ internal fun StudioControlsScreen(
                 Icon(Icons.Rounded.Headphones, null, Modifier.size(22.dp), tint = StudioDesign.accent)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Find My Buds", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Find My Buds", color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Not supported by this Android driver yet", color = StudioDesign.secondary, fontSize = 12.sp)
                 }
                 Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = StudioDesign.secondary)
@@ -335,13 +359,23 @@ internal fun StudioControlsScreen(
 
 /** Read-only extra settings, scattered to where the site shows them (no Lab dump). */
 @Composable
-private fun ExtraReadingRows(buds: BudsState, vararg settings: ExtraSetting) {
+private fun ExtraReadingRows(model: AppModel, buds: BudsState, vararg settings: ExtraSetting) {
     val readings = buds.extraReadings().filter { it.setting in settings }
     for (r in readings) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(extraTitle(r.setting), Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
-            Text(extraValue(r.value), color = StudioDesign.secondary, fontSize = 13.sp)
+        val opt = BudsOption.entries.firstOrNull { it.raw == r.setting.index }
+        val v = opt?.let { buds.settings?.value(it) }
+        if (opt != null && v != null && v in opt.values) {
+            StudioCycleOption(extraTitle(r.setting), extraValue(r.value),
+                model.optionWritable(opt, buds), v) {
+                val choices = opt.values
+                model.setOption(opt, choices[(choices.indexOf(v) + 1) % choices.size])
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(extraTitle(r.setting), Modifier.weight(1f), color = StudioDesign.text, fontSize = 14.sp)
+                Text(extraValue(r.value), color = StudioDesign.secondary, fontSize = 13.sp)
+            }
         }
     }
 }
@@ -386,7 +420,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                     current(BudsOption.CONVERSATION_AWARENESS) != null && model.optionWritable(BudsOption.CONVERSATION_AWARENESS, buds),
                 ) { model.setOption(BudsOption.CONVERSATION_AWARENESS,
                     if (current(BudsOption.CONVERSATION_AWARENESS) == BudsOption.CONVERSATION_AWARENESS.onValue) 2 else 1) }
-                ExtraReadingRows(buds, ExtraSetting.ADAPTIVE_ANC, ExtraSetting.VIVID_TRANSPARENCY)
+                ExtraReadingRows(model, buds, ExtraSetting.ADAPTIVE_ANC, ExtraSetting.VIVID_TRANSPARENCY)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -434,7 +468,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                         if (value != null) model.setOption(BudsOption.END_CALL, 1 - value)
                     }
                 }
-                ExtraReadingRows(buds, ExtraSetting.DOUBLE_TAP_LEFT, ExtraSetting.DOUBLE_TAP_RIGHT,
+                ExtraReadingRows(model, buds, ExtraSetting.DOUBLE_TAP_LEFT, ExtraSetting.DOUBLE_TAP_RIGHT,
                     ExtraSetting.PRESS_AND_HOLD_LEFT, ExtraSetting.PRESS_AND_HOLD_RIGHT,
                     ExtraSetting.TRIPLE_TAP_LEFT, ExtraSetting.TRIPLE_TAP_RIGHT,
                     ExtraSetting.FIVE_TAPS_LEFT, ExtraSetting.FIVE_TAPS_RIGHT,
@@ -470,10 +504,56 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
         SectionTitle("Features")
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
-                ExtraReadingRows(buds, *featureSettings)
+                listOf("Hey Siri" to BudsOption.HEY_SIRI, "Case sound" to BudsOption.CASE_CHIME).forEach { (label, opt) ->
+                    val v = buds.settings?.value(opt)
+                    StudioToggleOption(label, v?.let { it == 1 },
+                        v != null && model.optionWritable(opt, buds)) {
+                        model.setOption(opt, if (v == 1) 0 else 1)
+                    }
+                }
+                ExtraReadingRows(model, buds, ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING)
             }
         }
     }
+}
+
+
+
+@Composable
+private fun ModeIcon(mode: NoiseControl, tint: Color) {
+    Canvas(Modifier.size(30.dp)) {
+        val cx = size.width/2; val headY = size.height*0.34f; val r = size.width*0.16f
+        // shoulders (filled half-ellipse)
+        drawArc(tint, 180f, 180f, true, topLeft = Offset(cx-size.width*0.30f, headY+r*0.7f), size = Size(size.width*0.60f, size.height*0.55f))
+        drawCircle(tint, r, Offset(cx, headY))
+        when (mode) {
+            NoiseControl.TRANSPARENCY -> for (i in 0..11) { val a = i*Math.PI/6; drawCircle(tint, 1.8f, Offset(cx+Math.cos(a).toFloat()*r*1.85f, headY+Math.sin(a).toFloat()*r*1.85f)) }
+            NoiseControl.ADAPTIVE -> { drawCircle(tint, 2.6f, Offset(cx+r*1.7f, headY-r*1.1f)); drawCircle(tint, 1.8f, Offset(cx+r*2.3f, headY-r*0.2f)); drawCircle(tint, 1.4f, Offset(cx-r*1.9f, headY-r*0.9f)) }
+            NoiseControl.ANC, NoiseControl.OFF -> drawArc(tint, 200f, 140f, false, topLeft = Offset(cx-r*1.6f, headY-r*1.6f), size = Size(r*3.2f, r*3.2f), style = Stroke(2.6f))
+        }
+    }
+}
+
+@Composable
+private fun RowIcon(title: String) {
+    val icon = when {
+        "ANC" in title -> Icons.Rounded.NoiseAware
+        "Wind" in title -> Icons.Rounded.Air
+        "Conversation" in title -> Icons.Rounded.RecordVoiceOver
+        "Game" in title -> Icons.Rounded.SportsEsports
+        "ear" in title.lowercase() -> Icons.Rounded.Hearing
+        "tap" in title.lowercase() || "Touch" in title || "Press" in title -> Icons.Rounded.TouchApp
+        "Siri" in title -> Icons.Rounded.Mic
+        "Case" in title -> Icons.Rounded.VolumeUp
+        "Multipoint" in title -> Icons.Rounded.Devices
+        "Head" in title -> Icons.Rounded.Headphones
+        "Adaptive" in title || "Vivid" in title -> Icons.Rounded.AutoAwesome
+        "End call" in title -> Icons.Rounded.CallEnd
+        "sensitivity" in title.lowercase() -> Icons.Rounded.Speed
+        else -> Icons.Rounded.Tune
+    }
+    Icon(icon, null, Modifier.size(20.dp), tint = StudioDesign.accent)
+    Spacer(Modifier.width(10.dp))
 }
 
 @Composable
@@ -484,7 +564,8 @@ private fun StudioToggleOption(title: String, on: Boolean?, enabled: Boolean, on
             stateDescription = when (on) { true -> "On"; false -> "Off"; null -> "Not reported" }
         }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+        RowIcon(title)
+        Text(title, Modifier.weight(1f), color = StudioDesign.text, fontSize = 14.sp)
         Text(when (on) { true -> "On"; false -> "Off"; null -> "Not reported" },
             color = if (on == true) StudioDesign.good else StudioDesign.secondary, fontSize = 13.sp)
         Spacer(Modifier.width(10.dp))
@@ -502,7 +583,8 @@ private fun StudioCycleOption(title: String, value: String, enabled: Boolean, va
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics(mergeDescendants = true) { contentDescription = "$title: $value" }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+        RowIcon(title)
+        Text(title, Modifier.weight(1f), color = StudioDesign.text, fontSize = 14.sp)
         Text(value, color = if (enabled) StudioDesign.accent else StudioDesign.secondary, fontSize = 13.sp)
         Spacer(Modifier.width(7.dp))
         Icon(Icons.Rounded.Tune, null, Modifier.size(17.dp), tint = StudioDesign.secondary)
@@ -521,12 +603,13 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
     val deviceModel = model.detectedModel()?.name
     Column(
         Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Text("Identity", Modifier.padding(top = 14.dp), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Identity", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(13.dp))
         Text("Read-only details reported by this device.", color = StudioDesign.secondary, fontSize = 14.sp)
+        Spacer(Modifier.height(13.dp))
         StudioIdentityPanel("Device") {
             StudioIdentityValue("Connection", if (buds.isReady) "Connected" else "Not connected")
             StudioIdentityValue("Device name", connectedName ?: "Unavailable")
@@ -535,6 +618,28 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported")
             buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue("Build", it) }
             StudioIdentityValue("Serial number", "Unavailable from verified Android driver")
+        }
+        StudioIdentityPanel("iPhone identity check") {
+            var identityResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.IdentityCheck.Result?>(null) }
+            var identityBusy by remember { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+            Text("Read-only: checks the eight identity records iOS needs. Serial values are never shown.",
+                color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+            Spacer(Modifier.height(8.dp))
+            ActionPill(if (identityBusy) "Checking…" else "Check identity records", {
+                if (!identityBusy) { identityBusy = true; scope.launch {
+                    identityResult = runCatching { io.github.ilay33.airrepsstudio.race.IdentityCheck.run(model.session) }.getOrNull()
+                    identityBusy = false } }
+            }, primary = false, enabled = buds.isReady && !identityBusy)
+            identityResult?.let { r ->
+                Spacer(Modifier.height(8.dp))
+                Text(r.verdict, color = StudioDesign.text, fontSize = 13.sp, lineHeight = 18.sp)
+                r.model?.let { StudioIdentityValue("Model number", it) }
+                r.records.forEach { rec ->
+                    StudioIdentityValue(rec.label, when (rec.present) {
+                        true -> "Present (${rec.length} bytes)"; false -> "Missing"; null -> "Unreadable" })
+                }
+            }
         }
         StudioIdentityPanel("Access") {
             val access = when {
@@ -557,7 +662,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             ) {
                 Icon(Icons.Rounded.Terminal, null, tint = StudioDesign.accent)
                 Spacer(Modifier.width(11.dp))
-                Text("Open packet log", color = Color.White, fontSize = 14.sp)
+                Text("Open packet log", color = StudioDesign.text, fontSize = 14.sp)
             }
         }
         Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
@@ -570,18 +675,35 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
     val buds by model.buds.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Text("Firmware", Modifier.padding(top = 14.dp), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Firmware", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(13.dp))
         Text("Firmware & iOS Popup", color = StudioDesign.secondary, fontSize = 14.sp)
+        Spacer(Modifier.height(13.dp))
         StudioIdentityPanel("Installed") {
             StudioIdentityValue("Connection", if (buds.isReady) "Connected" else "Not connected")
             StudioIdentityValue("Model", model.detectedModel()?.name ?: "Not identified")
             StudioIdentityValue("Chipset", buds.chip?.name ?: "Not read")
             StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported")
             StudioIdentityValue("Project", FirmwareFileVerify.extractProjectCode(buds.chip?.firmware) ?: "Unknown")
+            var verifyResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.InstalledFirmwareVerify.Result?>(null) }
+            var verifyBusy by remember { mutableStateOf(false) }
+            val verifyScope = rememberCoroutineScope()
+            Spacer(Modifier.height(8.dp))
+            ActionPill(if (verifyBusy) "Hashing installed firmware…" else "Verify installed firmware", {
+                if (!verifyBusy) { verifyBusy = true; verifyScope.launch {
+                    verifyResult = runCatching { model.session.verifyInstalledFirmware() }.getOrNull()
+                    verifyBusy = false } }
+            }, primary = false, enabled = buds.isReady && !verifyBusy)
+            verifyResult?.let { r ->
+                Spacer(Modifier.height(8.dp))
+                Text(r.detail, color = if (r.status == "latest") StudioDesign.good else Color.White,
+                    fontSize = 13.sp, lineHeight = 18.sp)
+                r.cm4Sha?.let { StudioIdentityValue("CM4 SHA-256", it.take(16) + "…") }
+                r.rofsSha?.let { StudioIdentityValue("ROFS SHA-256", it.take(16) + "…") }
+            }
         }
         StudioIdentityPanel("Packages") {
             FirmwareCatalogPanel(model, buds.chip?.firmware)
@@ -591,7 +713,11 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
         }
         if (buds.extraReadings().any { it.setting == ExtraSetting.CONNECTION_POPUP }) {
             StudioIdentityPanel("iOS Popup") {
-                ExtraReadingRows(buds, ExtraSetting.CONNECTION_POPUP)
+                val v = buds.settings?.value(BudsOption.CONNECTION_POPUP)
+                StudioToggleOption("Connection popup", v?.let { it == 0 },
+                    v != null && model.optionWritable(BudsOption.CONNECTION_POPUP, buds)) {
+                    model.setOption(BudsOption.CONNECTION_POPUP, if (v == 0) 1 else 0)
+                }
             }
         }
         StudioIdentityPanel("Flashing") {
@@ -695,6 +821,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             catalogLive = true
         }
     }
+    var deleted by remember { mutableStateOf(0) }
     var confirmInstall by remember { mutableStateOf<String?>(null) }
     var flashProgress by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.FotaProgress?>(null) }
     var flashError by remember { mutableStateOf<String?>(null) }
@@ -785,19 +912,31 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(name.removeSuffix("_fota.bin").removeSuffix(".up"), color = Color.White, fontSize = 13.sp)
+                Text(name.removeSuffix("_fota.bin").removeSuffix(".up"), color = StudioDesign.text, fontSize = 13.sp)
                 Text((FirmwareFileVerify.extractProjectCode(name) ?: "Other model") +
                     if (FirmwareCatalog.isTester(name)) " · TESTER — not confirmed on hardware" else "",
                     color = if (FirmwareCatalog.isTester(name)) Color(0xFFFFB340) else StudioDesign.secondary, fontSize = 11.sp)
+                io.github.ilay33.airrepsstudio.race.FirmwareNotes.note(name)?.let {
+                    Text(it, color = StudioDesign.secondary, fontSize = 11.sp, lineHeight = 15.sp)
+                }
             }
             Text(
                 when {
                     busy == name -> "Downloading…"
-                    java.io.File(context.filesDir, "firmware/$name").exists() -> "Verify"
+                    remember(name, busy, deleted) { java.io.File(context.filesDir, "firmware/$name").exists() } -> "Verify"
                     else -> "Download"
                 },
                 color = StudioDesign.accent, fontSize = 13.sp,
             )
+            if (remember(name, busy, deleted) { java.io.File(context.filesDir, "firmware/$name").exists() }) {
+                androidx.compose.material3.IconButton(onClick = {
+                    java.io.File(context.filesDir, "firmware/$name").delete()
+                    if (report?.fileName == name) report = null
+                    deleted++
+                }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Rounded.Delete, "Delete download", tint = Color(0xFFF2555A), modifier = Modifier.size(19.dp))
+                }
+            }
         }
     }
     error?.let { Text(it, color = Color(0xFFF2555A), fontSize = 13.sp) }
@@ -823,7 +962,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     flashProgress?.let { p ->
         Spacer(Modifier.height(10.dp))
-        Text("${p.percent}%", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("${p.percent}%", color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f))) {
             Box(Modifier.fillMaxWidth(p.percent / 100f).height(6.dp).clip(CircleShape).background(StudioDesign.accent))
         }
@@ -842,16 +981,16 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         Text(it, color = Color(0xFFF2555A), fontSize = 13.sp, lineHeight = 18.sp)
     }
     confirmInstall?.let { name ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmInstall = null },
-            title = { Text(if (FirmwareCatalog.isTester(name)) "Install TESTER firmware?" else "Install firmware?") },
-            text = {
-                Text("$name will be written to both earbuds. Both buds must be out of the case, " +
-                    "above 20% battery, and stay near the phone until they reboot. " +
-                    "Do not put them in the case during the update.")
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+        GlassDialog(onDismiss = { confirmInstall = null }) {
+            Text(if (FirmwareCatalog.isTester(name)) "Install TESTER firmware?" else "Install firmware?",
+                color = StudioDesign.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("$name will be written to both earbuds. Both buds must be out of the case, " +
+                "above 20% battery, and stay near the phone until they reboot. " +
+                "Do not put them in the case during the update.", color = StudioDesign.secondary, fontSize = 14.sp, lineHeight = 20.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionPill("Cancel", { confirmInstall = null }, primary = false, enabled = true)
+
+                ActionPill("Install", {
                     confirmInstall = null; flashError = null; flashDone = false
                     flashProgress = io.github.ilay33.airrepsstudio.race.FotaProgress(0, "Starting…")
                     scope.launch {
@@ -865,12 +1004,9 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                         if (result.isSuccess) flashDone = true
                         else flashError = result.exceptionOrNull()?.message ?: "Flash failed"
                     }
-                }) { Text("Install") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmInstall = null }) { Text("Cancel") }
-            },
-        )
+                }, primary = true, enabled = true)
+            }
+        }
     }
 }
 
@@ -882,7 +1018,7 @@ private fun StudioIdentityPanel(title: String, content: @Composable () -> Unit) 
                 Icon(if (title == "Read-only diagnostics") Icons.Rounded.BugReport else Icons.Rounded.Badge,
                     null, tint = StudioDesign.accent, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(9.dp))
-                Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = StudioDesign.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(9.dp))
             content()
@@ -894,7 +1030,7 @@ private fun StudioIdentityPanel(title: String, content: @Composable () -> Unit) 
 private fun StudioIdentityValue(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
         Text(label, Modifier.weight(1f), color = StudioDesign.secondary, fontSize = 13.sp)
-        Text(value, Modifier.weight(1.15f), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.End)
+        Text(value, Modifier.weight(1.15f), color = StudioDesign.text, fontSize = 13.sp, textAlign = TextAlign.End)
     }
 }
 

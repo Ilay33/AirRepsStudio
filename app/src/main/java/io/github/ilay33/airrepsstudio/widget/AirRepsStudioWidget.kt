@@ -57,7 +57,7 @@ import io.github.ilay33.airrepsstudio.R
  * Home screen widget: battery and the playing EQ with its curve. Small: arrows step through the user's own EQs.
  * Wide: a button for each of up to four of them. Mirror of the iOS home screen widget.
  */
-class FlyEQWidget : GlanceAppWidget() {
+class AirRepsStudioWidget : GlanceAppWidget() {
     // Exact: the widget knows its real size, so the curve is drawn pixel for pixel (Responsive only reports the
     // nearest of two buckets, and the stretched bitmap went blurry and was cut off on short widgets).
     override val sizeMode = SizeMode.Exact
@@ -88,8 +88,8 @@ class FlyEQWidget : GlanceAppWidget() {
     }
 }
 
-class FlyEQWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = FlyEQWidget()
+class AirRepsStudioWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = AirRepsStudioWidget()
 }
 
 @Composable
@@ -98,7 +98,7 @@ private fun Content(state: WidgetSnapshot) {
     // Without the Bluetooth permission every tap opens the app, which asks for it.
     val canAct = BudsActionService.hasBluetoothPermission(context)
     val size = LocalSize.current
-    val wide = size.width >= FlyEQWidget.WIDE.width
+    val wide = size.width >= AirRepsStudioWidget.WIDE.width
     val arrows = !wide && state.items.size > 1
     // Short widgets: the arrows sit left and right of the curve instead of below it, so the curve keeps its room.
     val compact = size.height < 160.dp
@@ -247,7 +247,7 @@ private fun window(state: WidgetSnapshot): List<Pair<String, String>> {
 /** A tap that runs a [BudsActionService] action (a distinct URI per button, so the system keeps them apart). */
 private fun service(context: Context, action: String, key: String, extras: Intent.() -> Unit): Action =
     actionStartService(
-        BudsActionService.intent(context, action).setData(Uri.parse("flyeq-widget://$action/$key")).apply(extras),
+        BudsActionService.intent(context, action).setData(Uri.parse("studio-widget://$action/$key")).apply(extras),
         isForegroundService = true,
     )
 

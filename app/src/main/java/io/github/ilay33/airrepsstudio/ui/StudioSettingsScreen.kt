@@ -115,7 +115,7 @@ internal fun StudioSettingsScreen(onBack: () -> Unit) {
                 Text("AirReps Studio for Android is an independent community app. It is not an official release of the AirReps Studio web project.",
                     color = StudioDesign.secondary, fontSize = 14.sp)
                 Spacer(Modifier.height(4.dp))
-                LicenseRow("FlyEQ Android foundation", "GPL-3.0", "https://github.com/janhurn9400/FlyEQ", context)
+                LicenseRow("studio Android foundation", "GPL-3.0", "https://github.com/janhurn9400/studio", context)
                 LicenseRow("AirReps Studio feature reference", "MIT", "https://github.com/airpodsreplicas/airreps-studio", context)
                 LicenseRow("AirReps-iOS visual reference", "GPL-3.0", "https://github.com/wa019a/AirReps-iOS", context)
                 Text("The combined Android app is distributed under GPL-3.0. Upstream notices are preserved in the source distribution.",

@@ -166,8 +166,7 @@ adb shell am start -n io.github.ilay33.airrepsstudio.debug/io.github.ilay33.airr
 ## Credits & License
 
 The combined application is distributed under **GNU GPL version 3.0** — see
-[LICENSE](LICENSE). Upstream license records are kept as `LICENSE.AirReps-Studio` (MIT), `LICENSE.FlyEQ` (GPL-3.0) and
-`LICENSE.AirReps-iOS` (GPL-3.0).
+[LICENSE](LICENSE). AirReps Studio's MIT license is kept as `LICENSE.AirReps-Studio`; FlyEQ and AirReps-iOS are GPL-3.0, covered by [LICENSE](LICENSE).
 Preserve applicable upstream copyright notices when redistributing derived
 source; details are in `docs/PROVENANCE.md`.
 

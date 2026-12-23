@@ -71,6 +71,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -100,6 +101,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -151,20 +153,22 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
     val haptics = LocalHapticFeedback.current
     var clearing by remember { mutableStateOf<Int?>(null) }
 
-    Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).nestedScroll(scroll.nestedScrollConnection)) {
-        MediumFlexibleTopAppBar(
-            colors = barColors(),
-            title = { Text(stringResource(R.string.tab_equalizer)) },
-            actions = { ImportButton(model, onScan, onGallery = onGallery); LogAction(onShowLog) },
-            scrollBehavior = scroll,
-        )
+    Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = list,
-                contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp),
+                contentPadding = PaddingValues(18.dp, 4.dp, 18.dp, 120.dp), // clearance under glass tab bar
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                item(key = "eq-title") {
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(stringResource(R.string.tab_equalizer), color = StudioDesign.text, fontSize = 28.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
+                        ImportButton(model, onScan, onGallery = onGallery); LogAction(onShowLog)
+                    }
+                }
                 item(key = "studio-eq-curve") {
                     val selectedName: String
                     val selectedResponse: List<Double>?
@@ -232,7 +236,8 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                 }
                 if (oldTuning.isNotEmpty()) item(key = "old-tuning") {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    Card(colors = CardDefaults.cardColors(containerColor = StudioDesign.card), shape = RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, StudioDesign.border),
                         modifier = Modifier.animateItem()) {
                         Column(Modifier.fillMaxWidth().padding(16.dp, 14.dp, 16.dp, 6.dp)) {
                             Text(pluralStringResource(R.plurals.slots_old_tuning, oldTuning.size, oldTuning.size),
@@ -337,6 +342,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                 text = { Text(stringResource(R.string.new_eq)) },
                 icon = { Icon(Icons.Rounded.Add, null) },
                 onClick = { makeRoom { model.newCustom()?.let(onNew) } },
+                containerColor = StudioDesign.accent, contentColor = Color.White,
                 expanded = !list.canScrollBackward || !list.isScrollInProgress,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).containerTransform("new-eq"),
             )
@@ -484,7 +490,7 @@ private fun PresetRow(
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
-    val badge by animateColorAsState(when { selected -> scheme.primary; found -> scheme.primaryContainer; else -> scheme.surfaceContainerHighest },
+    val badge by animateColorAsState(when { selected -> StudioDesign.accent; found -> StudioDesign.accent.copy(alpha = .35f); else -> StudioDesign.capsule },
         motion.defaultEffectsSpec(), label = "badge")
     val badgeContent by animateColorAsState(when { selected -> scheme.onPrimary; found -> scheme.onPrimaryContainer; else -> scheme.onSurfaceVariant },
         motion.defaultEffectsSpec(), label = "badgeContent")

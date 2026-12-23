@@ -50,7 +50,10 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            if (signing != null) signingConfig = signingConfigs.getByName("release")
+            // No release keystore yet: sign with the debug key so the optimized
+            // GitHub release APK is installable. Replace with a real keystore later;
+            // changing keys means users must uninstall before updating.
+            signingConfig = if (signing != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             optimization {
                 enable = true
                 keepRules {
@@ -108,6 +111,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     debugImplementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)

@@ -126,9 +126,9 @@ fun DrawScope.drawPresetCurve(bands: List<PEQBand>, theme: PresetTheme, zeroLine
     drawPath(line, brush, style = Stroke(size.height * 0.055f, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-/** The FlyEQ mark: the app icon (the glass blob, light) as a rounded square, the same as on iOS. */
+/** The studio mark: the app icon (the glass blob, light) as a rounded square, the same as on iOS. */
 private val appMark by lazy {
-    android.graphics.BitmapFactory.decodeResource(io.github.ilay33.airrepsstudio.FlyEQApp.instance.resources,
+    android.graphics.BitmapFactory.decodeResource(io.github.ilay33.airrepsstudio.AirRepsStudioApp.instance.resources,
         io.github.ilay33.airrepsstudio.R.drawable.app_mark).asImageBitmap()
 }
 
@@ -168,7 +168,7 @@ class QRMatrix private constructor(val size: Int, private val modules: BooleanAr
     }
 }
 
-/** A styled QR code: rounded modules and position markers, the FlyEQ mark in the middle (iOS: QRCodeView). */
+/** A styled QR code: rounded modules and position markers, the studio mark in the middle (iOS: QRCodeView). */
 fun DrawScope.drawQR(m: QRMatrix, ink: Color, logo: Boolean = true) {
     val side = min(size.width, size.height)
     val cell = side / m.size
@@ -204,15 +204,15 @@ fun QRCode(text: String, ink: Color, modifier: Modifier, logo: Boolean = true) {
     Canvas(modifier.aspectRatio(1f)) { drawQR(m, ink, logo) }
 }
 
-/** Finds FlyEQ links in QR codes of a picture (a screenshot of a Reddit post, say). */
+/** Finds studio links in QR codes of a picture (a screenshot of a Reddit post, say). */
 object QRReader {
     fun link(text: String?): String? = text?.trim()?.takeIf { it.lowercase().startsWith("${SharedPreset.SCHEME}://") }
 
-    /** The first FlyEQ link anywhere in a pasted text (a Reddit post or a chat message around it is fine). */
+    /** The first studio link anywhere in a pasted text (a Reddit post or a chat message around it is fine). */
     fun linkInText(text: String?): String? =
         text?.let { Regex("${SharedPreset.SCHEME}://[^\\s<>\"')\\]]+", RegexOption.IGNORE_CASE).find(it)?.value }?.let(::link)
 
-    /** The FlyEQ link on the clipboard, if any (Android shows its own "pasted from" note). */
+    /** The studio link on the clipboard, if any (Android shows its own "pasted from" note). */
     fun pastedLink(context: android.content.Context): String? {
         val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip ?: return null
         return (0 until clip.itemCount).firstNotNullOfOrNull { linkInText(clip.getItemAt(it).coerceToText(context)?.toString()) }

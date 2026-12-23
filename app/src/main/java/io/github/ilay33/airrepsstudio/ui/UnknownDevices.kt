@@ -82,7 +82,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
     var bluetrumRunning by remember { mutableStateOf<String?>(null) }
     val noAnswer = stringResource(R.string.unknown_probe_no_answer)
     var issue by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.IssueLink?>(null) }
-    // "Are these AirPods-style earbuds?": FlyEQ is made for clones; brand headphones open no issue.
+    // "Are these AirPods-style earbuds?": studio is made for clones; brand headphones open no issue.
     var clone by rememberSaveable { mutableStateOf<CloneAnswer?>(null) }
     var reported by remember { mutableStateOf(model.reportedUnknown()) }
     val gate = UnknownDevicesReport.gate(preview, clone, reported)
@@ -138,7 +138,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                                     style = MaterialTheme.typography.labelLarge)
                             }
                             // Read test only for connected devices with SPP and without the Airoha channel. Both the
-                            // Huilian and the Pro 3 SE (Bluetrum) buds use the same serial port, so FlyEQ can't tell
+                            // Huilian and the Pro 3 SE (Bluetrum) buds use the same serial port, so studio can't tell
                             // them apart here; it offers both and the user picks the one that matches their earbuds.
                             if (d.connected == true && Huilian.canProbe(d.uuids)) {
                                 val busy = probeRunning != null || bluetrumRunning != null || besRunning != null
@@ -218,7 +218,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
     probeAsk?.let { address ->
-        // Explicit consent: the only place where FlyEQ sends anything to earbuds without RACE (four reads, no writes).
+        // Explicit consent: the only place where studio sends anything to earbuds without RACE (four reads, no writes).
         AlertDialog(
             onDismissRequest = { probeAsk = null },
             title = { Text(stringResource(R.string.unknown_probe_title)) },
@@ -361,7 +361,7 @@ private fun HuilianNotice() = NotSupportedNotice(R.string.unknown_huilian_title,
 @Composable
 private fun XiaoBaiNotice() = NotSupportedNotice(R.string.unknown_xiaobai_title, R.string.unknown_xiaobai_detail)
 
-/** Brand headphones with a Qualcomm chip (e.g. SOUNDPEATS H3): FlyEQ can't control them, no issue is opened. */
+/** Brand headphones with a Qualcomm chip (e.g. SOUNDPEATS H3): studio can't control them, no issue is opened. */
 @Composable
 private fun QualcommNotice() = NotSupportedNotice(R.string.unknown_qualcomm_title, R.string.unknown_qualcomm_detail)
 
@@ -417,7 +417,7 @@ fun UnknownDevicesRow(model: AppModel) {
 }
 
 /**
- * HR check for connected buds in read-only mode (docs/protocol.md → "HR builds"): after the user's consent FlyEQ
+ * HR check for connected buds in read-only mode (docs/protocol.md → "HR builds"): after the user's consent studio
  * sends only `AT+CB` on classic SPP. An HR answer shows the amber "not supported yet" notice; the result goes into the
  * diagnostics export.
  */

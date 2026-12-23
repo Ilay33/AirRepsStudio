@@ -91,7 +91,7 @@ fun displayName(context: Context, uri: Uri): String? = runCatching {
     }
 }.getOrNull()
 
-/** FlyEQ links in the QR codes of a picture. */
+/** studio links in the QR codes of a picture. */
 fun linksInImage(context: Context, uri: Uri): List<String> = runCatching {
     val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { d, info, _ ->
         d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -251,7 +251,7 @@ fun IncomingSheets(model: AppModel, onOpenEQ: (String) -> Unit = {}) {
     }
 }
 
-/** "Paste link": a FlyEQ link on the clipboard opens right away, otherwise a dialog takes the link (paste or type). */
+/** "Paste link": a studio link on the clipboard opens right away, otherwise a dialog takes the link (paste or type). */
 @androidx.compose.runtime.Composable
 fun rememberPasteLink(model: AppModel, transfer: Boolean): () -> Unit {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -276,7 +276,7 @@ private fun LinkEntryDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
                 androidx.compose.material3.OutlinedTextField(
                     value = text, onValueChange = { text = it; invalid = false },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    placeholder = { Text("flyeq://preset?d=…") },
+                    placeholder = { Text("studio://preset?d=…") },
                     singleLine = true, isError = invalid,
                     supportingText = if (invalid) ({ Text(stringResource(R.string.import_not_link)) }) else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(

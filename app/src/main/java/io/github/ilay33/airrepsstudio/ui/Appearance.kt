@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,6 +83,7 @@ object Appearance {
     private val _theme = MutableStateFlow(0)
     private val _custom = MutableStateFlow(AuraColors.DEFAULT)
     private val _glow = MutableStateFlow(DEFAULT_GLOW)
+    val resolvedDark = MutableStateFlow(true)
     val style: StateFlow<AppStyle> = _style.asStateFlow()
     val mode: StateFlow<AppearanceMode> = _mode.asStateFlow()
     val theme: StateFlow<Int> = _theme.asStateFlow()
@@ -132,6 +134,7 @@ fun rememberAppLook(): AppLook {
         AppearanceMode.DARK -> true
         AppearanceMode.LIGHT -> false
     }
+    Appearance.resolvedDark.value = dark
     val aura = if (style == AppStyle.AURA) remember(theme, custom) { Appearance.auraTheme(theme, custom) } else null
     return AppLook(dark, aura, glow)
 }
@@ -236,23 +239,27 @@ fun AuraThemePicker(theme: Int, custom: String, onEdit: () -> Unit) {
     }
 }
 
-/** A connected button group with one choice selected. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+/** Studio glass segmented choice (iOS style). */
 @Composable
 internal fun <T> Choice(options: List<Pair<T, Int>>, selected: T, onPick: (T) -> Unit) {
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { i, (value, name) ->
-            androidx.compose.material3.FilledTonalToggleButton(
-                checked = value == selected, onCheckedChange = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onPick(value) },
-                shapes = when (i) {
-                    0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier.weight(1f).semantics { role = androidx.compose.ui.semantics.Role.RadioButton },
-            ) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(name), maxLines = 1) }
+    StudioGlassSurface(Modifier.fillMaxWidth().height(52.dp), androidx.compose.foundation.shape.CircleShape) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(4.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+            options.forEach { (value, name) ->
+                val sel = value == selected
+                androidx.compose.foundation.layout.Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (sel) StudioDesign.accent else Color.Transparent)
+                        .clickable { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onPick(value) }
+                        .semantics { role = androidx.compose.ui.semantics.Role.RadioButton; this.selected = sel },
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(name), maxLines = 1,
+                        color = if (sel) Color.White else StudioDesign.secondary,
+                        fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
+                }
+            }
         }
     }
 }

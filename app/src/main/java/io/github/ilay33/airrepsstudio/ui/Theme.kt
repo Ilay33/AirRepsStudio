@@ -35,7 +35,7 @@ fun FlyEQTheme(look: AppLook = rememberAppLook(), content: @Composable () -> Uni
     // Dynamic colour (Material You) on every supported version (minSdk 31).
     val base = if (look.dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     val colors = if (look.aura != null) base.copy(background = Color.Transparent, surface = Color.Transparent) else base
-    CompositionLocalProvider(LocalAppLook provides look, LocalPageColor provides base.surface) {
+    CompositionLocalProvider(LocalAppLook provides look, LocalPageColor provides StudioDesign.background) {
         MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content)
     }
 }

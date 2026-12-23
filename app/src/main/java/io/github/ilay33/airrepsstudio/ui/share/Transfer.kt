@@ -53,7 +53,7 @@ fun TransferSendDialog(model: AppModel, onDismiss: () -> Unit) {
                     Text(stringResource(R.string.transfer_too_many), style = MaterialTheme.typography.bodySmall)
                 }
                 FilledTonalButton(onClick = {
-                    runCatching { library.fileData() }.getOrNull()?.let { shareFile(context, it, "FlyEQ-EQs.${PresetLibrary.FILE_EXTENSION}", "application/json") }
+                    runCatching { library.fileData() }.getOrNull()?.let { shareFile(context, it, "studio-EQs.${PresetLibrary.FILE_EXTENSION}", "application/json") }
                 }) {
                     Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
                     Text(stringResource(R.string.transfer_file), modifier = Modifier.padding(start = 8.dp))

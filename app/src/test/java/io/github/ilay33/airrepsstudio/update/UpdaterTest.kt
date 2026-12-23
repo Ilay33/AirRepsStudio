@@ -19,11 +19,11 @@ class UpdaterTest {
 
     @Test fun findsTheHashForTheApk() {
         val hash = "a".repeat(64)
-        val listing = "${"b".repeat(64)}  FlyEQ-0.6.0.dmg\n$hash  FlyEQ-0.6.0.apk\n${"c".repeat(64)} *FlyEQ-0.6.0.ipa\n"
-        assertEquals(hash, Updater.sumFor(listing, "FlyEQ-0.6.0.apk"))
-        assertEquals("c".repeat(64), Updater.sumFor(listing, "FlyEQ-0.6.0.ipa"))
-        assertNull(Updater.sumFor(listing, "FlyEQ-0.7.0.apk"))
-        assertNull(Updater.sumFor("short  FlyEQ-0.6.0.apk", "FlyEQ-0.6.0.apk"))
+        val listing = "${"b".repeat(64)}  studio-0.6.0.dmg\n$hash  studio-0.6.0.apk\n${"c".repeat(64)} *studio-0.6.0.ipa\n"
+        assertEquals(hash, Updater.sumFor(listing, "studio-0.6.0.apk"))
+        assertEquals("c".repeat(64), Updater.sumFor(listing, "studio-0.6.0.ipa"))
+        assertNull(Updater.sumFor(listing, "studio-0.7.0.apk"))
+        assertNull(Updater.sumFor("short  studio-0.6.0.apk", "studio-0.6.0.apk"))
         assertNull(Updater.sumFor(listing, null))
     }
 }

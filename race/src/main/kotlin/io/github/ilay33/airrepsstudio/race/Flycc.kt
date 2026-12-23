@@ -93,7 +93,19 @@ enum class BudsOption(val raw: Int, val logName: String) {
     PRESS_SENSITIVITY_RIGHT(0x12, "Right stem sensitivity"),
     PRESS_TIMING(0x13, "Press timing"),
     WIND_SENSITIVITY(0x16, "Wind sensitivity"),
-    END_CALL(0x1A, "End call");
+    END_CALL(0x1A, "End call"),
+    CONNECTION_POPUP(0x03, "Connection popup"),
+    HEY_SIRI(0x02, "Hey Siri"),
+    CASE_CHIME(0x17, "Case sound"),
+    DOUBLE_TAP_LEFT(0x04, "Double tap L"), DOUBLE_TAP_RIGHT(0x05, "Double tap R"),
+    PRESS_AND_HOLD_LEFT(0x06, "Press and hold L"), PRESS_AND_HOLD_RIGHT(0x07, "Press and hold R"),
+    TRIPLE_TAP_LEFT(0x0C, "Triple tap L"), TRIPLE_TAP_RIGHT(0x0D, "Triple tap R"),
+    FIVE_TAPS_LEFT(0x0E, "Five taps L"), FIVE_TAPS_RIGHT(0x0F, "Five taps R"),
+    TOUCH_WHILE_WORN(0x1E, "Touch while worn"),
+    IN_EAR_SENSITIVITY_LEFT(0x1F, "In-ear sensitivity L"), IN_EAR_SENSITIVITY_RIGHT(0x20, "In-ear sensitivity R"),
+    HEAD_GESTURES(0x22, "Head gestures"), MULTIPOINT(0x24, "Multipoint"),
+    MULTIPOINT_SWITCHING(0x15, "Multipoint switching"),
+    ADAPTIVE_ANC(0x1C, "Adaptive ANC"), VIVID_TRANSPARENCY(0x1D, "Vivid Transparency");
 
     /** Allowed values. For on/off options the first value is "off", the second "on". */
     /** Same spelling as the Swift case and shared/fixtures/clone-models.json, e.g. `wearDetection`. */
@@ -111,9 +123,18 @@ enum class BudsOption(val raw: Int, val logName: String) {
             PRESS_TIMING -> (0..2).flatMap { long -> (0..2).map { speed -> pressTiming(speed, long) } }
             WIND_SENSITIVITY -> listOf(0, 1, 2)
             END_CALL -> listOf(0, 1)
+            CONNECTION_POPUP -> listOf(1, 0) // inverted: 0 = popup on
+            HEY_SIRI, CASE_CHIME, TOUCH_WHILE_WORN, ADAPTIVE_ANC, VIVID_TRANSPARENCY -> listOf(0, 1)
+            DOUBLE_TAP_LEFT, DOUBLE_TAP_RIGHT -> (0..4).toList()
+            PRESS_AND_HOLD_LEFT, PRESS_AND_HOLD_RIGHT -> (0..11).toList()
+            TRIPLE_TAP_LEFT, TRIPLE_TAP_RIGHT -> (0..2).toList()
+            FIVE_TAPS_LEFT, FIVE_TAPS_RIGHT, MULTIPOINT_SWITCHING -> listOf(0, 1)
+            IN_EAR_SENSITIVITY_LEFT, IN_EAR_SENSITIVITY_RIGHT -> (0..100 step 5).toList()
+            HEAD_GESTURES -> listOf(0, 0x10, 0x11)
+            MULTIPOINT -> listOf(2, 1)
         }
 
-    val isToggle: Boolean get() = this in setOf(WEAR_DETECTION, GAME_MODE, WIND_NOISE, CONVERSATION_AWARENESS)
+    val isToggle: Boolean get() = this in setOf(WEAR_DETECTION, GAME_MODE, WIND_NOISE, CONVERSATION_AWARENESS, CONNECTION_POPUP, HEY_SIRI, CASE_CHIME)
     /** True only when the firmware reports a value this app has verified for this option. */
     fun supportsReportedValue(value: Int?): Boolean = value != null && value in values
     val onValue: Int? get() = if (isToggle) values[1] else null

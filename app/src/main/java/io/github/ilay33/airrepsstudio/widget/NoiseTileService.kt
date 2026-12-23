@@ -8,7 +8,7 @@ import io.github.ilay33.airrepsstudio.MainActivity
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.flyEQ
+import io.github.ilay33.airrepsstudio.studio
 import io.github.ilay33.airrepsstudio.race.NoiseControl
 
 /**
@@ -53,7 +53,7 @@ class NoiseTileService : TileService() {
         // Shown right away; the buds confirm by reading back, and the tile redraws from what they report.
         qsTile?.let { t ->
             val state = WidgetState.load(this)
-            val next = flyEQ.nextNoise(state.noise)
+            val next = studio.nextNoise(state.noise)
             t.subtitle = tileBatterySummary(state.left, state.right, state.case)
             t.state = if (next == NoiseControl.OFF) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
             t.updateTile()
@@ -61,7 +61,7 @@ class NoiseTileService : TileService() {
         BudsActionService.start(this, BudsActionService.intent(this, BudsActionService.ACTION_NOISE_NEXT))
     }
 
-    /** Opens FlyEQ (it asks for the Bluetooth permission) and closes the panel. */
+    /** Opens studio (it asks for the Bluetooth permission) and closes the panel. */
     private fun openApp() {
         val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= 34) {

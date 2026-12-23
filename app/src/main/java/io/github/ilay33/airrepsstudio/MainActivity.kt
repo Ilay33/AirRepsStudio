@@ -25,11 +25,12 @@ import io.github.ilay33.airrepsstudio.ui.FlyEQTheme
 import io.github.ilay33.airrepsstudio.ui.HomeScreen
 import io.github.ilay33.airrepsstudio.ui.Setup
 import io.github.ilay33.airrepsstudio.ui.SetupScreen
+import io.github.ilay33.airrepsstudio.ui.StudioPalette
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
-    private val model: AppModel get() = flyEQ
+    private val model: AppModel get() = studio
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(io.github.ilay33.airrepsstudio.ui.StudioLanguage.wrap(newBase))
@@ -70,9 +71,9 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.animation.Crossfade(setup,
                     androidx.compose.ui.Modifier.fillMaxSize().background(io.github.ilay33.airrepsstudio.ui.LocalPageColor.current),
                     label = "setup") { s ->
-                    if (s) SetupScreen(model, onRequestPermission = ::requestPermission) { task ->
+                    if (s) StudioPalette { SetupScreen(model, onRequestPermission = ::requestPermission) { task ->
                         Setup.finish(this@MainActivity); afterSetup = task; setup = false
-                    } else HomeScreen(model, onRequestPermission = ::requestPermission, initialTask = afterSetup)
+                    } } else HomeScreen(model, onRequestPermission = ::requestPermission, initialTask = afterSetup)
                 }
                 }
             }
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
                         if (link == null) model.reportImportError(getString(R.string.import_no_qr)) else model.openLink(link)
                     }
                     uri != null -> readFile(uri)
-                    text != null -> QRReader.link(Regex("flyeq://\\S+").find(text)?.value)?.let(model::openLink)
+                    text != null -> QRReader.link(Regex("studio://\\S+").find(text)?.value)?.let(model::openLink)
                 }
             }
         }

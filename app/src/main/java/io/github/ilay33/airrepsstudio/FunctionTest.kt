@@ -245,7 +245,7 @@ class FunctionTest(private val model: AppModel) {
     /**
      * Waits for a message the buds send on their own. The detail lists every such message with its raw bytes and the
      * settings bytes that changed meanwhile (read before and after), so a report shows what the buds did even when
-     * FlyEQ cannot decode it yet.
+     * studio cannot decode it yet.
      */
     private suspend fun watch(match: (FlyccMessage) -> Boolean) {
         val before = runCatching { session.readSettings() }.getOrNull()

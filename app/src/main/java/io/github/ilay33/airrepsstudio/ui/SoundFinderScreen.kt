@@ -101,7 +101,7 @@ import kotlin.random.Random
  * "Find my sound": the user's own music plays, the app plays two variants of the factory tuning that plays now (A and
  * B, equally loud, sides random) and asks which sounds better. [PreferenceSearch] picks the pairs; the result is a
  * basic-mode EQ on that factory tuning. The hearing compensation stays on top. Everything is sent live (`0x0E03`,
- * approved); cancel or discard plays what played before. Mirror of FlyEQ/Sources/SoundFinder.
+ * approved); cancel or discard plays what played before. Mirror of studio/Sources/SoundFinder.
  */
 class SoundFinderRunner(private val model: AppModel) {
     enum class Phase { INTRO, RUNNING, RESULT }

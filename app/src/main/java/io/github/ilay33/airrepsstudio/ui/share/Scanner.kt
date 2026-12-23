@@ -57,7 +57,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Full-screen camera that looks for a FlyEQ QR code and hands over the first one it finds (CameraX + ZXing;
+ * Full-screen camera that looks for a studio QR code and hands over the first one it finds (CameraX + ZXing;
  * no Google Play services, everything stays on the phone).
  */
 @Composable

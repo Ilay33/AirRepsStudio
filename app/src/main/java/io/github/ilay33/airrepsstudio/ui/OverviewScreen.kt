@@ -2,7 +2,7 @@ package io.github.ilay33.airrepsstudio.ui
 
 import androidx.compose.foundation.selection.toggleable
 import io.github.ilay33.airrepsstudio.race.CloneModels
-import io.github.ilay33.airrepsstudio.flyEQUpdater
+import io.github.ilay33.airrepsstudio.studioUpdater
 import io.github.ilay33.airrepsstudio.cloneModelKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -118,7 +118,7 @@ fun OverviewScreen(model: AppModel, padding: PaddingValues, onRequestPermission:
     val connectedID by model.connectedProfileID.collectAsStateWithLifecycle()
     // The connected earbuds' controls only for their own profile (another profile shown, or new earbuds not added).
     val otherShown = newEarbuds != null || (connectedID != null && !shows)
-    val updater = androidx.compose.ui.platform.LocalContext.current.flyEQUpdater
+    val updater = androidx.compose.ui.platform.LocalContext.current.studioUpdater
     val update by updater.state.collectAsStateWithLifecycle()
     val skipped by updater.dismissed.collectAsStateWithLifecycle()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -296,11 +296,11 @@ private fun Hint(model: AppModel, c: Connection, buds: BudsState, onRequestPermi
 fun Section(title: String?, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+            Text(title, color = StudioDesign.text, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 4.dp))
         }
-        Card(colors = CardDefaults.cardColors(containerColor = paneColor()), modifier = Modifier.fillMaxWidth()) {
-            content()
+        StudioGlassSurface(Modifier.fillMaxWidth(), androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+            Column { content() }
         }
     }
 }

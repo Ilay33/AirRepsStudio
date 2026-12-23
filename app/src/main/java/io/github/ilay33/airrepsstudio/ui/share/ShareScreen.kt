@@ -320,7 +320,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                         onClick = {
                             val l = link ?: return@FilledTonalIconButton
                             val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                            cm.setPrimaryClip(ClipData.newPlainText("FlyEQ", l))
+                            cm.setPrimaryClip(ClipData.newPlainText("studio", l))
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                             copied = true
                             scope.launch { delay(1500); copied = false }
@@ -363,7 +363,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
 fun PosterHeader(preset: SharedPreset, primary: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AppMark(Modifier.size(22.dp))
-        Text("FlyEQ", color = primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+        Text("studio", color = primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.weight(1f))
         Text(preset.posterModeTitle.uppercase(), color = primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp,
             modifier = Modifier.clip(CircleShape).background(primary.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 4.dp))
@@ -371,13 +371,13 @@ fun PosterHeader(preset: SharedPreset, primary: Color) {
 }
 
 /** Hands bytes to the system share sheet as a file (cache/shared, via FileProvider). */
-/** Saves a PNG to the gallery (Pictures/FlyEQ). No permission needed from Android 10 on. */
+/** Saves a PNG to the gallery (Pictures/studio). No permission needed from Android 10 on. */
 fun saveToGallery(context: Context, png: ByteArray, name: String): Boolean = runCatching {
     val resolver = context.contentResolver
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
         put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_PICTURES}/FlyEQ")
+        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_PICTURES}/studio")
         put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
     }
     val uri = resolver.insert(android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
@@ -420,13 +420,13 @@ fun shareFile(context: Context, data: ByteArray, name: String, mime: String) {
     startChooser(context, send)
 }
 
-/** Apps other than FlyEQ that take this share. */
+/** Apps other than studio that take this share. */
 private fun shareTargets(context: Context, intent: Intent): Int =
     context.packageManager.queryIntentActivities(intent, 0).count { it.activityInfo.packageName != context.packageName }
 
 private fun startChooser(context: Context, send: Intent) {
     val chooser = Intent.createChooser(send, null).apply {
-        // FlyEQ accepts presets and pictures itself; sharing back into the app is never what is meant here.
+        // studio accepts presets and pictures itself; sharing back into the app is never what is meant here.
         putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(context, io.github.ilay33.airrepsstudio.MainActivity::class.java)))
     }
     context.startActivity(chooser)
