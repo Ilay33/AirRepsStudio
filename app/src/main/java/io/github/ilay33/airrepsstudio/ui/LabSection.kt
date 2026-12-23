@@ -82,11 +82,11 @@ fun LabSection(model: AppModel, ready: Boolean, onShowLog: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             ActionPill("Read NVKEY", {
                 val key = keyText.trim().removePrefix("0x").removePrefix("0X").toIntOrNull(16)
-                if (key == null) nvResult = "Invalid hex key"
+                if (key == null || key !in 0..0xFFFF) nvResult = "Invalid hex key"
                 else scope.launch {
                     nvResult = runCatching {
                         val v = model.session.readNVKey(key, 3000)
-                        "${v.size} bytes: " + v.joinToString(" ") { "%02X".format(it) } +
+                        if (key in setOf(0xF203,0xF202,0x3901,0xFB00,0xFB01,0xFB17,0xFB18,0xFB02,0xFB07,0xFB19,0xFB24)) "${v.size} bytes (hidden)" else "${v.size} bytes: " + v.joinToString(" ") { "%02X".format(it) } +
                             v.decodeToString().takeIf { s -> s.all { it.code in 32..126 } }?.let { "  ($it)" }.orEmpty()
                     }.getOrElse { "Read failed: ${it.message}" }
                 }

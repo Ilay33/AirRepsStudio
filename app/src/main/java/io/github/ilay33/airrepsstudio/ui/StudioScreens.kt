@@ -668,19 +668,6 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             Text("Identity changes and serial writes are not available here.", color = StudioDesign.secondary,
                 fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 7.dp))
         }
-        StudioIdentityPanel("Read-only diagnostics") {
-            if (buds.isReady) DiagnosticsRow(model, enabled = true)
-            else Text("Connect to read a diagnostic snapshot.", color = StudioDesign.secondary, fontSize = 13.sp)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button, onClick = onShowLog).padding(vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Terminal, null, tint = StudioDesign.accent)
-                Spacer(Modifier.width(11.dp))
-                Text("Open packet log", color = StudioDesign.text, fontSize = 14.sp)
-            }
-        }
         Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
     }
 }
@@ -842,6 +829,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     var flashProgress by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.FotaProgress?>(null) }
     var flashError by remember { mutableStateOf<String?>(null) }
     var flashDone by remember { mutableStateOf(false) }
+    LaunchedEffect(deviceFirmware, selectedModel) { report = null; confirmInstall = null; flashDone = false }
     val deviceProject = FirmwareFileVerify.extractProjectCode(deviceFirmware)
     // Model groups like the Studio site's model picker, mapped to package projects.
     // Newest models first, like the Studio site's model list.
@@ -911,11 +899,19 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                         val result = withContext(Dispatchers.IO) {
                             runCatching {
                                 val dir = java.io.File(context.filesDir, "firmware").apply { mkdirs() }
+                                require('/' !in name && '\\' !in name && ".." !in name) { "Bad package name" }
                                 val file = java.io.File(dir, name)
+                                if (file.exists() && runCatching { io.github.ilay33.airrepsstudio.race.FotaPackage.parse(file.readBytes()) }.isFailure) file.delete()
                                 if (!file.exists()) {
-                                    val bytes = java.net.URL(FirmwareCatalog.urlFor(name)).openStream().use { it.readBytes() }
-                                    require(bytes.isNotEmpty()) { "Download was empty" }
-                                    file.writeBytes(bytes)
+                                    val tmp = java.io.File(dir, "$name.tmp")
+                                    try {
+                                        val conn = java.net.URL(FirmwareCatalog.urlFor(name)).openConnection() as java.net.HttpURLConnection
+                                        conn.connectTimeout = 15000; conn.readTimeout = 30000
+                                        val bytes = conn.inputStream.use { it.readNBytes(16 * 1024 * 1024) }
+                                        require(bytes.isNotEmpty()) { "Download was empty" }
+                                        io.github.ilay33.airrepsstudio.race.FotaPackage.parse(bytes)
+                                        tmp.writeBytes(bytes); tmp.renameTo(file)
+                                    } finally { tmp.delete() }
                                 }
                                 FirmwareFileVerify.inspect(name, file.readBytes(), deviceFirmware)
                             }

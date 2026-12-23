@@ -130,7 +130,7 @@ fun ImportButton(model: AppModel, onScan: () -> Unit, transfer: Boolean = false,
     }
     val pasteLink = rememberPasteLink(model, transfer)
     Box {
-        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.import_preset)) }
+        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.import_preset), tint = io.github.ilay33.airrepsstudio.ui.StudioDesign.text) }
         ExpressiveMenu(menu, { menu = false }, listOfNotNull(onGallery?.let {
             listOf(MenuAction(stringResource(R.string.gallery_from), Icons.Rounded.GridView, onClick = it))
         }, listOfNotNull(

@@ -304,6 +304,6 @@ fun BackTopBar(title: String, onBack: () -> Unit, scrollBehavior: androidx.compo
 @Composable
 fun LogAction(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Icon(Icons.Rounded.Terminal, contentDescription = stringResource(R.string.debug_log))
+        Icon(Icons.Rounded.Terminal, contentDescription = stringResource(R.string.debug_log), tint = StudioDesign.text)
     }
 }

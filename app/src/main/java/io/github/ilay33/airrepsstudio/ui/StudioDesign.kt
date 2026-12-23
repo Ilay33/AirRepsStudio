@@ -210,7 +210,7 @@ internal fun StudioGlassSurface(
         // A broad, low-contrast sheen catches the upper rim and gives the
         // translucent fill a curved-glass read without obscuring text.
         Box(
-            Modifier.fillMaxSize().background(
+            Modifier.matchParentSize().background(
                 Brush.verticalGradient(
                     0f to Color.White.copy(alpha = .105f),
                     .18f to StudioDesign.glassInnerGlow,
