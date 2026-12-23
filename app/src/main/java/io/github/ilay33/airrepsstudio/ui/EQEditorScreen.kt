@@ -472,7 +472,7 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
                         Text(stringResource(R.string.band_n, selected + 1), style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                         // A switched-off band stays in the list and adds nothing to the curve.
-                        androidx.compose.material3.Switch(checked = band.enabled, onCheckedChange = { update(selected, band.copy(enabled = it)) },
+                        StudioLiquidToggle(checked = band.enabled, onCheckedChange = { update(selected, band.copy(enabled = it)) },
                             modifier = Modifier.semantics { contentDescription = bandOn })
                     }
                     // Shelves are drawn and fitted into peaking bands before sending: the buds only play peaking bands.

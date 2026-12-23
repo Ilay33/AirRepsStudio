@@ -166,6 +166,9 @@ object PEQSlots {
                 if (slotIndex(key, COEF_BASE) != null) {
                     return OutgoingGuard.checkRealtimePEQ(bytesOf(0) + data)?.let { "invalid coefficients: $it" }
                 }
+                if (key in setOf(0xF203, 0xF202, 0x3901)) {
+                    return if (data.size in 1..32 && data.none { it == 0.toByte() }) null else "invalid bluetooth name"
+                }
                 if (key == GROUP_LIST) {
                     val groups = parseGroupList(data)
                     val ok = groups != null && groups.size in 5..9 && groups.all { g -> g.all { it.key in groupKeys } }

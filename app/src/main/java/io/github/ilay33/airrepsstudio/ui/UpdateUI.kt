@@ -151,12 +151,7 @@ fun UpdateSection(title: Boolean = true) {
                 ListItem(
                     supportingContent = { Text(stringResource(R.string.update_auto_detail)) },
                     trailingContent = {
-                        Switch(
-                            checked = auto, onCheckedChange = updater::setAutoCheck,
-                            thumbContent = if (auto) {
-                                { Icon(Icons.Rounded.Check, null, Modifier.size(SwitchDefaults.IconSize)) }
-                            } else null,
-                        )
+                        StudioLiquidToggle(checked = auto, onCheckedChange = updater::setAutoCheck)
                     },
                     colors = transparentItem(),
                 ) { Text(stringResource(R.string.update_auto)) }

@@ -430,6 +430,23 @@ class BudsSession(
     }
 
     /** Sets a further setting and verifies it by reading back. Refused unless approved in [OutgoingGuard]. */
+    /** Bluetooth name change like Studio: F203/F202/3901 on both buds, read-before-write + read-back. */
+    suspend fun setBluetoothName(name: String) {
+        checkWritable(); checkSlotsWritable()
+        val clean = name.trim(); val bytes = clean.toByteArray(Charsets.UTF_8)
+        require(bytes.isNotEmpty() && bytes.size <= 32 && !clean.contains('\u0000')) { "Name must be 1-32 UTF-8 bytes" }
+        val partner = partnerAddress() ?: throw BudsError.VerificationFailed("Both earbuds must be connected")
+        val keys = listOf(0xF203, 0xF202, 0x3901).filter { k ->
+            val a = readNVKey(k); val b = readNVKeyVia(k, partner)
+            k == 0xF203 || a.isNotEmpty() || b.isNotEmpty()
+        }
+        for (k in keys) writeNVKey(k, bytes, partner)
+        for (k in keys) {
+            if (!readNVKey(k).contentEquals(bytes)) throw BudsError.VerificationFailed("Name not applied (0x%04X)".format(k))
+            if (!readNVKeyVia(k, partner).contentEquals(bytes)) throw BudsError.VerificationFailed("Name not applied on second bud (0x%04X)".format(k))
+        }
+    }
+
     suspend fun setOption(option: BudsOption, value: Int) {
         checkWritable()
         if (value !in option.values) throw BudsError.Rejected
@@ -1065,7 +1082,7 @@ class BudsSession(
          * NVKEYs that may hold what the user typed (the earbuds' name): the session log and the diagnostics report
          * show only their length, since reports often end up in public GitHub issues. Mirror of RaceKit.
          */
-        val PRIVATE_NVKEYS = setOf(0xF203, 0xFB00, 0xFB01, 0xFB17, 0xFB18, 0xFB02, 0xFB07, 0xFB19, 0xFB24)
+        val PRIVATE_NVKEYS = setOf(0xF203, 0xF202, 0x3901, 0xFB00, 0xFB01, 0xFB17, 0xFB18, 0xFB02, 0xFB07, 0xFB19, 0xFB24)
 
         /**
          * After an NVKEY read timed out, the next one waits this long: the answer names no key, so a late answer to

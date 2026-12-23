@@ -490,14 +490,7 @@ fun OptionSwitch(model: AppModel, buds: BudsState, option: BudsOption, title: In
         supportingContent = { Text(stringResource(detail)) },
         trailingContent = {
             // The row is the control (as in the system settings): the switch only shows the state.
-            Switch(
-                checked = on == true,
-                onCheckedChange = null,
-                enabled = enabled,
-                thumbContent = if (on == true) {
-                    { Icon(Icons.Rounded.Check, null, Modifier.size(SwitchDefaults.IconSize)) }
-                } else null,
-            )
+            StudioLiquidToggle(checked = on == true, onCheckedChange = {}, enabled = enabled)
         },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.toggleable(value = on == true, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch) { v ->

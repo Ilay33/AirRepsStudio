@@ -91,7 +91,7 @@ fun SoundCheckLabScreen(onBack: () -> Unit) {
                     Slider(frequencyIndex.toFloat(), { frequencyIndex = it.toInt().coerceIn(frequencies.indices) }, enabled = !playing, valueRange = 0f..(frequencies.lastIndex).toFloat(), steps = frequencies.size - 2)
                 }
                 Text("Output level · ${(volume * 100).toInt()}%", color = StudioDesign.secondary)
-                Slider(volume, { volume = it }, enabled = !playing, valueRange = 0f..0.7f)
+                StudioLiquidSlider(volume, { volume = it }, enabled = !playing, valueRange = 0f..0.7f)
                 Button(
                     onClick = {
                         if (playing) {

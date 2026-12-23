@@ -15,7 +15,7 @@ import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -114,7 +114,7 @@ object Appearance {
 /** What the pages need to know about the look: dark or light, and the aura (null in the standard look). */
 data class AppLook(val dark: Boolean, val aura: PresetTheme?, val glow: Float)
 
-val LocalAppLook = staticCompositionLocalOf { AppLook(dark = false, aura = null, glow = Appearance.DEFAULT_GLOW) }
+val LocalAppLook = compositionLocalOf { AppLook(dark = false, aura = null, glow = Appearance.DEFAULT_GLOW) }
 
 /** Dark or light as chosen in the app (system, dark or light). */
 @Composable
@@ -203,7 +203,7 @@ fun AppearanceSection(title: Boolean = true) {
                         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Circle, null, Modifier.size(10.dp),
                                 tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                            androidx.compose.material3.Slider(glow, Appearance::setGlow, Modifier.weight(1f).padding(horizontal = 10.dp))
+                            StudioLiquidSlider(glow, Appearance::setGlow, Modifier.weight(1f).padding(horizontal = 10.dp))
                             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp),
                                 tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -324,14 +324,11 @@ fun AuraColorEditor(stored: String, onChange: (String) -> Unit, onDismiss: () ->
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(8.dp)
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
                         .background(androidx.compose.ui.graphics.Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.85f, 0.95f) })))
-                    androidx.compose.material3.Slider(e.hue, { update(e.copy(hue = it)) },
-                        colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = e.color,
-                            activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent))
+                    StudioLiquidSlider(e.hue, { update(e.copy(hue = it)) }, valueRange = 0f..1f)
                 }
                 androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.aura_saturation),
                     style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
-                androidx.compose.material3.Slider(e.saturation, { update(e.copy(saturation = it)) }, valueRange = 0.25f..1f,
-                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = e.color, activeTrackColor = e.color))
+                StudioLiquidSlider(e.saturation, { update(e.copy(saturation = it)) }, valueRange = 0.25f..1f)
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) {

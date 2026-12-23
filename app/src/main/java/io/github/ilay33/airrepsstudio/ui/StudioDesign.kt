@@ -141,6 +141,7 @@ import androidx.compose.runtime.compositionLocalOf
 import com.kyant.backdrop.effects.blur as backdropBlur
 
 internal val LocalStudioBackdrop = compositionLocalOf<Backdrop?> { null }
+internal val LocalControlBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /** Compose tokens transcribed from AirReps-iOS v0.1.0 NativeUI.swift and Aura.swift. */
 internal object StudioDesign {
@@ -1564,4 +1565,17 @@ half4 main(float2 coord) {
                 animationScope.launch { positionAnimation.snapTo(change.position) }
             }
         }
+}
+
+@Composable
+fun StudioLiquidToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val backdrop = LocalControlBackdrop.current
+    if (backdrop != null) LiquidToggle({ checked }, { if (enabled) onCheckedChange(it) }, backdrop, modifier)
+    else androidx.compose.material3.Switch(checked, onCheckedChange, modifier, enabled = enabled)
+}
+@Composable
+fun StudioLiquidSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, valueRange: ClosedFloatingPointRange<Float> = 0f..1f, onValueChangeFinished: (() -> Unit)? = null) {
+    val backdrop = LocalControlBackdrop.current
+    if (backdrop != null && enabled && onValueChangeFinished == null) LiquidSlider({ value }, onValueChange, valueRange, 0.001f, backdrop, modifier)
+    else androidx.compose.material3.Slider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange, onValueChangeFinished = onValueChangeFinished)
 }

@@ -251,13 +251,13 @@ internal fun StudioControlsScreen(
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Controls", color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            StudioGlassSurface(Modifier.width(64.dp).height(40.dp), CircleShape) {
-                Row(Modifier.height(40.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(StudioDesign.good))
+            Box {
+                StudioGlassSurface(Modifier.size(40.dp), CircleShape) {
                     androidx.compose.material3.IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.Settings, "App settings", tint = StudioDesign.accent)
+                        Icon(Icons.Rounded.Settings, "App settings", Modifier.size(22.dp), tint = StudioDesign.accent)
                     }
                 }
+                Box(Modifier.size(9.dp).align(Alignment.TopEnd).clip(CircleShape).background(StudioDesign.good))
             }
         }
         Text(profile, color = StudioDesign.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -618,6 +618,22 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported")
             buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue("Build", it) }
             StudioIdentityValue("Serial number", "Unavailable from verified Android driver")
+        }
+        StudioIdentityPanel("Bluetooth name") {
+            var newName by remember(connectedName) { mutableStateOf(connectedName ?: "") }
+            var renameBusy by remember { mutableStateOf(false) }
+            var renameMsg by remember { mutableStateOf<String?>(null) }
+            Text("Writes the name to both earbuds and verifies on read-back. Reconnect after renaming.", color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Bluetooth name") })
+            Spacer(Modifier.height(8.dp))
+            ActionPill(if (renameBusy) "Renaming…" else "Rename earbuds", {
+                if (!renameBusy) { renameBusy = true; renameMsg = null
+                    model.setBluetoothName(newName) { ok -> renameBusy = false
+                        renameMsg = if (ok) "Renamed — disconnect and reconnect to see the new name." else "Rename failed — see error." } }
+            }, primary = true, enabled = buds.isReady && !renameBusy && newName.isNotBlank())
+            renameMsg?.let { Spacer(Modifier.height(8.dp)); Text(it, color = StudioDesign.text, fontSize = 13.sp) }
         }
         StudioIdentityPanel("iPhone identity check") {
             var identityResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.IdentityCheck.Result?>(null) }

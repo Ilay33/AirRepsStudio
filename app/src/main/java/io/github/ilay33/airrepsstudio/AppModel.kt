@@ -1676,6 +1676,11 @@ class AppModel(private val app: Application) {
     /** The picked model has its live EQ confirmed (`CloneModel.liveEQ`); the session lets custom EQs through then. */
     fun modelHasLiveEQ(): Boolean = CloneModels.model(myModel())?.liveEQ == true
 
+    fun setBluetoothName(name: String, done: (Boolean) -> Unit) {
+        viewModelScope.launch { try { session.setBluetoothName(name); _error.value = null; done(true) }
+            catch (e: Exception) { report(e); done(false) } }
+    }
+
     fun setOption(option: BudsOption, value: Int) {
         val write = OptionWrite(option, value)
         if (_pendingOption.value != null) {

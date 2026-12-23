@@ -250,6 +250,9 @@ private fun Page(
             val scheme = MaterialTheme.motionScheme
             // No fade between tabs: both screens transparent mid-fade flashed the background.
             val backdrop = rememberLayerBackdrop()
+            val controlBackdrop = rememberLayerBackdrop()
+            Box(Modifier.fillMaxSize().layerBackdrop(controlBackdrop).background(StudioDesign.background))
+            CompositionLocalProvider(LocalControlBackdrop provides controlBackdrop) {
             Box(Modifier.layerBackdrop(backdrop)) { val current = tab
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
                     Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onSettings = { open("studio-settings") },
@@ -273,7 +276,7 @@ private fun Page(
                         }
                     }
                 } }
-            }
+            } }
             CompositionLocalProvider(LocalStudioBackdrop provides backdrop) { StudioTabBar(
                 tab, onTab,
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()

@@ -8,14 +8,14 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Install Android SDK platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" || true
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" || true
       - name: Test and build
         run: |
           chmod +x ./gradlew
@@ -28,8 +28,10 @@ jobs:
           prerelease: true
           files: AirRepsStudio-${{ github.ref_name }}.apk
           body: |
-            First public build, built by Ilay33.
+            Built by Ilay33.
 
+            - Kyant0 Liquid Glass tab bar, toggles and sliders
+            - Bluetooth name change in Identity (both buds, read-back verified)
             - Controls / EQ / Identity / Firmware / Advanced, iOS Liquid Glass style
             - Separate L / R / Case battery, Listening Mode, gestures, Game mode
             - Single EQ area with presets, editor and Sound Check Lab

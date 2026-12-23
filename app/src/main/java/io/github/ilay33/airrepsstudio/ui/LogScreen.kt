@@ -48,7 +48,8 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var direction by rememberSaveable { mutableStateOf<LogEntry.Direction?>(null) }
-    val safeLog = remember(log) { log.map { it to PacketLogExport.redact(it.text) } }
+    val redactCache = remember { HashMap<String, String>() }
+    val safeLog = remember(log) { if (redactCache.size > 600) redactCache.clear(); log.map { it to redactCache.getOrPut(it.id) { PacketLogExport.redact(it.text) } } }
     val filtered = remember(safeLog, query, direction) {
         safeLog.filter { (entry, safeText) ->
             (direction == null || entry.direction == direction) &&

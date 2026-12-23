@@ -613,7 +613,7 @@ fun HearingSection(model: AppModel, buds: io.github.ilay33.airrepsstudio.race.Bu
                         headlineContent = { Text(stringResource(R.string.hearing_compensation)) },
                         leadingContent = { Icon(Icons.Rounded.Hearing, null) },
                         trailingContent = {
-                            Switch(checked = h.enabled, enabled = usable, onCheckedChange = { model.setHearing(h.copy(enabled = it)) })
+                            StudioLiquidToggle(checked = h.enabled, enabled = usable, onCheckedChange = { model.setHearing(h.copy(enabled = it)) })
                         },
                         colors = transparentItem(),
                     )
@@ -751,7 +751,7 @@ private fun Result(model: AppModel, test: HearingTestRunner, onDone: () -> Unit,
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.hearing_compare), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Switch(checked = h.enabled, onCheckedChange = { test.enabled = it })
+        StudioLiquidToggle(checked = h.enabled, onCheckedChange = { test.enabled = it })
     }
     Column {
         Row {

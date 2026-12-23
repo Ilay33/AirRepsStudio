@@ -310,7 +310,7 @@ fun GlassTuningPanel(modifier: Modifier = Modifier) {
         }
         if (open) for (k in Glass.all) {
             Text("${k.name}: ${"%.2f".format(k.value)} ${k.unit}", style = MaterialTheme.typography.labelMedium)
-            Slider(value = k.value, onValueChange = { k.value = it }, valueRange = k.range)
+            StudioLiquidSlider(value = k.value, onValueChange = { k.value = it }, valueRange = k.range)
         }
     }
 }

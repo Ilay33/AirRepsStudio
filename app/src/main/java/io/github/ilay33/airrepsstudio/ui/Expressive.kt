@@ -87,7 +87,5 @@ fun ValueSlider(
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
-    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
-    state.value = value
-    Slider(state, onValueChange = onValueChange, modifier = modifier, enabled = enabled, onValueChangeFinished = onValueChangeFinished)
+StudioLiquidSlider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange, onValueChangeFinished = onValueChangeFinished)
 }
