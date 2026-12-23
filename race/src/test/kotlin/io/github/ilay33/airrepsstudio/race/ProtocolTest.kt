@@ -160,7 +160,7 @@ class GuardTest {
             FlyccCommand.set(0x0A, 5),
             FlyccCommand.set(0x01, 2), // wear detection: bad value
             FlyccCommand.set(0x30, 1), // unknown id
-            RaceFrame.encode(RaceType.COMMAND, 0x0A01, bytesOf(0x03, 0xF2, 0x41)),
+            RaceFrame.encode(RaceType.COMMAND, 0x0A01, bytesOf(0x03, 0xF2, 0x41, 0)), // name with NUL
             RaceFrame.encode(RaceType.COMMAND, 0x2100, bytesOf(0x0F, 0x09, 0, 0, 2, 0)),
             RaceFrame.encode(RaceType.RESPONSE, 0x2100, bytesOf(0x0A)),
             bytesOf(1, 2, 3),
@@ -298,7 +298,7 @@ class PEQSlotTest {
         val bad = listOf(
             frame(RaceID.NVKEY_WRITE, le16(0xE430) + nvkeys.getValue(0xE430)), // "slot 5"
             frame(RaceID.NVKEY_WRITE, le16(0xE410) + nvkeys.getValue(0xE42C)), // factory preset
-            frame(RaceID.NVKEY_WRITE, le16(0xF203) + bytesOf(0x41, 0x42)), // device name
+            frame(RaceID.NVKEY_WRITE, le16(0xF203) + bytesOf(0x41, 0)), // device name with NUL
             frame(RaceID.NVKEY_WRITE, le16(0xEF00) + bytesOf(1, 0, 0, 0)), // truncated UI data
             frame(RaceID.NVKEY_WRITE, le16(0xEF10) + PEQSlots.extraData(1, 10)),
             frame(RaceID.PEQ_GROUP_APPLY, bytesOf(0, 0x30, 0xE4)),
