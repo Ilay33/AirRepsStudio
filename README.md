@@ -23,7 +23,7 @@
 
 ## Download
 
-Get the latest APK from the [latest release](https://github.com/Ilay33/AirRepsStudio/releases/latest)
+Get the latest APK from the [latest release](https://github.com/Ilay33/AirRepsStudio/releases/latest).
 
 ## Why AirReps Studio for Android?
 
