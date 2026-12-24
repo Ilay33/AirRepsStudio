@@ -34,10 +34,10 @@ jobs:
             Built by Ilay33.
 
             - Exact Flycc head-tracking icons (Off / Fixed / Head Tracked), labels under the bubble like Listening Mode
-- Share EQ: AirReps Studio branding and icon, outlined icons, teal/glass buttons
-- Tab subtitle spacing, New EQ glass style
-- Updater checksum file included in releases
-- Kyant0 Liquid Glass tab bar, toggles and sliders
+            - Share EQ: AirReps Studio branding and icon, outlined icons, teal/glass buttons
+            - Tab subtitle spacing, New EQ glass style
+            - Updater checksum file included in releases
+            - Kyant0 Liquid Glass tab bar, toggles and sliders
             - Bluetooth name change in Identity (both buds, read-back verified)
             - Controls / EQ / Identity / Firmware / Advanced, iOS Liquid Glass style
             - Separate L / R / Case battery, Listening Mode, gestures, Game mode
