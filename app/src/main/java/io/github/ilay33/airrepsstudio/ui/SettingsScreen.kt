@@ -304,6 +304,7 @@ fun SettingsPageScreen(model: AppModel, page: SettingsPage, onBack: () -> Unit, 
                 }
                 SettingsPage.APPEARANCE -> item { AppearanceSection(title = false) }
                 SettingsPage.TRANSFER -> {
+                    item { EarbudBackupSection(model, buds) }
                     item { TransferSection(model, onScanTransfer) }
                     item { Footer(stringResource(R.string.transfer_footer)) }
                 }
@@ -573,6 +574,10 @@ private fun TransferSection(model: AppModel, onScan: () -> Unit) {
     // Settings backup: appearance/language, custom EQs and profiles as one JSON file.
     var backupStatus by remember { mutableStateOf<String?>(null) }
     var pendingBackup by remember { mutableStateOf<String?>(null) }
+    val backupExported = stringResource(R.string.panel_backup_exported)
+    val backupExportFailed = stringResource(R.string.panel_backup_export_failed)
+    val backupImportFailedLarge = stringResource(R.string.panel_backup_import_failed_large)
+    val backupInvalid = stringResource(R.string.panel_backup_invalid)
     val exportBackup = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -584,7 +589,7 @@ private fun TransferSection(model: AppModel, onScan: () -> Unit) {
                     } ?: error("no output stream")
                 }.isSuccess
             }
-            backupStatus = if (ok) "Backup exported." else "Export failed."
+            backupStatus = if (ok) backupExported else backupExportFailed
             android.widget.Toast.makeText(context, backupStatus, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
@@ -596,32 +601,32 @@ private fun TransferSection(model: AppModel, onScan: () -> Unit) {
                 readLimited(context, uri, 4 * 1024 * 1024)?.toString(Charsets.UTF_8)
             }
             if (text == null) {
-                backupStatus = "Import failed: file too large or unreadable."
+                backupStatus = backupImportFailedLarge
                 android.widget.Toast.makeText(context, backupStatus, android.widget.Toast.LENGTH_SHORT).show()
             } else pendingBackup = text
         }
     }
-    Section("Settings backup") {
+    Section(stringResource(R.string.panel_backup_title)) {
         ListItem(
             onClick = { exportBackup.launch("airreps-studio-backup.json") },
             leadingContent = { Icon(Icons.Rounded.Upload, null) },
-            supportingContent = { Text("Appearance, language, custom EQs and profiles") },
+            supportingContent = { Text(stringResource(R.string.panel_backup_export_desc)) },
             colors = transparentItem(),
-        ) { Text("Export backup") }
+        ) { Text(stringResource(R.string.panel_backup_export)) }
         ListItem(
             onClick = { importBackup.launch(arrayOf("application/json", "*/*")) },
             leadingContent = { Icon(Icons.Rounded.Download, null) },
-            supportingContent = { Text("Replaces current settings. Restart the app after importing.") },
+            supportingContent = { Text(stringResource(R.string.panel_backup_import_desc)) },
             colors = transparentItem(),
-        ) { Text("Import backup") }
+        ) { Text(stringResource(R.string.panel_backup_import)) }
         backupStatus?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             color = StudioDesign.secondary, fontSize = 13.sp) }
     }
     pendingBackup?.let { text ->
         AlertDialog(
             onDismissRequest = { pendingBackup = null },
-            title = { Text("Import backup?") },
-            text = { Text("This replaces your current appearance, language, custom EQs and profiles. Restart the app afterwards.") },
+            title = { Text(stringResource(R.string.panel_backup_import_q)) },
+            text = { Text(stringResource(R.string.panel_backup_import_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingBackup = null
@@ -630,13 +635,13 @@ private fun TransferSection(model: AppModel, onScan: () -> Unit) {
                             runCatching { SettingsBackup.importJson(context, text) }
                         }
                         backupStatus = result.fold(
-                            { "Imported $it settings. Restart the app to apply." },
-                            { "Import failed: ${it.message ?: "invalid backup file"}" })
+                            { context.getString(R.string.panel_backup_imported, it) },
+                            { context.getString(R.string.panel_backup_import_failed, it.message ?: backupInvalid) })
                         android.widget.Toast.makeText(context, backupStatus, android.widget.Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Import") }
+                }) { Text(stringResource(R.string.panel_import)) }
             },
-            dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text(stringResource(R.string.panel_cancel)) } },
         )
     }
 }

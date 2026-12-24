@@ -22,22 +22,36 @@ object FirmwareFileVerify {
     )
 
     fun sha256Hex(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(bytes).hexCompact()
+
+    // Compiled once and memoized: the catalog panel calls extractProjectCode for
+    // every package on every recomposition, and this used to compile two Regex
+    // objects per call. Cache is bounded; "" stands for a null result.
+    private val projectPrefix = Regex("^(S\\d{2,4}|F01|H\\d{2,3})(?:[_\\s-]|$)", RegexOption.IGNORE_CASE)
+    private val dottedVersion = Regex("V?(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)", RegexOption.IGNORE_CASE)
+    private val versionInName = Regex("V\\d+\\.\\d+\\.\\d+\\.\\d+", RegexOption.IGNORE_CASE)
+    private val projectCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Project code (S705, H25, F01, ...) from a version string or file name. */
     fun extractProjectCode(text: String?): String? {
         if (text.isNullOrBlank()) return null
+        projectCache[text]?.let { return it.ifEmpty { null } }
+        val result = extractProjectCodeUncached(text)
+        if (projectCache.size > 512) projectCache.clear()
+        projectCache[text] = result ?: ""
+        return result
+    }
+
+    private fun extractProjectCodeUncached(text: String): String? {
         val trimmed = text.trim()
-        Regex("^(S\\d{2,4}|F01|H\\d{2,3})(?:[_\\s-]|$)", RegexOption.IGNORE_CASE)
-            .find(trimmed)?.let { return it.groupValues[1].uppercase() }
-        val dotted = Regex("V?(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)", RegexOption.IGNORE_CASE).find(trimmed)
+        projectPrefix.find(trimmed)?.let { return it.groupValues[1].uppercase() }
+        val dotted = dottedVersion.find(trimmed)
         if (dotted != null) {
             val major = dotted.groupValues[1]
             val projNum = dotted.groupValues[3]
             if (projNum == "1") return "F01"
-            if (major == "152" || projNum in setOf("20", "22", "230") ||
-                (projNum == "25" && major in setOf("31", "310"))
+            if (major == "152" || projNum == "20" || projNum == "22" || projNum == "230" ||
+                (projNum == "25" && (major == "31" || major == "310"))
             ) return "H$projNum"
             return "S$projNum"
         }
@@ -46,11 +60,11 @@ object FirmwareFileVerify {
 
     /** Dotted version (V310.1.705.59) mentioned in a file name, if any. */
     fun extractVersion(fileName: String): String? =
-        Regex("V\\d+\\.\\d+\\.\\d+\\.\\d+", RegexOption.IGNORE_CASE)
-            .find(fileName)?.value?.uppercase()
+        versionInName.find(fileName)?.value?.uppercase()
 
     fun inspect(fileName: String, bytes: ByteArray, deviceFirmware: String?): Report {
-        val packageProject = extractProjectCode(extractVersion(fileName) ?: fileName)
+        val packageVersion = extractVersion(fileName)
+        val packageProject = extractProjectCode(packageVersion ?: fileName)
         val deviceProject = extractProjectCode(deviceFirmware)
         val verdict = when {
             bytes.isEmpty() -> Verdict.EMPTY
@@ -63,7 +77,7 @@ object FirmwareFileVerify {
             fileName = fileName,
             sizeBytes = bytes.size.toLong(),
             sha256 = sha256Hex(bytes),
-            packageVersion = extractVersion(fileName),
+            packageVersion = packageVersion,
             packageProject = packageProject,
             deviceProject = deviceProject,
             verdict = verdict,

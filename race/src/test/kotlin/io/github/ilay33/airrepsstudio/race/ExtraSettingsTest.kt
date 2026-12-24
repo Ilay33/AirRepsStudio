@@ -23,9 +23,28 @@ class ExtraSettingsTest {
         }
     }
 
+    /** Max color: Gen 1 clamps to 0..4, Gen 2 (info flags2 0x40) to 0..9 (site yfy.ts). */
+    @Test fun maxColorGenerationClamp() {
+        fun info(flags2: Int) = byteArrayOf(VendorSub.INFO.toByte(), 0x80.toByte(), 0, 0, 0, 5, 1, flags2.toByte())
+        val raw = ByteArray(40) { 0xFF.toByte() }
+        raw[0] = VendorSub.SETTINGS.toByte(); raw[3] = 0; raw[27] = 7 // Blue 2, Gen 2 only
+        fun color(flags2: Int) = ExtraSetting.read(raw, info(flags2))
+            .first { it.setting == ExtraSetting.MAX_COLOR }.value
+        assertEquals(ExtraSetting.Value.Named("Blue 2"), color(0x40))
+        assertEquals(ExtraSetting.Value.Named("Black"), color(0x00)) // out of Gen 1 range reads as 0
+        assertEquals(9, ExtraSetting.maxColorLimit(info(0x40)))
+        assertEquals(4, ExtraSetting.maxColorLimit(info(0x00)))
+        assertEquals(4, ExtraSetting.maxColorLimit(null))
+        assertEquals(4, ExtraSetting.clampMaxColor(7, info(0x00)))
+        assertEquals(7, ExtraSetting.clampMaxColor(7, info(0x40)))
+        assertEquals(0, ExtraSetting.clampMaxColor(-1, info(0x40)))
+        assertEquals(5, ExtraSetting.MAX_COLOR_NAMES.size)
+        assertEquals(10, ExtraSetting.MAX2_COLOR_NAMES.size)
+    }
+
     /** None of these may become writable by accident: their ids stay out of the outgoing allowlist. */
     @Test fun neverWritable() {
-        for (s in ExtraSetting.entries.filter { it !in setOf(ExtraSetting.CONNECTION_POPUP, ExtraSetting.HEY_SIRI, ExtraSetting.CASE_CHIME, ExtraSetting.DOUBLE_TAP_LEFT, ExtraSetting.DOUBLE_TAP_RIGHT, ExtraSetting.PRESS_AND_HOLD_LEFT, ExtraSetting.PRESS_AND_HOLD_RIGHT, ExtraSetting.TRIPLE_TAP_LEFT, ExtraSetting.TRIPLE_TAP_RIGHT, ExtraSetting.FIVE_TAPS_LEFT, ExtraSetting.FIVE_TAPS_RIGHT, ExtraSetting.TOUCH_WHILE_WORN, ExtraSetting.IN_EAR_SENSITIVITY_LEFT, ExtraSetting.IN_EAR_SENSITIVITY_RIGHT, ExtraSetting.HEAD_GESTURES, ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING, ExtraSetting.ADAPTIVE_ANC, ExtraSetting.VIVID_TRANSPARENCY) }) { // popup writable since 2026-12-22
+        for (s in ExtraSetting.entries.filter { it !in setOf(ExtraSetting.CONNECTION_POPUP, ExtraSetting.HEY_SIRI, ExtraSetting.CASE_CHIME, ExtraSetting.DOUBLE_TAP_LEFT, ExtraSetting.DOUBLE_TAP_RIGHT, ExtraSetting.PRESS_AND_HOLD_LEFT, ExtraSetting.PRESS_AND_HOLD_RIGHT, ExtraSetting.TRIPLE_TAP_LEFT, ExtraSetting.TRIPLE_TAP_RIGHT, ExtraSetting.FIVE_TAPS_LEFT, ExtraSetting.FIVE_TAPS_RIGHT, ExtraSetting.TOUCH_WHILE_WORN, ExtraSetting.IN_EAR_SENSITIVITY_LEFT, ExtraSetting.IN_EAR_SENSITIVITY_RIGHT, ExtraSetting.HEAD_GESTURES, ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING, ExtraSetting.ADAPTIVE_ANC, ExtraSetting.VIVID_TRANSPARENCY, ExtraSetting.LEFT_RIGHT_ADAPT, ExtraSetting.DIGITAL_CROWN, ExtraSetting.ANC_BUTTON, ExtraSetting.MAX_COLOR) }) { // popup writable since 2026-12-22
             assertNull(s.key, BudsOption.entries.firstOrNull { it.raw == s.index })
             val frame = RaceFrame.encode(RaceType.COMMAND, 0x2100, byteArrayOf(VendorSub.SET.toByte(), s.index.toByte(), 0, 0, 1))
             assertFalse(s.key, OutgoingGuard.check(frame).allowed)

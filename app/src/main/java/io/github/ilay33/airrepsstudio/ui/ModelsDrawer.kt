@@ -23,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.ilay33.airrepsstudio.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -63,14 +66,15 @@ private fun firmwareGroup(m: CloneModel): String? = when (m.id) {
     else -> if (m.builder == "Huilian") "Huilian" else null
 }
 
+@Composable
 private fun featureLabel(key: String): String = when (key) {
     CloneModels.F.eq -> "EQ"
-    CloneModels.F.customEQ -> "Custom EQ"
-    CloneModels.F.anc -> "ANC controls"
-    CloneModels.F.touch -> "Touch controls"
-    CloneModels.F.pressureSensitivity -> "Press sensitivity"
-    CloneModels.F.headTracking -> "Head tracking"
-    CloneModels.F.ancBalance -> "ANC balance"
+    CloneModels.F.customEQ -> stringResource(R.string.panel_cap_custom_eq)
+    CloneModels.F.anc -> stringResource(R.string.panel_cap_anc)
+    CloneModels.F.touch -> stringResource(R.string.panel_cap_touch)
+    CloneModels.F.pressureSensitivity -> stringResource(R.string.panel_cap_press)
+    CloneModels.F.headTracking -> stringResource(R.string.panel_cap_head_tracking)
+    CloneModels.F.ancBalance -> stringResource(R.string.panel_cap_anc_balance)
     else -> key
 }
 
@@ -113,8 +117,8 @@ internal fun ModelsDrawer(
     GlassDialog(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Models", color = StudioDesign.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Supported earbuds, by chipset. Tap a model to show its firmware packages.",
+                Text(stringResource(R.string.panel_models), color = StudioDesign.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.panel_models_sub),
                     color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
@@ -132,11 +136,10 @@ internal fun ModelsDrawer(
                     }
                 }
             }
-            Text("Capabilities are what the community reports for each model; firmware counts come from the Studio catalog. " +
-                "Selecting a model only filters the package list — Install still requires a verified match with your earbuds.",
+            Text(stringResource(R.string.panel_models_footer),
                 color = StudioDesign.secondary, fontSize = 11.sp, lineHeight = 15.sp)
         }
-        ActionPill("Done", onDismiss, primary = false, enabled = true)
+        ActionPill(stringResource(R.string.panel_done), onDismiss, primary = false, enabled = true)
     }
 }
 
@@ -162,8 +165,8 @@ private fun ModelCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(m.name, Modifier.weight(1f), color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (isCurrent) Badge("Connected")
-            if (selected) Badge("Selected")
+            if (isCurrent) Badge(stringResource(R.string.panel_connected))
+            if (selected) Badge(stringResource(R.string.panel_selected))
         }
         Text(
             buildString {
@@ -199,10 +202,9 @@ private fun ModelCard(
         }
         Text(
             when {
-                group == null -> "No firmware group in the catalog"
-                count == 0 -> "No packages in the catalog yet — tap to view group"
-                count == 1 -> "1 firmware package — tap to view"
-                else -> "$count firmware packages — tap to view"
+                group == null -> stringResource(R.string.panel_no_fw_group)
+                count == 0 -> stringResource(R.string.panel_no_packages)
+                else -> pluralStringResource(R.plurals.panel_fw_packages, count, count)
             },
             color = if (group == null) StudioDesign.secondary else StudioDesign.accent,
             fontSize = 12.sp, fontWeight = FontWeight.Medium,

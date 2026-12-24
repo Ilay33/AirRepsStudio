@@ -15,12 +15,54 @@ fun le16(v: Int): ByteArray = bytesOf(v and 0xFF, (v shr 8) and 0xFF)
 
 fun le32(v: Long): ByteArray = ByteArray(4) { ((v shr (8 * it)) and 0xFF).toByte() }
 
-fun ByteArray.hex(): String = joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+private const val HEX_UPPER = "0123456789ABCDEF"
+private const val HEX_LOWER = "0123456789abcdef"
+
+/** Uppercase hex, space separated (`05 5A …`); empty array is `""`. No per-byte Formatter. */
+fun ByteArray.hex(): String {
+    if (isEmpty()) return ""
+    val out = StringBuilder(size * 3 - 1)
+    for (i in indices) {
+        if (i > 0) out.append(' ')
+        val v = this[i].toInt() and 0xFF
+        out.append(HEX_UPPER[v shr 4]).append(HEX_UPPER[v and 0xF])
+    }
+    return out.toString()
+}
+
+/** Lowercase hex without separators over `[startIndex, endIndex)` (hashes); no slice copy. */
+fun ByteArray.hexCompact(startIndex: Int = 0, endIndex: Int = size): String {
+    val out = StringBuilder((endIndex - startIndex) * 2)
+    for (i in startIndex until endIndex) {
+        val v = this[i].toInt() and 0xFF
+        out.append(HEX_LOWER[v shr 4]).append(HEX_LOWER[v and 0xF])
+    }
+    return out.toString()
+}
+
+/** `0x` + [value] as exactly [width] uppercase hex digits, without Formatter. */
+internal fun hexPrefixed(value: Int, width: Int): String {
+    val out = StringBuilder(2 + width).append("0x")
+    for (shift in (width - 1) * 4 downTo 0 step 4) out.append(HEX_UPPER[(value shr shift) and 0xF])
+    return out.toString()
+}
 
 fun hexBytes(s: String): ByteArray? {
-    val clean = s.filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
-    if (clean.length % 2 != 0) return null
-    return ByteArray(clean.length / 2) { clean.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
+    var nibbles = 0
+    for (c in s) if (c.isDigit() || c.lowercaseChar() in 'a'..'f') nibbles++
+    if (nibbles % 2 != 0) return null
+    val out = ByteArray(nibbles / 2)
+    var at = 0
+    var high = -1
+    for (c in s) {
+        if (!c.isDigit() && c.lowercaseChar() !in 'a'..'f') continue
+        val v = c.digitToIntOrNull(16) ?: return null
+        if (high < 0) high = v else {
+            out[at++] = ((high shl 4) or v).toByte()
+            high = -1
+        }
+    }
+    return out
 }
 
 enum class RaceType(val raw: Int, val shortName: String) {
@@ -30,7 +72,13 @@ enum class RaceType(val raw: Int, val shortName: String) {
     INDICATION(0x5D, "IND");
 
     companion object {
-        fun of(raw: Int): RaceType? = entries.firstOrNull { it.raw == raw }
+        fun of(raw: Int): RaceType? = when (raw) {
+            COMMAND.raw -> COMMAND
+            RESPONSE.raw -> RESPONSE
+            COMMAND_NO_RESPONSE.raw -> COMMAND_NO_RESPONSE
+            INDICATION.raw -> INDICATION
+            else -> null
+        }
     }
 }
 
@@ -42,7 +90,7 @@ class RacePacket(val type: RaceType, val id: Int, val payload: ByteArray = ByteA
         other is RacePacket && other.type == type && other.id == id && other.payload.contentEquals(payload)
 
     override fun hashCode(): Int = (type.hashCode() * 31 + id) * 31 + payload.contentHashCode()
-    override fun toString(): String = "RacePacket(${type.shortName} 0x%04X ${payload.hex()})".format(id)
+    override fun toString(): String = "RacePacket(${type.shortName} ${hexPrefixed(id, 4)} ${payload.hex()})"
 }
 
 sealed class RaceFrameError(message: String) : Exception(message) {
@@ -59,7 +107,12 @@ object RaceFrame {
     fun encode(type: RaceType, id: Int, payload: ByteArray = ByteArray(0), head: Int = START): ByteArray {
         val len = 2 + payload.size
         require(len <= 0xFFFF) { "payload too long" }
-        return bytesOf(head, type.raw, len and 0xFF, len shr 8, id and 0xFF, (id shr 8) and 0xFF) + payload
+        val out = ByteArray(HEADER_SIZE + payload.size)
+        out[0] = head.toByte(); out[1] = type.raw.toByte()
+        out[2] = (len and 0xFF).toByte(); out[3] = (len shr 8).toByte()
+        out[4] = (id and 0xFF).toByte(); out[5] = ((id shr 8) and 0xFF).toByte()
+        payload.copyInto(out, HEADER_SIZE)
+        return out
     }
 
     /** True if [b] starts with a plausible RACE header. */
@@ -77,6 +130,16 @@ object RaceFrame {
     }
 
     fun decodeOrNull(b: ByteArray): RacePacket? = try { decode(b) } catch (_: RaceFrameError) { null }
+
+    /** Like [decodeOrNull] for a frame starting at [offset] (relay inner frame); one payload copy, no slice copy first. */
+    internal fun decodeOrNullAt(b: ByteArray, offset: Int): RacePacket? {
+        if (b.size - offset < HEADER_SIZE) return null
+        if (b.u8(offset) != START && b.u8(offset) != START_FOTA) return null
+        val type = RaceType.of(b.u8(offset + 1)) ?: return null
+        val len = b.u16(offset + 2)
+        if (len < 2 || b.size - offset != 4 + len) return null
+        return RacePacket(type, b.u16(offset + 4), b.copyOfRange(offset + HEADER_SIZE, b.size))
+    }
 
     internal fun length(b: ByteArray): Int = b.u16(2)
 }
@@ -105,27 +168,37 @@ class RaceStream {
             out += StreamItem.Incomplete(buffer)
             buffer = ByteArray(0)
         }
-        buffer += chunk
-        while (buffer.isNotEmpty()) {
-            if (buffer.u8(0) != RaceFrame.START && buffer.u8(0) != RaceFrame.START_FOTA) {
-                var next = 1
-                while (next < buffer.size && buffer.u8(next) != RaceFrame.START &&
-                    buffer.u8(next) != RaceFrame.START_FOTA) next++
-                out += StreamItem.Junk(buffer.copyOfRange(0, next))
-                buffer = buffer.copyOfRange(next, buffer.size)
+        // Walk with an offset instead of copying the remainder after every item
+        // (was O(n^2) copies for a chunk holding several frames); the leftover
+        // tail is copied once, and a packet copies only its payload.
+        val data = if (buffer.isEmpty()) chunk else buffer + chunk
+        var at = 0
+        while (at < data.size) {
+            if (data.u8(at) != RaceFrame.START && data.u8(at) != RaceFrame.START_FOTA) {
+                var next = at + 1
+                while (next < data.size && data.u8(next) != RaceFrame.START &&
+                    data.u8(next) != RaceFrame.START_FOTA) next++
+                out += StreamItem.Junk(data.copyOfRange(at, next))
+                at = next
                 continue
             }
-            if (buffer.size < RaceFrame.HEADER_SIZE) break
-            val len = RaceFrame.length(buffer)
-            if (RaceType.of(buffer.u8(1)) == null || len < 2) {
-                out += StreamItem.Junk(buffer.copyOfRange(0, 1))
-                buffer = buffer.copyOfRange(1, buffer.size)
+            if (data.size - at < RaceFrame.HEADER_SIZE) break
+            val len = data.u16(at + 2)
+            val type = RaceType.of(data.u8(at + 1))
+            if (type == null || len < 2) {
+                out += StreamItem.Junk(data.copyOfRange(at, at + 1))
+                at++
                 continue
             }
-            if (buffer.size < 4 + len) break
-            val frame = buffer.copyOfRange(0, 4 + len)
-            buffer = buffer.copyOfRange(4 + len, buffer.size)
-            RaceFrame.decodeOrNull(frame)?.let { out += StreamItem.Packet(it) }
+            if (data.size - at < 4 + len) break
+            out += StreamItem.Packet(
+                RacePacket(type, data.u16(at + 4), data.copyOfRange(at + RaceFrame.HEADER_SIZE, at + 4 + len)))
+            at += 4 + len
+        }
+        buffer = when {
+            at >= data.size -> ByteArray(0)
+            at == 0 && data === chunk -> chunk.copyOf()
+            else -> data.copyOfRange(at, data.size)
         }
         return out
     }

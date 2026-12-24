@@ -90,6 +90,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
@@ -106,6 +107,9 @@ import io.github.ilay33.airrepsstudio.race.BudsOption
 import io.github.ilay33.airrepsstudio.race.ANCFilter
 import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
 import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+import io.github.ilay33.airrepsstudio.race.ExperimentalConfirmation
+import io.github.ilay33.airrepsstudio.race.ExperimentalFamily
+import io.github.ilay33.airrepsstudio.race.MaxPreflight
 import io.github.ilay33.airrepsstudio.race.ExtraSetting
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -120,6 +124,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Shared so the listening-mode pill does not rebuild its gradient on every recomposition. */
+private val RainbowBrush = Brush.linearGradient(StudioDesign.rainbow)
+
 @Composable
 internal fun DisconnectedStudioScreen(
     connection: Connection,
@@ -130,11 +137,10 @@ internal fun DisconnectedStudioScreen(
     onTab: (Int) -> Unit,
 ) {
     val searching = connection is Connection.Connecting || connection is Connection.Reconnecting
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF211615), Color(0xFF53302B), Color(0xFF263438), Color(0xFF12363B)))
-        )
-    ) {
+    val backdropBrush = remember {
+        Brush.verticalGradient(listOf(Color(0xFF211615), Color(0xFF53302B), Color(0xFF263438), Color(0xFF12363B)))
+    }
+    Box(Modifier.fillMaxSize().background(backdropBrush)) {
         Canvas(Modifier.fillMaxSize().blur(if (android.os.Build.VERSION.SDK_INT >= 31) 110.dp else 0.dp)) {
             drawCircle(Color(0xFF142E2E).copy(alpha = .40f), size.width * .65f, Offset(size.width * .02f, size.height * .18f))
             drawCircle(StudioDesign.coral.copy(alpha = .23f), size.width * .62f, Offset(size.width * .94f, size.height * .35f))
@@ -211,16 +217,24 @@ private fun SafetyNote(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 }
 
 @Composable
-internal fun ActionPill(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean) {
+internal fun ActionPill(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean, compact: Boolean = false) {
+    // Fixed height, one line always: long labels (incl. Hebrew) shrink to fit
+    // instead of wrapping and growing the pill tall.
+    var fontSize by remember(text, compact) { mutableStateOf(if (compact) 14f else 16f) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(CircleShape)
+        Modifier.fillMaxWidth().height(if (compact) 46.dp else 50.dp).clip(CircleShape)
             .background(if (primary) StudioDesign.accent else StudioDesign.accent.copy(alpha = .22f))
             .border(1.dp, Color.White.copy(alpha = if (primary) .12f else .14f), CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (compact) 10.dp else 16.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, color = (if (primary) Color.White else StudioDesign.accent).copy(alpha = if (enabled) 1f else .55f), fontSize = 17.sp,
-            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium)
+        Text(text, color = (if (primary) Color.White else StudioDesign.accent).copy(alpha = if (enabled) 1f else .55f),
+            fontSize = fontSize.sp,
+            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            onTextLayout = { if (it.hasVisualOverflow && fontSize > 11f) fontSize -= 1f })
     }
 }
 
@@ -281,6 +295,7 @@ internal fun StudioControlsScreen(
             }
         }
         Spacer(Modifier.height(16.dp))
+        PostFlashRestoreBanner(model, buds)
         BatteryOverview(buds)
         SectionTitle("Listening Mode")
         val supportedModes = model.noiseModes()
@@ -300,7 +315,7 @@ internal fun StudioControlsScreen(
                     Modifier.offset { IntOffset((itemWidth.roundToPx() * selectedAnim).roundToInt(), 0) }
                         .width(itemWidth).height(segmentHeight).clip(RoundedCornerShape(17.dp))
                         .background(StudioDesign.glassFill.copy(alpha = .48f))
-                        .background(Brush.linearGradient(StudioDesign.rainbow))
+                        .background(RainbowBrush)
                         .border(1.dp, StudioDesign.glassHighlight, RoundedCornerShape(17.dp))
                 )
                 Row(Modifier.fillMaxSize()) {
@@ -346,14 +361,16 @@ internal fun StudioControlsScreen(
 /** Read-only extra settings, scattered to where the site shows them (no Lab dump). */
 @Composable
 private fun ExtraReadingRows(model: AppModel, buds: BudsState, vararg settings: ExtraSetting) {
-    val readings = buds.extraReadings().filter { it.setting in settings }
+    val readings = remember(buds) { buds.extraReadings() }.filter { it.setting in settings }
     for (r in readings) {
         val opt = BudsOption.entries.firstOrNull { it.raw == r.setting.index }
         val v = opt?.let { buds.settings?.value(it) }
         if (opt != null && v != null && v in opt.values) {
             StudioCycleOption(extraTitle(r.setting), extraValue(r.value),
                 model.optionWritable(opt, buds), v) {
-                val choices = opt.values
+                // Max color cycles only its generation's range: Gen 1 = 0..4, Gen 2 = 0..9.
+                val choices = if (opt == BudsOption.MAX_COLOR)
+                    (0..ExtraSetting.maxColorLimit(buds.deviceInfo)).toList() else opt.values
                 model.setOption(opt, choices[(choices.indexOf(v) + 1) % choices.size])
             }
         } else {
@@ -370,6 +387,7 @@ private fun ExtraReadingRows(model: AppModel, buds: BudsState, vararg settings: 
 @Composable
 private fun StudioControlOptions(model: AppModel, buds: BudsState) {
     val settings = buds.settings
+    val extraReadings = remember(buds) { buds.extraReadings() }
     val shows = model::optionShown
     fun current(option: BudsOption) = settings?.value(option)?.takeIf(option::supportsReportedValue)
 
@@ -415,7 +433,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
     val gestureOptions = listOf(BudsOption.WEAR_DETECTION, BudsOption.GAME_MODE, BudsOption.PRESS_SENSITIVITY_LEFT,
         BudsOption.PRESS_SENSITIVITY_RIGHT, BudsOption.PRESS_TIMING, BudsOption.END_CALL)
         .filter(shows)
-    if (gestureOptions.isNotEmpty() || buds.extraReadings().any { it.setting.group == ExtraSetting.Group.CONTROLS }) {
+    if (gestureOptions.isNotEmpty() || extraReadings.any { it.setting.group == ExtraSetting.Group.CONTROLS }) {
         SectionTitle("Gesture controls")
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
@@ -430,21 +448,30 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                 for (option in listOf(BudsOption.PRESS_SENSITIVITY_LEFT, BudsOption.PRESS_SENSITIVITY_RIGHT)) {
                     if (option in gestureOptions) {
                         val value = current(option)
-                        StudioCycleOption(option.logName, value?.let { "$it%" } ?: "Not reported",
-                            value != null && model.optionWritable(option, buds), value ?: -1) {
-                            if (value != null) model.setOption(option, if (value >= 100) 50 else value + 5)
-                        }
+                        StudioPercentSlider(
+                            title = stringResource(if (option == BudsOption.PRESS_SENSITIVITY_LEFT)
+                                R.string.panel_press_left else R.string.panel_press_right),
+                            value = value, range = 1..100, resetTo = 75,
+                            enabled = value != null && model.optionWritable(option, buds),
+                        ) { model.setOption(option, it) }
                     }
                 }
                 if (BudsOption.PRESS_TIMING in gestureOptions) {
                     val value = current(BudsOption.PRESS_TIMING)
-                    StudioCycleOption("Press timing", value?.let { "Speed ${(it and 0x0f) + 1} · Hold ${(it shr 4) + 1}" } ?: "Not reported",
-                        value != null && model.optionWritable(BudsOption.PRESS_TIMING, buds), value ?: -1) {
-                        if (value != null) {
-                            val choices = BudsOption.PRESS_TIMING.values
-                            val index = choices.indexOf(value)
-                            if (index >= 0) model.setOption(BudsOption.PRESS_TIMING, choices[(index + 1) % choices.size])
-                        }
+                    val writable = value != null && model.optionWritable(BudsOption.PRESS_TIMING, buds)
+                    StudioSegmentedRow(stringResource(R.string.panel_press_speed),
+                        listOf(stringResource(R.string.panel_speed_default), stringResource(R.string.panel_speed_slow),
+                            stringResource(R.string.panel_speed_slowest)),
+                        value?.let { it and 0x0f }, writable) { speed ->
+                        if (value != null) model.setOption(BudsOption.PRESS_TIMING,
+                            BudsOption.pressTiming(speed, value shr 4))
+                    }
+                    StudioSegmentedRow(stringResource(R.string.panel_press_hold),
+                        listOf(stringResource(R.string.panel_hold_default), stringResource(R.string.panel_hold_shorter),
+                            stringResource(R.string.panel_hold_shortest)),
+                        value?.let { it shr 4 }, writable) { hold ->
+                        if (value != null) model.setOption(BudsOption.PRESS_TIMING,
+                            BudsOption.pressTiming(value and 0x0f, hold))
                     }
                 }
                 if (BudsOption.END_CALL in gestureOptions) {
@@ -458,22 +485,45 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                     ExtraSetting.PRESS_AND_HOLD_LEFT, ExtraSetting.PRESS_AND_HOLD_RIGHT,
                     ExtraSetting.TRIPLE_TAP_LEFT, ExtraSetting.TRIPLE_TAP_RIGHT,
                     ExtraSetting.FIVE_TAPS_LEFT, ExtraSetting.FIVE_TAPS_RIGHT,
-                    ExtraSetting.TOUCH_WHILE_WORN, ExtraSetting.IN_EAR_SENSITIVITY_LEFT,
-                    ExtraSetting.IN_EAR_SENSITIVITY_RIGHT, ExtraSetting.HEAD_GESTURES,
-                    ExtraSetting.DIGITAL_CROWN, ExtraSetting.ANC_BUTTON)
+                    ExtraSetting.TOUCH_WHILE_WORN,
+                    ExtraSetting.DIGITAL_CROWN, ExtraSetting.ANC_BUTTON, ExtraSetting.MAX_COLOR)
+                // Head gestures: toggle + which motion accepts (site Spatial & features).
+                if (extraReadings.any { it.setting == ExtraSetting.HEAD_GESTURES }) {
+                    val raw = buds.settings?.value(BudsOption.HEAD_GESTURES)
+                    val writable = raw != null && model.optionWritable(BudsOption.HEAD_GESTURES, buds)
+                    StudioToggleOption(stringResource(R.string.panel_head_gestures),
+                        raw?.let { it and 0x10 != 0 }, writable) {
+                        if (raw != null) model.setOption(BudsOption.HEAD_GESTURES,
+                            if (raw and 0x10 != 0) raw and 0x0f else raw or 0x10)
+                    }
+                    StudioSegmentedRow(stringResource(R.string.panel_answer_calls),
+                        listOf(stringResource(R.string.panel_nod_accepts), stringResource(R.string.panel_shake_accepts)),
+                        raw?.let { it and 0x0f }, writable && raw != null && raw and 0x10 != 0) { accept ->
+                        if (raw != null) model.setOption(BudsOption.HEAD_GESTURES, (raw and 0x10) or accept)
+                    }
+                }
+                // In-ear sensor sensitivity sliders + reset (site Call & in-ear card).
+                for ((option, titleRes) in listOf(
+                    BudsOption.IN_EAR_SENSITIVITY_LEFT to R.string.panel_in_ear_left,
+                    BudsOption.IN_EAR_SENSITIVITY_RIGHT to R.string.panel_in_ear_right)) {
+                    if (buds.settings?.value(option)?.let { it in option.values } == true) {
+                        StudioPercentSlider(stringResource(titleRes), current(option), 0..100, resetTo = 40,
+                            enabled = model.optionWritable(option, buds)) { model.setOption(option, it) }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
     }
 
     if (shows(BudsOption.HEAD_TRACKING)) {
-        SectionTitle("Spatial audio")
+        SectionTitle(stringResource(R.string.panel_spatial_audio))
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
                 val value = current(BudsOption.HEAD_TRACKING)
-                Text("Head tracking", color = StudioDesign.text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
+                Text(stringResource(R.string.panel_head_tracking), color = StudioDesign.text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(StudioDesign.glassFill.copy(alpha = .35f)).padding(4.dp)) {
-                    listOf(1 to "Off", 3 to "Fixed", 2 to "Head Tracked").forEach { (v, label) ->
+                    listOf(1 to stringResource(R.string.panel_off), 3 to stringResource(R.string.panel_fixed), 2 to stringResource(R.string.panel_head_tracked)).forEach { (v, label) ->
                         val selected = value == v
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                             .background(if (selected) StudioDesign.glassFill.copy(alpha = .55f) else Color.Transparent)
@@ -484,12 +534,12 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    listOf(1 to "Off", 3 to "Fixed", 2 to "Head Tracked").forEach { (v, label) ->
+                    listOf(1 to stringResource(R.string.panel_off), 3 to stringResource(R.string.panel_fixed), 2 to stringResource(R.string.panel_head_tracked)).forEach { (v, label) ->
                         Text(label, Modifier.weight(1f), color = if (value == v) StudioDesign.text else StudioDesign.secondary,
                             fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
                     }
                 }
-                Text("Hearing assistance uses the Personal Tuning EQ in Sound.", color = StudioDesign.secondary,
+                Text(stringResource(R.string.panel_hearing_note), color = StudioDesign.secondary,
                     fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
             }
         }
@@ -497,8 +547,9 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
     }
 
     val featureSettings = arrayOf(ExtraSetting.HEY_SIRI, ExtraSetting.CASE_CHIME,
-        ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING)
-    if (buds.extraReadings().any { it.setting in featureSettings }) {
+        ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING, ExtraSetting.LEFT_RIGHT_ADAPT,
+        ExtraSetting.CONNECTION_POPUP)
+    if (extraReadings.any { it.setting in featureSettings }) {
         SectionTitle("Features")
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
@@ -509,25 +560,215 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                         model.setOption(opt, if (v == 1) 0 else 1)
                     }
                 }
-                ExtraReadingRows(model, buds, ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING)
+                // Auto switch L/R (setting 35): bit0 on/off, keep the prompt-language bit.
+                buds.settings?.value(BudsOption.LEFT_RIGHT_ADAPT)?.takeIf { it in 0..3 }?.let { v ->
+                    StudioToggleOption(stringResource(R.string.panel_auto_switch_lr), v and 1 == 1,
+                        model.optionWritable(BudsOption.LEFT_RIGHT_ADAPT, buds)) {
+                        model.setOption(BudsOption.LEFT_RIGHT_ADAPT, if (v and 1 == 1) v and 2 else v or 1)
+                    }
+                }
+                // iOS popup (setting 3, inverted: 0 = on). Controls only, per user.
+                buds.settings?.value(BudsOption.CONNECTION_POPUP)?.takeIf { it in 0..1 }?.let { v ->
+                    StudioToggleOption(stringResource(R.string.panel_ios_popup), v == 0,
+                        model.optionWritable(BudsOption.CONNECTION_POPUP, buds)) {
+                        model.setOption(BudsOption.CONNECTION_POPUP, if (v == 0) 1 else 0)
+                    }
+                }
+                // Multipoint (36: 1 on / 2 off) + switching mode (21: 0 Smart / 1 Normal).
+                buds.settings?.value(BudsOption.MULTIPOINT)?.takeIf { it in 1..2 }?.let { v ->
+                    StudioToggleOption(stringResource(R.string.panel_multipoint), v == 1,
+                        model.optionWritable(BudsOption.MULTIPOINT, buds)) {
+                        model.setOption(BudsOption.MULTIPOINT, if (v == 1) 2 else 1)
+                    }
+                }
+                buds.settings?.value(BudsOption.MULTIPOINT_SWITCHING)?.takeIf { it in 0..1 }?.let { v ->
+                    StudioSegmentedRow(stringResource(R.string.panel_switching_mode),
+                        listOf(stringResource(R.string.panel_smart_emp), stringResource(R.string.panel_normal_emp)),
+                        v, model.optionWritable(BudsOption.MULTIPOINT_SWITCHING, buds)) {
+                        model.setOption(BudsOption.MULTIPOINT_SWITCHING, it)
+                    }
+                    val mp = buds.settings?.value(BudsOption.MULTIPOINT)
+                    if ((mp == 2 || v != 0) && model.optionWritable(BudsOption.MULTIPOINT_SWITCHING, buds)) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.panel_switching_setup), Modifier.weight(1f),
+                                color = StudioDesign.secondary, fontSize = 13.sp)
+                            ActionPill(stringResource(R.string.panel_set_up_switching), {
+                                if (mp == 2) model.setOption(BudsOption.MULTIPOINT, 1)
+                                model.setOption(BudsOption.MULTIPOINT_SWITCHING, 0)
+                            }, primary = true, enabled = true)
+                        }
+                    }
+                }
+                // Chime / voice-prompt volume (NVKEY 0xE084), read on demand.
+                val chime by model.chimeLevel.collectAsStateWithLifecycle()
+                val chimeChecked by model.chimeChecked.collectAsStateWithLifecycle()
+                LaunchedEffect(buds.isReady) { if (buds.isReady) model.loadChimeLevel(force = true) }
+                val chimeConfig = chime
+                if (chimeConfig != null) {
+                    StudioPercentSlider(stringResource(R.string.panel_chime_volume), chimeConfig.level,
+                        0..chimeConfig.maxLevel, resetTo = minOf(13, chimeConfig.maxLevel),
+                        enabled = AppModel.canWrite(buds),
+                        suffix = "/${chimeConfig.maxLevel}") { model.setChimeLevel(it) }
+                    Text(stringResource(R.string.panel_chime_level_detail,
+                        chimeConfig.percent, chimeConfig.approxCentiDb / 100.0),
+                        color = StudioDesign.secondary, fontSize = 12.sp)
+                } else if (chimeChecked && buds.isReady) {
+                    Text(stringResource(R.string.panel_chime_volume), color = StudioDesign.text, fontSize = 14.sp)
+                    Text(stringResource(R.string.panel_chime_unsupported),
+                        color = StudioDesign.secondary, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+
+    SectionTitle(stringResource(R.string.panel_dsp_title))
+    StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
+            val ancGain by model.ancGain.collectAsStateWithLifecycle()
+            val latency by model.a2dpLatency.collectAsStateWithLifecycle()
+            val earFit by model.earFit.collectAsStateWithLifecycle()
+            val env by model.env.collectAsStateWithLifecycle()
+            var fitArmed by remember { mutableStateOf(false) }
+            var fitBusy by remember { mutableStateOf(false) }
+            var envBusy by remember { mutableStateOf(false) }
+            LaunchedEffect(buds.isReady) { if (buds.isReady) model.loadDsp(force = true) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) {
+                    ActionPill(stringResource(R.string.panel_dsp_refresh),
+                        { model.refreshDsp() }, primary = false,
+                        enabled = buds.isReady && !fitBusy, compact = true)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.panel_dsp_gain_title), color = StudioDesign.text, fontSize = 14.sp)
+            Text(stringResource(R.string.panel_dsp_gain_desc), color = StudioDesign.secondary, fontSize = 12.sp)
+            ancGain?.let { g ->
+                var anc by remember(g) { mutableStateOf(g.ancCentiDb / 50) }
+                var pt by remember(g) { mutableStateOf(g.passthruCentiDb / 50) }
+                DspStepSlider(stringResource(R.string.panel_dsp_trans_gain), pt, -12..12,
+                    AppModel.canWrite(buds)) { pt = it }
+                DspStepSlider(stringResource(R.string.panel_dsp_anc_gain), anc, -12..6,
+                    AppModel.canWrite(buds)) { anc = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_dsp_apply_save),
+                            { model.setAncGain(anc * 50, pt * 50) }, primary = true,
+                            enabled = AppModel.canWrite(buds))
+                    }
+                    Box(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_dsp_reset_db),
+                            { model.setAncGain(0, 0) }, primary = false,
+                            enabled = AppModel.canWrite(buds))
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.panel_dsp_latency_title), color = StudioDesign.text, fontSize = 14.sp)
+            Text(stringResource(R.string.panel_dsp_latency_desc), color = StudioDesign.secondary, fontSize = 12.sp)
+            latency?.let { l ->
+                var normal by remember(l) { mutableStateOf(l.normalMs) }
+                var game by remember(l) { mutableStateOf(l.gameMs) }
+                // Preset chips only move the sliders (site); Save/Stock below still write.
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val presetLabels = listOf(R.string.panel_dsp_preset_low, R.string.panel_dsp_preset_ultra)
+                    io.github.ilay33.airrepsstudio.race.DspControls.LATENCY_PRESETS
+                        .zip(presetLabels).forEach { (preset, label) ->
+                            Box(Modifier.weight(1f)) {
+                                ActionPill(stringResource(label),
+                                    { normal = preset.normalMs; game = preset.gameMs },
+                                    primary = normal == preset.normalMs && game == preset.gameMs,
+                                    enabled = AppModel.canWrite(buds), compact = true)
+                            }
+                        }
+                }
+                DspMsSlider(stringResource(R.string.panel_dsp_normal_latency), normal, 80..200,
+                    AppModel.canWrite(buds)) { normal = it }
+                DspMsSlider(stringResource(R.string.panel_dsp_game_latency), game, 60..140,
+                    AppModel.canWrite(buds)) { game = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_dsp_save_latency),
+                            { model.setA2dpLatency(normal, game) }, primary = true,
+                            enabled = AppModel.canWrite(buds), compact = true)
+                    }
+                    Box(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_dsp_stock_latency),
+                            { model.setA2dpLatency(140, 100) }, primary = false,
+                            enabled = AppModel.canWrite(buds), compact = true)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.panel_dsp_fit_title), color = StudioDesign.text, fontSize = 14.sp)
+            Text(stringResource(R.string.panel_dsp_fit_desc), color = StudioDesign.secondary, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) {
+                    // While running this cancels the test (site abort); otherwise it arms the warning.
+                    ActionPill(if (fitBusy) stringResource(R.string.panel_dsp_cancel_fit)
+                        else stringResource(R.string.panel_dsp_run_fit),
+                        { if (fitBusy) model.cancelEarFit() else fitArmed = true },
+                        primary = fitBusy, enabled = buds.isReady)
+                }
+                Box(Modifier.weight(1f)) {
+                    ActionPill(stringResource(R.string.panel_dsp_read_env),
+                        { envBusy = true; model.loadEnv { envBusy = false } }, primary = false,
+                        enabled = buds.isReady && !envBusy)
+                }
+            }
+            if (fitArmed && !fitBusy) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.panel_dsp_fit_warning),
+                    color = StudioDesign.secondary, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_dsp_run_anyway),
+                            { fitArmed = false; fitBusy = true; model.runEarFit { fitBusy = false } },
+                            primary = true, enabled = buds.isReady)
+                    }
+                    Box(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_dsp_cancel),
+                            { fitArmed = false }, primary = false, enabled = true)
+                    }
+                }
+            }
+            earFit?.let { f ->
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.panel_dsp_fit_result,
+                    fitText(f.left), fitText(f.right)), color = StudioDesign.text, fontSize = 13.sp)
+            }
+            env?.let { e ->
+                Spacer(Modifier.height(8.dp))
+                Text(buildString {
+                    append(stringResource(R.string.panel_dsp_env_level, e.level))
+                    e.ffCentiDb?.let { append(" · " + stringResource(R.string.panel_dsp_ambient_db, it / 100.0)) }
+                    e.windDetected?.let {
+                        append(" · " + stringResource(
+                            if (it) R.string.panel_dsp_wind_detected else R.string.panel_dsp_calm))
+                    }
+                }, color = StudioDesign.text, fontSize = 13.sp)
             }
         }
     }
-    SectionTitle("Find My Buds")
+    Spacer(Modifier.height(14.dp))
+    SectionTitle(stringResource(R.string.panel_find_my))
     StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
             var findBusy by remember { mutableStateOf(false) }
             var findMsg by remember { mutableStateOf<String?>(null) }
-            Text("Ring both earbuds and blink their lights.", color = StudioDesign.secondary, fontSize = 13.sp)
+            Text(stringResource(R.string.panel_find_my_desc), color = StudioDesign.secondary, fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) {
-                    ActionPill(if (findBusy) "Sending…" else "Ring", {
+                    ActionPill(if (findBusy) stringResource(R.string.panel_sending) else stringResource(R.string.panel_ring), {
                         findBusy = true; model.findMyBuds(true) { findMsg = it; findBusy = false }
                     }, primary = true, enabled = buds.isReady && !findBusy)
                 }
                 Box(Modifier.weight(1f)) {
-                    ActionPill("Stop", {
+                    ActionPill(stringResource(R.string.panel_stop), {
                         findBusy = true; model.findMyBuds(false) { findMsg = it; findBusy = false }
                     }, primary = false, enabled = buds.isReady && !findBusy)
                 }
@@ -578,6 +819,95 @@ private fun RowIcon(title: String) {
     }
     Icon(icon, null, Modifier.size(20.dp), tint = StudioDesign.accent)
     Spacer(Modifier.width(10.dp))
+}
+
+
+/** Percent slider with reset, writes on release (site press/in-ear/chime sliders). */
+@Composable
+private fun StudioPercentSlider(title: String, value: Int?, range: IntRange, resetTo: Int,
+    enabled: Boolean, suffix: String = "%", onCommit: (Int) -> Unit) {
+    var local by remember(value) { mutableStateOf(value?.toFloat() ?: resetTo.toFloat()) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RowIcon(title)
+            Text(title, Modifier.weight(1f), color = StudioDesign.text, fontSize = 14.sp)
+            Text(value?.let { "${local.roundToInt()}$suffix" } ?: "Not reported",
+                color = StudioDesign.secondary, fontSize = 13.sp)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.panel_reset_value, resetTo),
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = enabled && value != resetTo) { onCommit(resetTo) }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                color = if (enabled && value != resetTo) StudioDesign.accent else StudioDesign.secondary,
+                fontSize = 12.sp)
+        }
+        StudioLiquidSlider(local, { local = it }, Modifier.fillMaxWidth(),
+            enabled = enabled && value != null,
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            onValueChangeFinished = { if (value != null && local.roundToInt() != value) onCommit(local.roundToInt()) })
+    }
+}
+
+
+@Composable
+private fun fitText(fit: io.github.ilay33.airrepsstudio.race.DspControls.Fit): String =
+    stringResource(when (fit) {
+        io.github.ilay33.airrepsstudio.race.DspControls.Fit.GOOD -> R.string.panel_dsp_good_seal
+        io.github.ilay33.airrepsstudio.race.DspControls.Fit.ADJUST -> R.string.panel_dsp_adjust_fit
+        io.github.ilay33.airrepsstudio.race.DspControls.Fit.UNKNOWN -> R.string.panel_dsp_not_detected
+    })
+
+/** Gain slider in 0.5 dB steps (value = steps). */
+@Composable
+private fun DspStepSlider(title: String, steps: Int, range: IntRange, enabled: Boolean,
+    onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = StudioDesign.text, fontSize = 14.sp)
+            Text("%+.1f dB".format(steps * 0.5), color = StudioDesign.secondary, fontSize = 13.sp)
+        }
+        StudioLiquidSlider(steps.toFloat(), { onChange(it.roundToInt()) }, Modifier.fillMaxWidth(),
+            enabled = enabled, valueRange = range.first.toFloat()..range.last.toFloat())
+    }
+}
+
+/** Latency slider in 5 ms steps. */
+@Composable
+private fun DspMsSlider(title: String, ms: Int, range: IntRange, enabled: Boolean,
+    onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = StudioDesign.text, fontSize = 14.sp)
+            Text("$ms ms", color = StudioDesign.secondary, fontSize = 13.sp)
+        }
+        StudioLiquidSlider(ms.toFloat(), { onChange((it.roundToInt() / 5) * 5) },
+            Modifier.fillMaxWidth(), enabled = enabled,
+            valueRange = range.first.toFloat()..range.last.toFloat())
+    }
+}
+
+/** Small segmented row (site press speed/hold, switching mode, answer-calls). */
+@Composable
+private fun StudioSegmentedRow(title: String, labels: List<String>, selected: Int?,
+    enabled: Boolean, onPick: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RowIcon(title)
+            Text(title, color = StudioDesign.text, fontSize = 14.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(StudioDesign.glassFill.copy(alpha = .35f)).padding(4.dp)) {
+            labels.forEachIndexed { i, label ->
+                Text(label, Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                    .background(if (selected == i) StudioDesign.glassFill.copy(alpha = .55f) else Color.Transparent)
+                    .clickable(enabled = enabled && selected != i, role = Role.Button) { onPick(i) }
+                    .padding(vertical = 7.dp),
+                    color = if (selected == i) StudioDesign.text else StudioDesign.secondary,
+                    fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+        }
+    }
 }
 
 @Composable
@@ -643,55 +973,57 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue("Build", it) }
             StudioIdentityValue("Serial number", "Unavailable from verified Android driver")
         }
-        StudioIdentityPanel("Bluetooth name") {
+        StudioIdentityPanel(stringResource(R.string.panel_bt_name)) {
             var newName by remember(connectedName) { mutableStateOf(connectedName ?: "") }
             var renameBusy by remember { mutableStateOf(false) }
             var renameMsg by remember { mutableStateOf<String?>(null) }
-            Text("Writes the name to both earbuds and verifies on read-back. Reconnect after renaming.", color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+            val renamedText = stringResource(R.string.panel_renamed)
+            val renameFailedText = stringResource(R.string.panel_rename_failed)
+            Text(stringResource(R.string.panel_bt_name_desc), color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Bluetooth name") })
+                label = { Text(stringResource(R.string.panel_bt_name)) })
             Spacer(Modifier.height(8.dp))
-            ActionPill(if (renameBusy) "Renaming…" else "Rename earbuds", {
+            ActionPill(if (renameBusy) stringResource(R.string.panel_renaming) else stringResource(R.string.panel_rename_earbuds), {
                 if (!renameBusy) { renameBusy = true; renameMsg = null
                     model.setBluetoothName(newName) { ok -> renameBusy = false
-                        renameMsg = if (ok) "Renamed — disconnect and reconnect to see the new name." else "Rename failed — see error." } }
+                        renameMsg = if (ok) renamedText else renameFailedText } }
             }, primary = true, enabled = buds.isReady && !renameBusy && newName.isNotBlank())
             renameMsg?.let { Spacer(Modifier.height(8.dp)); Text(it, color = StudioDesign.text, fontSize = 13.sp) }
         }
-        StudioIdentityPanel("iPhone identity check") {
+        StudioIdentityPanel(stringResource(R.string.panel_iphone_check)) {
             var identityResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.IdentityCheck.Result?>(null) }
             var identityBusy by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
-            Text("Checks the eight identity records iOS needs (Pro 3 V7 TB and Pro 2 V5.3 TB). Serial values are never shown.",
+            Text(stringResource(R.string.panel_iphone_check_desc),
                 color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(8.dp))
-            ActionPill(if (identityBusy) "Checking…" else "Check identity records", {
+            ActionPill(if (identityBusy) stringResource(R.string.panel_checking) else stringResource(R.string.panel_check_records), {
                 if (!identityBusy) { identityBusy = true; scope.launch {
                     identityResult = runCatching { io.github.ilay33.airrepsstudio.race.IdentityCheck.run(model.session) }.getOrNull()
                     identityBusy = false } }
             }, primary = false, enabled = buds.isReady && !identityBusy)
             identityResult?.let { r ->
                 Spacer(Modifier.height(8.dp))
-                Text(r.verdict, color = StudioDesign.text, fontSize = 13.sp, lineHeight = 18.sp)
-                r.firmware?.let { StudioIdentityValue("Firmware", it) }
+                Text(identityVerdictText(r), color = StudioDesign.text, fontSize = 13.sp, lineHeight = 18.sp)
+                r.firmware?.let { StudioIdentityValue(stringResource(R.string.panel_firmware), it) }
                 if (r.mode == 0 || r.partnerMode == 0)
-                    Text("Apple mode is off. On ULTRA firmware it can be switched on here; on stock firmware it cannot.",
+                    Text(stringResource(R.string.panel_apple_mode_off),
                         color = Color(0xFFFFB340), fontSize = 12.sp, lineHeight = 17.sp)
                 if (r.appleModeOnlyFault &&
                     io.github.ilay33.airrepsstudio.race.IdentityCheck.repairFirmwareOk(r.project, r.firmware)) {
                     Spacer(Modifier.height(8.dp))
-                    ActionPill(if (identityBusy) "Enabling…" else "Enable Apple mode", {
+                    ActionPill(if (identityBusy) stringResource(R.string.panel_enabling) else stringResource(R.string.panel_enable_apple), {
                         if (!identityBusy) { identityBusy = true; scope.launch {
                             identityResult = runCatching { model.session.enableAppleMode() }
                                 .getOrElse { identityResult }
                             identityBusy = false } }
                     }, primary = true, enabled = buds.isReady && !identityBusy)
                 }
-                r.model?.let { StudioIdentityValue("Model number", it) }
+                r.model?.let { StudioIdentityValue(stringResource(R.string.panel_model_number), it) }
                 r.records.forEach { rec ->
-                    StudioIdentityValue(rec.label, when (rec.present) {
-                        true -> "Present (${rec.length} bytes)"; false -> "Missing"; null -> "Unreadable" })
+                    StudioIdentityValue(identityRecordLabel(rec.key, rec.label), when (rec.present) {
+                        true -> stringResource(R.string.panel_present_bytes, rec.length ?: 0); false -> stringResource(R.string.panel_missing); null -> stringResource(R.string.panel_unreadable) })
                 }
             }
         }
@@ -711,7 +1043,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
     }
 }
 
-/** Firmware tab, like the site's Firmware & iOS Popup section. Verify-only for now. */
+/** Firmware tab. The iOS Popup toggle lives in Controls Features only. */
 @Composable
 internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, padding: PaddingValues) {
     val buds by model.buds.collectAsStateWithLifecycle()
@@ -722,8 +1054,9 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
     ) {
         Column {
             Text("Firmware", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Firmware & iOS Popup", color = StudioDesign.secondary, fontSize = 14.sp)
+            Text("Installed firmware, packages and flashing.", color = StudioDesign.secondary, fontSize = 14.sp)
         }
+        PostFlashRestoreBanner(model, buds)
         StudioIdentityPanel("Installed") {
             StudioIdentityValue("Connection", if (buds.isReady) "Connected" else "Not connected")
             StudioIdentityValue("Model", model.detectedModel()?.name ?: "Not identified")
@@ -752,15 +1085,6 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
         }
         StudioIdentityPanel("Verify a package") {
             FirmwareVerifyPanel(buds.chip?.firmware)
-        }
-        if (buds.extraReadings().any { it.setting == ExtraSetting.CONNECTION_POPUP }) {
-            StudioIdentityPanel("iOS Popup") {
-                val v = buds.settings?.value(BudsOption.CONNECTION_POPUP)
-                StudioToggleOption("Connection popup", v?.let { it == 0 },
-                    v != null && model.optionWritable(BudsOption.CONNECTION_POPUP, buds)) {
-                    model.setOption(BudsOption.CONNECTION_POPUP, if (v == 0) 1 else 0)
-                }
-            }
         }
         StudioIdentityPanel("Flashing") {
             Text("Install a verified package from the list above. Flashing checks the package " +
@@ -869,11 +1193,12 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     var flashProgress by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.FotaProgress?>(null) }
     var flashError by remember { mutableStateOf<String?>(null) }
     var flashDone by remember { mutableStateOf(false) }
+    var flashedName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(deviceFirmware, selectedModel) { report = null; confirmInstall = null; flashDone = false }
     val deviceProject = FirmwareFileVerify.extractProjectCode(deviceFirmware)
     // Model groups like the Studio site's model picker, mapped to package projects.
     // Newest models first, like the Studio site's model list.
-    val models = listOf(
+    val models = remember(deviceProject) { listOf(
         "My earbuds" to setOfNotNull(deviceProject),
         "Pro 3 V7 TB" to setOf("S865"),
         "Pro 2 V5.3 TB" to setOf("S705"),
@@ -886,20 +1211,22 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         "Pro 2 HR" to setOf("HR"),
         "Huilian" to setOf("HUILIAN"),
         "All" to emptySet(),
-    )
+    ) }
     val activeModel = selectedModel ?: if (deviceProject != null) "My earbuds" else "All"
     val activeProjects = models.firstOrNull { it.first == activeModel }?.second.orEmpty()
-    val names = catalogNames.filter { !FirmwareCatalog.isWithheld(it) }.filter { name ->
-        when {
-            activeModel == "All" -> true
-            activeModel == "Pro 2 HR" -> name.startsWith("HR")
-            activeModel == "Huilian" -> name.startsWith("huilian")
-            else -> FirmwareFileVerify.extractProjectCode(name) in activeProjects
+    val names = remember(catalogNames, activeModel, activeProjects) {
+        catalogNames.filter { !FirmwareCatalog.isWithheld(it) }.filter { name ->
+            when {
+                activeModel == "All" -> true
+                activeModel == "Pro 2 HR" -> name.startsWith("HR")
+                activeModel == "Huilian" -> name.startsWith("huilian")
+                else -> FirmwareFileVerify.extractProjectCode(name) in activeProjects
+            }
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Models",
+            stringResource(R.string.panel_models),
             Modifier.clip(CircleShape).background(StudioDesign.accent.copy(alpha = .22f))
                 .border(1.dp, StudioDesign.accent.copy(alpha = .4f), CircleShape)
                 .clickable(role = Role.Button) { modelsOpen = true }
@@ -907,7 +1234,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             color = StudioDesign.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.width(10.dp))
-        Text("All supported models, by chipset", color = StudioDesign.secondary, fontSize = 12.sp)
+        Text(stringResource(R.string.panel_all_models), color = StudioDesign.secondary, fontSize = 12.sp)
     }
     if (modelsOpen) {
         ModelsDrawer(
@@ -987,25 +1314,32 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(name.removeSuffix("_fota.bin").removeSuffix(".up"), color = StudioDesign.text, fontSize = 13.sp)
-                Text((FirmwareFileVerify.extractProjectCode(name) ?: "Other model") +
-                    if (FirmwareCatalog.isTester(name)) " · TESTER — not confirmed on hardware" else "",
+                Text((FirmwareFileVerify.extractProjectCode(name) ?: stringResource(R.string.panel_other_model)) +
+                    if (FirmwareCatalog.isTester(name)) stringResource(R.string.panel_tester_row) else "",
                     color = if (FirmwareCatalog.isTester(name)) Color(0xFFFFB340) else StudioDesign.secondary, fontSize = 11.sp)
                 io.github.ilay33.airrepsstudio.race.FirmwareNotes.note(name)?.let {
                     Text(it, color = StudioDesign.secondary, fontSize = 11.sp, lineHeight = 15.sp)
                 }
-                FirmwareCatalog.maxWarning(name)?.let {
-                    Text(it, color = Color(0xFFF2555A), fontSize = 11.sp, lineHeight = 15.sp)
+                if (FirmwareCatalog.isMaxPackage(name)) {
+                    Text(stringResource(R.string.panel_max_unrecoverable), color = Color(0xFFF2555A),
+                        fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
+                if (name in FirmwareCatalog.maxUnrecoverableFiles) {
+                    Text(stringResource(R.string.panel_max_warning), color = Color(0xFFF2555A), fontSize = 11.sp, lineHeight = 15.sp)
+                }
+            }
+            val downloaded = remember(name, busy, deleted) {
+                java.io.File(context.filesDir, "firmware/$name").exists()
             }
             Text(
                 when {
                     busy == name -> "Downloading…"
-                    remember(name, busy, deleted) { java.io.File(context.filesDir, "firmware/$name").exists() } -> "Verify"
+                    downloaded -> "Verify"
                     else -> "Download"
                 },
                 color = StudioDesign.accent, fontSize = 13.sp,
             )
-            if (remember(name, busy, deleted) { java.io.File(context.filesDir, "firmware/$name").exists() }) {
+            if (downloaded) {
                 androidx.compose.material3.IconButton(onClick = {
                     java.io.File(context.filesDir, "firmware/$name").delete()
                     if (report?.fileName == name) report = null
@@ -1023,13 +1357,21 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     if (testerBlocked != null) {
         Spacer(Modifier.height(8.dp))
-        Text("⚠ TESTER build: nobody has confirmed it on real hardware, and it is only for earbuds " +
-            "already running ${FirmwareCatalog.testerFromVersions[testerBlocked.fileName]?.joinToString(" / ") ?: "a confirmed base version"}. " +
-            "Your earbuds run ${deviceFirmware ?: "unknown"} — Install is blocked.",
+        Text(stringResource(R.string.panel_tester_blocked,
+            FirmwareCatalog.testerFromVersions[testerBlocked.fileName]?.joinToString(" / ") ?: stringResource(R.string.panel_tester_base),
+            deviceFirmware ?: stringResource(R.string.panel_unknown)),
             color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)
+    }
+    if (report?.packageProject == MaxPreflight.DUAL_CUP_PROJECT ||
+        report?.deviceProject == MaxPreflight.DUAL_CUP_PROJECT) {
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.panel_max_dual_cup), color = Color(0xFFF2555A),
+            fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
     }
     val installable = report?.takeIf {
         it.verdict == FirmwareFileVerify.Verdict.MATCH &&
+            it.packageProject != MaxPreflight.DUAL_CUP_PROJECT &&
+            it.deviceProject != MaxPreflight.DUAL_CUP_PROJECT &&
             (!FirmwareCatalog.isTester(it.fileName) || FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware))
     }
     if (installable != null && flashProgress == null && !flashDone) {
@@ -1052,6 +1394,12 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         Spacer(Modifier.height(8.dp))
         Text("Installed. The earbuds rebooted — reconnect to check the firmware version.",
             color = StudioDesign.good, fontSize = 13.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(10.dp))
+        PostFlashChecklist(
+            headset = FirmwareFileVerify.extractProjectCode(flashedName) in
+                setOf("H20", "H23", "H230", "H25"),
+            chimePackOnly = flashedName?.contains("_chimes_fs") == true,
+        )
     }
     flashError?.let {
         Spacer(Modifier.height(8.dp))
@@ -1059,12 +1407,22 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     confirmInstall?.let { name ->
         GlassDialog(onDismiss = { confirmInstall = null }) {
-            Text(if (FirmwareCatalog.isTester(name)) "Install TESTER firmware?" else "Install firmware?",
-                color = StudioDesign.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            FirmwareCatalog.maxWarning(name)?.let {
-                Text(it, color = Color(0xFFF2555A), fontSize = 14.sp, lineHeight = 20.sp)
+            val isMax = FirmwareCatalog.isMaxPackage(name)
+            Text(when {
+                isMax -> stringResource(R.string.panel_exp_max_title)
+                FirmwareCatalog.isTester(name) -> stringResource(R.string.panel_install_tester_q)
+                else -> "Install firmware?"
+            }, color = StudioDesign.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (isMax) {
+                Text(stringResource(R.string.panel_max_unrecoverable), color = Color(0xFFF2555A),
+                    fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.panel_exp_max_body, name, deviceProject ?: "unknown"),
+                    color = StudioDesign.secondary, fontSize = 14.sp, lineHeight = 20.sp)
             }
-            Text("$name will be written to both earbuds. Both buds must be out of the case, " +
+            if (name in FirmwareCatalog.maxUnrecoverableFiles) {
+                Text(stringResource(R.string.panel_max_warning), color = Color(0xFFF2555A), fontSize = 14.sp, lineHeight = 20.sp)
+            }
+            if (!isMax) Text("$name will be written to both earbuds. Both buds must be out of the case, " +
                 "above 20% battery, and stay near the phone until they reboot. " +
                 "Do not put them in the case during the update.", color = StudioDesign.secondary, fontSize = 14.sp, lineHeight = 20.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1078,11 +1436,25 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                             val bytes = withContext(Dispatchers.IO) {
                                 java.io.File(context.filesDir, "firmware/$name").readBytes()
                             }
-                            model.session.flashFirmware(bytes) { flashProgress = it }
+                            if (FirmwareCatalog.isMaxPackage(name)) {
+                                model.session.flashMaxFirmware(bytes, name,
+                                    ExperimentalConfirmation(ExperimentalFamily.MAX, deviceProject ?: "")) {
+                                    flashProgress = it
+                                }
+                            } else {
+                                model.session.flashFirmware(bytes) { flashProgress = it }
+                            }
                         }
                         flashProgress = null
-                        if (result.isSuccess) flashDone = true
-                        else flashError = result.exceptionOrNull()?.message ?: "Flash failed"
+                        if (result.isSuccess) {
+                            flashedName = name
+                            flashDone = true
+                            model.noteFlashSucceeded()
+                            // Ask how the tester build went for the next 14 days (site parity).
+                            if (!model.isDemo && FirmwareCatalog.isTester(name)) {
+                                StudioParityPrefs.rememberTesterInstall(context, name)
+                            }
+                        } else flashError = result.exceptionOrNull()?.message ?: "Flash failed"
                     }
                 }, primary = true, enabled = true)
             }

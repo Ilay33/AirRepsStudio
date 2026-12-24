@@ -162,6 +162,10 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                                     Text(line, style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                // Experimental controls appear only after a read-only probe
+                                // identified a known family; locked behind their confirm dialog.
+                                HuilianExperimentalPanel(model, address)
+                                BluetrumExperimentalPanel(model, address)
                             } else if (d.connected == true && !d.race) {
                                 // Best-effort BES2600 read test over BLE GATT (issue #13), for a connected non-Airoha device.
                                 if (besRunning == address) {
@@ -435,6 +439,7 @@ fun HRCheck(model: AppModel) {
             HR.battery(result!!.answer)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            HrExperimentalPanel(model)
         }
         running -> Text(stringResource(R.string.hr_check_running), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

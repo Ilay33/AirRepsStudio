@@ -68,13 +68,13 @@ class ProtocolSessionTest {
         transport.reply = { frame ->
             val cmd = frame[1].toInt() and 0xff
             // Wrong command first; ReplyReader must ignore it and find the matching response.
-            byteArrayOf(0xC0.toByte(), 0x77, 1, 9, 0xC0.toByte(), cmd.toByte(), 1, cmd.toByte())
+            byteArrayOf(0xC0.toByte(), 0x7E, 1, 9, 0xC0.toByte(), cmd.toByte(), 1, cmd.toByte())
         }
         val ids = listOf(Huilian.SPP_UUID, Huilian.AAP_UUID)
         val answers = session.probeHuilian(transport.activeAddress, ids)
-        assertEquals(4, answers.size)
+        assertEquals(Huilian.allProbeReads.size, answers.size)
         assertTrue(answers.all { it.payload?.contentEquals(byteArrayOf(it.cmd.toByte())) == true })
-        assertEquals(Huilian.probeReads.map { Huilian.readFrame(it.first).toList() }, transport.probeWrites.map { it.toList() })
+        assertEquals(Huilian.allProbeReads.map { Huilian.readFrame(it.first).toList() }, transport.probeWrites.map { it.toList() })
         assertTrue(transport.probeWrites.all(Huilian.Guard::check))
     }
 
@@ -101,7 +101,7 @@ class ProtocolSessionTest {
         gate.complete(Unit)
         probe.await()
         raceRequest.await()
-        assertEquals(4, transport.probeWrites.size)
+        assertEquals(Huilian.allProbeReads.size, transport.probeWrites.size)
         assertTrue(transport.raceWrites.size > writesBeforeCompetingRequest)
     }
 
@@ -112,7 +112,8 @@ class ProtocolSessionTest {
         session.refresh()
         val result = session.probeHr(spp)
         assertTrue(result.isHR)
-        assertEquals(listOf(HR.READ_STATUS.toList()), transport.probeWrites.map { it.toList() })
+        assertEquals(HRControls.probeReads.map { HRControls.readFrame(it).toList() },
+            transport.probeWrites.map { it.toList() })
         assertTrue(transport.probeWrites.all(HR.Guard::check))
         assertFalse(result.answer.keys.any { it.startsWith("SN") })
     }

@@ -55,7 +55,10 @@ enum class NoiseControl(val raw: Int, val logName: String) {
     OFF(1, "Off"), ANC(2, "ANC"), TRANSPARENCY(3, "Transparency"), ADAPTIVE(4, "Adaptive");
 
     companion object {
-        fun of(raw: Int): NoiseControl? = entries.firstOrNull { it.raw == raw }
+        fun of(raw: Int): NoiseControl? = when (raw) {
+            OFF.raw -> OFF; ANC.raw -> ANC; TRANSPARENCY.raw -> TRANSPARENCY; ADAPTIVE.raw -> ADAPTIVE
+            else -> null
+        }
     }
 }
 
@@ -64,7 +67,11 @@ enum class EQPreset(val raw: Int, val displayName: String) {
     ULTRA_BASS(4, "Ultra Bass");
 
     companion object {
-        fun of(raw: Int): EQPreset? = entries.firstOrNull { it.raw == raw }
+        fun of(raw: Int): EQPreset? = when (raw) {
+            SL_EQ.raw -> SL_EQ; PURE_VOICE.raw -> PURE_VOICE; ELECTRIC_SOUND.raw -> ELECTRIC_SOUND
+            HIFI.raw -> HIFI; ULTRA_BASS.raw -> ULTRA_BASS
+            else -> null
+        }
     }
 }
 
@@ -72,7 +79,10 @@ enum class ANCFilter(val raw: Int) {
     TRAFFIC(1), INDOOR(2), MEDITATION(3);
 
     companion object {
-        fun of(raw: Int): ANCFilter? = entries.firstOrNull { it.raw == raw }
+        fun of(raw: Int): ANCFilter? = when (raw) {
+            TRAFFIC.raw -> TRAFFIC; INDOOR.raw -> INDOOR; MEDITATION.raw -> MEDITATION
+            else -> null
+        }
     }
 }
 
@@ -105,15 +115,18 @@ enum class BudsOption(val raw: Int, val logName: String) {
     IN_EAR_SENSITIVITY_LEFT(0x1F, "In-ear sensitivity L"), IN_EAR_SENSITIVITY_RIGHT(0x20, "In-ear sensitivity R"),
     HEAD_GESTURES(0x22, "Head gestures"), MULTIPOINT(0x24, "Multipoint"),
     MULTIPOINT_SWITCHING(0x15, "Multipoint switching"),
-    ADAPTIVE_ANC(0x1C, "Adaptive ANC"), VIVID_TRANSPARENCY(0x1D, "Vivid Transparency");
+    ADAPTIVE_ANC(0x1C, "Adaptive ANC"), VIVID_TRANSPARENCY(0x1D, "Vivid Transparency"),
+    // Studio yfy.ts YFY_SETTING_ID (FlyCC SettingFragment): 35 L/R adapt, 24 crown, 25 ANC button, 27 Max color.
+    LEFT_RIGHT_ADAPT(0x23, "Auto switch L/R"),
+    DIGITAL_CROWN(0x18, "Digital Crown"), ANC_BUTTON(0x19, "ANC button"), MAX_COLOR(0x1B, "Max color");
 
-    /** Allowed values. For on/off options the first value is "off", the second "on". */
-    /** Same spelling as the Swift case and shared/fixtures/clone-models.json, e.g. `wearDetection`. */
-    val key: String
-        get() = name.lowercase().split('_').let { p -> p.first() + p.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) } }
+    /** Same spelling as the Swift case and shared/fixtures/clone-models.json, e.g. `wearDetection`. Cached. */
+    val key: String get() = KEYS[ordinal]
 
-    val values: List<Int>
-        get() = when (this) {
+    /** Allowed values. For on/off options the first value is "off", the second "on". Cached, unmodifiable. */
+    val values: List<Int> get() = VALUES[ordinal]
+
+    private fun computeValues(): List<Int> = when (this) {
             WEAR_DETECTION, GAME_MODE, WIND_NOISE -> listOf(0, 1)
             ANC_FILTER -> ANCFilter.entries.map { it.raw }
             HEAD_TRACKING -> listOf(1, 2, 3)
@@ -129,25 +142,44 @@ enum class BudsOption(val raw: Int, val logName: String) {
             PRESS_AND_HOLD_LEFT, PRESS_AND_HOLD_RIGHT -> (0..11).toList()
             TRIPLE_TAP_LEFT, TRIPLE_TAP_RIGHT -> (0..2).toList()
             FIVE_TAPS_LEFT, FIVE_TAPS_RIGHT, MULTIPOINT_SWITCHING -> listOf(0, 1)
-            IN_EAR_SENSITIVITY_LEFT, IN_EAR_SENSITIVITY_RIGHT -> (0..100 step 5).toList()
+            IN_EAR_SENSITIVITY_LEFT, IN_EAR_SENSITIVITY_RIGHT -> (0..100).toList()
+            LEFT_RIGHT_ADAPT -> listOf(0, 1, 2, 3) // bit0 on, bit1 non-Chinese prompt (FlyCC)
+            DIGITAL_CROWN -> listOf(0, 1)
+            ANC_BUTTON -> listOf(0, 1, 2, 3)
+            MAX_COLOR -> (0..9).toList() // Widest (Gen2) range; Gen1 is clamped to 0..4 by flag in ExtraSetting/Session/UI
             HEAD_GESTURES -> listOf(0, 0x10, 0x11)
             MULTIPOINT -> listOf(2, 1)
         }
 
-    val isToggle: Boolean get() = this in setOf(WEAR_DETECTION, GAME_MODE, WIND_NOISE, CONVERSATION_AWARENESS, CONNECTION_POPUP, HEY_SIRI, CASE_CHIME)
+    val isToggle: Boolean get() = when (this) {
+        WEAR_DETECTION, GAME_MODE, WIND_NOISE, CONVERSATION_AWARENESS, CONNECTION_POPUP, HEY_SIRI, CASE_CHIME -> true
+        else -> false
+    }
     /** True only when the firmware reports a value this app has verified for this option. */
     fun supportsReportedValue(value: Int?): Boolean = value != null && value in values
     val onValue: Int? get() = if (isToggle) values[1] else null
     val offValue: Int? get() = if (isToggle) values[0] else null
 
     companion object {
-        fun of(raw: Int): BudsOption? = entries.firstOrNull { it.raw == raw }
+        // Built once: key/values/of were rebuilt (split, ranges to lists, linear scan) on every access,
+        // including per recomposition of the option rows and per packet in describe().
+        private val KEYS: List<String> by lazy {
+            entries.map { e -> e.name.lowercase().split('_').let { p -> p.first() + p.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) } } }
+        }
+        private val VALUES: List<List<Int>> by lazy {
+            entries.map { java.util.Collections.unmodifiableList(it.computeValues()) }
+        }
+        private val BY_RAW: Array<BudsOption?> by lazy {
+            arrayOfNulls<BudsOption>(entries.maxOf { it.raw } + 1).also { a -> entries.forEach { a[it.raw] = it } }
+        }
+
+        fun of(raw: Int): BudsOption? = BY_RAW.getOrNull(raw)
 
         /** Default of the press sensitivity ("Reset" in Flycc). */
         const val PRESS_SENSITIVITY_DEFAULT = 75
 
-        /** Range the press sensitivity was seen and tested in (Flycc's slider, 50–100 %). */
-        val PRESS_SENSITIVITY_RANGE = 50..100
+        /** Flycc/Studio slider range 1–100 % (1 = firmest, 100 = lightest). */
+        val PRESS_SENSITIVITY_RANGE = 1..100
 
         /** Press timing byte: low nibble press speed, high nibble long press, each 0 (faster/shorter) … 2. */
         fun pressTiming(speed: Int, longPress: Int): Int = (longPress shl 4) or speed
@@ -214,12 +246,15 @@ class DeviceSettings(val raw: ByteArray) {
     data class Change(val index: Int, val before: Int, val after: Int)
 
     /** Every byte that differs. */
-    fun diff(other: DeviceSettings): List<Change> =
-        (0 until maxOf(raw.size, other.raw.size)).mapNotNull { i ->
+    fun diff(other: DeviceSettings): List<Change> {
+        var out: MutableList<Change>? = null
+        for (i in 0 until maxOf(raw.size, other.raw.size)) {
             val a = byte(i) ?: -1
             val b = other.byte(i) ?: -1
-            if (a == b) null else Change(i, a, b)
+            if (a != b) (out ?: mutableListOf<Change>().also { out = it }) += Change(i, a, b)
         }
+        return out ?: emptyList()
+    }
 
     fun byte(i: Int): Int? = if (i < raw.size) raw.u8(i) else null
 
@@ -278,7 +313,7 @@ sealed class FlyccMessage {
                         NoiseControl.of(d.u8(6))?.let { NoiseControlChanged(it) } ?: StatusEvent(d.u8(1))
                     d.size >= 3 && d.u8(1) == 0x07 -> GameModeChanged(d.u8(2) != 0)
                     // ULTRA v1.7T1/v1.8T1: [0x0D, 0x21, 1=on/2=off] when CA changes on phone/iPhone.
-                    d.size >= 3 && d.u8(1) == 0x21 && d.u8(2) in setOf(1, 2) ->
+                    d.size >= 3 && d.u8(1) == 0x21 && (d.u8(2) == 1 || d.u8(2) == 2) ->
                         ConversationAwarenessChanged(d.u8(2) == 1)
                     d.size >= 2 -> StatusEvent(d.u8(1))
                     else -> Other(p)
@@ -335,4 +370,46 @@ object FlyccCommand {
     /** `0x2100 / 0F <setting> 00 00 <value>`, byte layout exactly as Flycc. */
     internal fun set(setting: Int, value: Int): ByteArray =
         RaceFrame.encode(RaceType.COMMAND, RaceID.VENDOR, bytesOf(VendorSub.SET, setting, 0, 0, value))
+}
+
+/** Chime / voice-prompt volume table, NVKEY 0xE084 (Studio dspControls.ts, AB157x layout). */
+object ChimeVolume {
+    const val KEY = 0xE084
+    const val STOCK_LEVEL = 13
+    fun isLayout(raw: ByteArray): Boolean {
+        if (raw.size < 4) return false
+        val levels = raw.u8(0)
+        if (levels !in 2..101 || raw.size < 4 + levels || raw.u8(1) >= levels) return false
+        for (i in 0 until levels) {
+            val pct = raw.u8(4 + i)
+            if (pct > 100 || (i > 0 && pct < raw.u8(3 + i))) return false
+        }
+        return true
+    }
+    /** Level, curve percent at that level (`byte[4 + level]`) and its approx. prompt gain. */
+    data class Config(val level: Int, val maxLevel: Int, val percent: Int, val approxCentiDb: Int)
+
+    /** Stock 865.10 prompt gain table (NVKEY 0xE014, 0.01 dB); site `promptGainDbForPercent`. */
+    private val PROMPT_GAIN_CDB = intArrayOf(-5850, -5550, -5250, -4950, -4650, -4350, -4050, -3750,
+        -3550, -3250, -2950, -2650, -2350, -2050, -1750, -1550)
+
+    /** Approx. prompt gain (0.01 dB) the firmware derives from a curve percentage. */
+    fun approxCentiDbForPercent(percent: Int): Int {
+        val idx = (PROMPT_GAIN_CDB.size * percent.coerceIn(0, 100) / 100)
+            .coerceAtMost(PROMPT_GAIN_CDB.size - 1)
+        return PROMPT_GAIN_CDB[idx]
+    }
+
+    /** Parsed config, or null when the record is not the AB157x layout. */
+    fun parse(raw: ByteArray): Config? = if (isLayout(raw)) {
+        val percent = raw.u8(4 + raw.u8(1))
+        Config(raw.u8(1), raw.u8(0) - 1, percent, approxCentiDbForPercent(percent))
+    } else null
+    /** Copy of [raw] with only byte[1] set (clamped); null when layout invalid. */
+    fun encode(raw: ByteArray, level: Int): ByteArray? {
+        if (!isLayout(raw)) return null
+        return raw.copyOf().also { it[1] = level.coerceIn(0, raw.u8(0) - 1).toByte() }
+    }
+    val stockRaw: ByteArray = bytesOf(0x10, 0x0d, 0x0f, 0x00, 0x00, 0x07, 0x0d, 0x14,
+        0x1b, 0x21, 0x28, 0x2f, 0x35, 0x3c, 0x43, 0x49, 0x50, 0x57, 0x5d, 0x64)
 }

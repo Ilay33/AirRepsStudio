@@ -5,7 +5,8 @@ package io.github.ilay33.airrepsstudio.race
  * SPP 0x1101, not over Flycc's RACE channel. From the BullSuper APK (v1.4.58), never tested by us on real hardware;
  * details and the commands that must never be sent: docs/protocol.md → "HR builds".
  *
- * Only one command is ever sent: `AT+CB` (the status read BullSuper sends on every connect). Answer: lines `KEY=value`.
+ * Read-only probe: `AT+CB` plus the extended setting reads in [HRControls.probeReads]. Answer: lines `KEY=value`.
+ * Experimental writes live in [HRControls] behind [ExperimentalGate]; nothing here writes.
  */
 object HR {
     /** Classic Serial Port Profile, where BullSuper talks AT. */
@@ -19,7 +20,7 @@ object HR {
 
     /** Read-only allowlist for the AT channel: exactly `AT+CB\r\n`. */
     object Guard {
-        fun check(frame: ByteArray): Boolean = frame.contentEquals(READ_STATUS)
+        fun check(frame: ByteArray): Boolean = HRControls.isRead(frame)
     }
 
     /** Chip families HR builds run on (AirReps community table: Airoha 1562AE/E, a few 1563). */

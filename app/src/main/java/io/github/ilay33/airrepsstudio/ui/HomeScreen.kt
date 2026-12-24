@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
@@ -187,6 +188,20 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
             }
         }
         StudioPalette { IncomingSheets(model) }
+        // Site-parity banners over the home tabs (also while disconnected, so the
+        // tester reminder survives the post-flash reboot). Glass, dismissible.
+        if (stack.size == 1) {
+            Column(
+                Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TesterResultReminderBanner(refreshKey = buds.isReady)
+                if (buds.isReady && connection is Connection.Ready) {
+                    AppleModeHintBanner(model, buds) { tab = Tab.IDENTITY.ordinal }
+                }
+            }
+        }
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (stack.size == 1) 72.dp else 8.dp),
         ) {
@@ -245,8 +260,8 @@ private fun Page(
         } else Box(Modifier.fillMaxSize()) {
             // iOS Liquid Glass: the tab bar floats OVER the scrolling content,
             // which stays visible through the translucent glass.
-            val padding = PaddingValues(bottom = 110.dp)
-            val showLog = { open("log") }
+            val padding = remember { PaddingValues(bottom = 110.dp) }
+            val showLog = remember(open) { { open("log") } }
             val scheme = MaterialTheme.motionScheme
             // No fade between tabs: both screens transparent mid-fade flashed the background.
             val backdrop = rememberLayerBackdrop()

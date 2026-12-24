@@ -1,6 +1,14 @@
 package io.github.ilay33.airrepsstudio
 
 import io.github.ilay33.airrepsstudio.race.CloneModel
+import io.github.ilay33.airrepsstudio.race.BackupChange
+import io.github.ilay33.airrepsstudio.race.BackupItem
+import io.github.ilay33.airrepsstudio.race.EarbudSettingsBackup
+import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+import io.github.ilay33.airrepsstudio.race.RestoreItemResult
+import io.github.ilay33.airrepsstudio.race.RestoreStatus
+import io.github.ilay33.airrepsstudio.race.ChimeVolume
+import io.github.ilay33.airrepsstudio.race.DspControls
 import android.media.AudioPlaybackConfiguration
 import android.media.AudioManager
 import android.media.AudioAttributes
@@ -8,6 +16,15 @@ import android.app.Application
 import io.github.ilay33.airrepsstudio.bt.DemoHuilian
 import io.github.ilay33.airrepsstudio.race.HR
 import io.github.ilay33.airrepsstudio.race.Huilian
+import io.github.ilay33.airrepsstudio.race.Bluetrum
+import io.github.ilay33.airrepsstudio.race.BluetrumControls
+import io.github.ilay33.airrepsstudio.race.DemoBluetrumBuds
+import io.github.ilay33.airrepsstudio.race.DemoHrBuds
+import io.github.ilay33.airrepsstudio.race.DemoHuilianBuds
+import io.github.ilay33.airrepsstudio.race.ExperimentalConfirmation
+import io.github.ilay33.airrepsstudio.race.ExperimentalFamily
+import io.github.ilay33.airrepsstudio.race.ExperimentalGate
+import io.github.ilay33.airrepsstudio.race.HRControls
 import io.github.ilay33.airrepsstudio.race.CloneModels
 import io.github.ilay33.airrepsstudio.race.DeviceProfile
 import io.github.ilay33.airrepsstudio.race.ProfileMatch
@@ -56,6 +73,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -366,6 +384,18 @@ class AppModel(private val app: Application) {
     val hrResult: StateFlow<HRResult?> = _hrResult
     private val hrResultValue get() = _hrResult.value
 
+    // Experimental family controls (Huilian/HR/Bluetrum): settings from the read-only
+    // probes; writes need an ExperimentalConfirmation for the probed identity.
+    private val demoHuilianBuds = DemoHuilianBuds()
+    private val demoHrBuds = DemoHrBuds()
+    private val demoBluetrumBuds = DemoBluetrumBuds()
+    private val _huilianSettings = MutableStateFlow<Huilian.Settings?>(null)
+    val huilianSettings: StateFlow<Huilian.Settings?> = _huilianSettings.asStateFlow()
+    private val _hrSettings = MutableStateFlow<HRControls.Settings?>(null)
+    val hrSettings: StateFlow<HRControls.Settings?> = _hrSettings.asStateFlow()
+    private val _bluetrumSettings = MutableStateFlow<BluetrumControls.Settings?>(null)
+    val bluetrumSettings: StateFlow<BluetrumControls.Settings?> = _bluetrumSettings.asStateFlow()
+
     /**
      * HR check on the connected buds (user's tap): the session sends only `AT+CB`. The answer (without
      * serials) is kept for the diagnostics export. Throws with the reason when the channel cannot be opened.
@@ -375,7 +405,7 @@ class AppModel(private val app: Application) {
 
     suspend fun probeHR(): HRResult {
         val text = try {
-            if (DemoMode.hr) { delay(800); DEMO_HR_ANSWER }
+            if (DemoMode.hr) { delay(800); demoHrBuds.answer().entries.joinToString("") { "${it.key}=${it.value}\r\n" } }
             else session.probeHr(link?.connectedUuids).raw
         } catch (e: Exception) {
             _hrResult.value = HRResult(false, emptyMap(), mapOf("AT+CB" to "channel not open: ${e.message ?: e.javaClass.simpleName}"))
@@ -385,7 +415,79 @@ class AppModel(private val app: Application) {
         val result = HRResult(io.github.ilay33.airrepsstudio.race.HR.isHR(answer), answer,
             answer.ifEmpty { mapOf("AT+CB" to if (text.isBlank()) "no answer" else "no KEY=value lines") })
         _hrResult.value = result
+        _hrSettings.value = HRControls.parseSettings(buds.value.chip?.name, answer)
         return result
+    }
+
+    /** One experimental HR write batch; gate + read-back enforced in the session (demo: simulated buds). */
+    suspend fun writeHR(
+        confirmation: ExperimentalConfirmation?, specs: List<HRControls.WriteSpec>,
+    ): HRControls.Settings {
+        val answer = if (DemoMode.hr) {
+            val identity = HRControls.knownFamily("AB1562AE_HR", demoHrBuds.answer())
+            ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.HR, identity)
+            for (spec in specs) {
+                if (!HRControls.WriteGuard.check(spec.frame)) throw BudsError.Blocked("HR write allowlist")
+                demoHrBuds.handle(spec.frame)
+                    ?: throw BudsError.VerificationFailed("HR demo write refused. Stopped.")
+                val actual = demoHrBuds.values[spec.readKey]
+                if (spec.expected != null && actual != spec.expected) {
+                    throw BudsError.VerificationFailed("HR read-back mismatch. Stopped, not retried.")
+                }
+            }
+            demoHrBuds.answer()
+        } else {
+            session.writeHr(link?.connectedUuids, confirmation, specs)
+        }
+        val settings = HRControls.parseSettings(buds.value.chip?.name, answer)
+        _hrSettings.value = settings
+        return settings
+    }
+
+    /** One experimental Huilian write; gate + handshake + read-back enforced in the session. */
+    suspend fun writeHuilian(
+        address: String, confirmation: ExperimentalConfirmation?, spec: Huilian.WriteSpec,
+    ): Huilian.Settings {
+        val settings = if (DemoMode.huilian && address == DemoHuilian.ADDRESS) {
+            ExperimentalGate.requireConfirmed(
+                confirmation, ExperimentalFamily.HUILIAN, demoHuilianBuds.settings().identity)
+            if (!Huilian.WriteGuard.check(spec.frame)) throw BudsError.Blocked("Huilian write allowlist")
+            demoHuilianBuds.handle(spec.frame)
+                ?: throw BudsError.VerificationFailed("Huilian demo write refused. Stopped.")
+            val after = demoHuilianBuds.settings()
+            if (spec.expectedByte != null) {
+                val actual = demoHuilianBuds.values[spec.readCmd]
+                if (actual != spec.expectedByte) {
+                    throw BudsError.VerificationFailed("Huilian read-back mismatch. Stopped, not retried.")
+                }
+            }
+            after
+        } else {
+            val device = (link ?: throw java.io.IOException("Bluetooth not available"))
+                .unknownDeviceEntries().firstOrNull { it.first == address }?.second
+            if (device?.connected != true) throw java.io.IOException("Device not connected")
+            session.writeHuilian(address, device.uuids, confirmation, spec)
+        }
+        _huilianSettings.value = settings
+        return settings
+    }
+
+    /** One experimental Bluetrum write (ANC/EQ/AEC frame); gate + ACK enforced in the session. */
+    suspend fun writeBluetrum(
+        address: String, confirmation: ExperimentalConfirmation?, frame: ByteArray,
+    ): BluetrumControls.Settings {
+        val settings = if (isDemo) {
+            ExperimentalGate.requireConfirmed(
+                confirmation, ExperimentalFamily.BLUETRUM, demoBluetrumBuds.settings().identity)
+            if (!BluetrumControls.WriteGuard.check(frame)) throw BudsError.Blocked("Bluetrum write allowlist")
+            demoBluetrumBuds.handle(frame)
+                ?: throw BudsError.VerificationFailed("Bluetrum demo write refused. Stopped.")
+            demoBluetrumBuds.settings()
+        } else {
+            session.writeBluetrum(address, confirmation, frame)
+        }
+        _bluetrumSettings.value = settings
+        return settings
     }
 
     /**
@@ -466,6 +568,7 @@ class AppModel(private val app: Application) {
         probeResults[address] = answers.associate { a ->
             "C0 %02X %s".format(a.cmd, a.label) to (a.raw?.joinToString(" ") { "%02X".format(it) } ?: "no answer")
         }
+        _huilianSettings.value = Huilian.parseSettings(answers.associate { it.cmd to it.payload })
         return answers
     }
 
@@ -497,7 +600,17 @@ class AppModel(private val app: Application) {
      */
     suspend fun probeBluetrum(address: String): List<SppLink.BluetrumAnswer> {
         val answers = try {
-            (link ?: throw java.io.IOException("Bluetooth not available")).probeBluetrum(address)
+            if (isDemo) {
+                Bluetrum.probeReads.map { (frame, label) ->
+                    SppLink.BluetrumAnswer(String(frame, Charsets.US_ASCII), label,
+                        demoBluetrumBuds.handle(frame))
+                }
+            } else {
+                val device = (link ?: throw java.io.IOException("Bluetooth not available"))
+                    .unknownDeviceEntries().firstOrNull { it.first == address }?.second
+                if (device?.connected != true) throw java.io.IOException("Device not connected")
+                session.probeBluetrum(address).map { SppLink.BluetrumAnswer(it.query, it.label, it.raw) }
+            }
         } catch (e: Exception) {
             probeResults[address] = mapOf("SPP" to "could not connect: ${e.message ?: e.javaClass.simpleName}")
             bluetrumProbed.add(address)
@@ -507,6 +620,9 @@ class AppModel(private val app: Application) {
             "${a.query} ${a.label}" to (a.raw?.joinToString(" ") { "%02X".format(it) } ?: "no answer")
         }
         bluetrumProbed.add(address)
+        fun raw(label: String) = answers.firstOrNull { it.label == label }?.raw
+        _bluetrumSettings.value = BluetrumControls.parseSettings(
+            raw("EQ"), raw("Noise control"), raw("Dynamic range (DRC)"), raw("Call mic / AEC"))
         return answers
     }
 
@@ -1692,16 +1808,301 @@ class AppModel(private val app: Application) {
             catch (e: Exception) { report(e); done(false) } }
     }
 
+    private var findMyJob: Job? = null
+
     fun findMyBuds(enable: Boolean, done: (String) -> Unit) {
+        findMyJob?.cancel(); findMyJob = null
         viewModelScope.launch {
             try {
-                done(when (session.findMyBuds(enable)) {
-                    BudsSession.FindMyResult.RINGING -> "Ringing — tap Stop when found."
-                    BudsSession.FindMyResult.STOPPED -> "Stopped."
-                    BudsSession.FindMyResult.REFUSED -> "Earbuds refused — try again with both buds out of the case."
-                    BudsSession.FindMyResult.UNCONFIRMED -> "Sent, but earbuds did not confirm."
-                })
-            } catch (e: Exception) { report(e); done("Could not send — check connection.") }
+                val outcome = session.findMyBuds(enable)
+                val detail = outcome.attempts.joinToString(" ") { (t, st) ->
+                    val name = when (t) { 2 -> "both"; 0 -> "left"; else -> "right" }
+                    "$name:" + (st?.let { "0x%X".format(it) } ?: "no-reply")
+                }
+                done(when (outcome.result) {
+                    BudsSession.FindMyResult.RINGING -> app.getString(R.string.panel_ringing)
+                    BudsSession.FindMyResult.STOPPED -> app.getString(R.string.panel_stopped)
+                    BudsSession.FindMyResult.REFUSED -> app.getString(R.string.panel_find_refused)
+                    BudsSession.FindMyResult.UNCONFIRMED -> app.getString(R.string.panel_find_unconfirmed)
+                } + " ($detail)")
+                if (enable && outcome.result == BudsSession.FindMyResult.RINGING) {
+                    // Some firmware accepts once but stays silent / stops early: re-send
+                    // every 5s, auto-stop after 60s like the site.
+                    findMyJob = viewModelScope.launch {
+                        repeat(11) { delay(5_000); runCatching { session.findMyBuds(true) } }
+                        delay(5_000); runCatching { session.findMyBuds(false) }
+                    }
+                }
+            } catch (e: Exception) { report(e); done(app.getString(R.string.panel_find_failed)) }
+        }
+    }
+
+    /** Chime/prompt volume, read on demand; null = unsupported or not read yet (see [chimeChecked]). */
+    private val _chimeLevel = MutableStateFlow<ChimeVolume.Config?>(null)
+    val chimeLevel: StateFlow<ChimeVolume.Config?> = _chimeLevel.asStateFlow()
+    /** A chime read finished for the connected buds: null level then means "not reported". */
+    private val _chimeChecked = MutableStateFlow(false)
+    val chimeChecked: StateFlow<Boolean> = _chimeChecked.asStateFlow()
+    private var chimeLoadJob: Job? = null
+    fun loadChimeLevel(force: Boolean = false) {
+        if (!buds.value.isReady || (!force && _chimeChecked.value)) return
+        chimeLoadJob?.cancel()
+        chimeLoadJob = viewModelScope.launch {
+            try { _chimeLevel.value = session.readChimeLevel() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _chimeLevel.value = null }
+            _chimeChecked.value = true
+        }
+    }
+    fun setChimeLevel(level: Int) {
+        viewModelScope.launch {
+            try { _chimeLevel.value = session.setChimeLevel(level); _chimeChecked.value = true; _error.value = null }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                report(e)
+                _chimeLevel.value = runCatching { session.readChimeLevel() }.getOrNull()
+                _chimeChecked.value = true
+            }
+        }
+    }
+
+    /** Pro DSP (Studio dspControls): gain trim, A2DP latency, ear fit, ambient/wind. */
+    private val _ancGain = MutableStateFlow<DspControls.AncGain?>(null)
+    val ancGain: StateFlow<DspControls.AncGain?> = _ancGain.asStateFlow()
+    private val _a2dpLatency = MutableStateFlow<DspControls.A2dpLatency?>(null)
+    val a2dpLatency: StateFlow<DspControls.A2dpLatency?> = _a2dpLatency.asStateFlow()
+    private val _earFit = MutableStateFlow<DspControls.EarFit?>(null)
+    val earFit: StateFlow<DspControls.EarFit?> = _earFit.asStateFlow()
+    private val _env = MutableStateFlow<DspControls.Env?>(null)
+    val env: StateFlow<DspControls.Env?> = _env.asStateFlow()
+    private var dspLoadJob: Job? = null
+    private var earFitJob: Job? = null
+    /** Reads gain + latency; [force] re-reads even when values are already shown (refresh/reconnect). */
+    fun loadDsp(force: Boolean = false) {
+        if (!buds.value.isReady) return
+        dspLoadJob?.cancel()
+        dspLoadJob = viewModelScope.launch {
+            if (force || _ancGain.value == null) {
+                try { _ancGain.value = session.readAncGain() }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { _ancGain.value = null }
+            }
+            if (force || _a2dpLatency.value == null) {
+                try { _a2dpLatency.value = session.readA2dpLatency() }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { _a2dpLatency.value = null }
+            }
+        }
+    }
+    /** Refresh button: re-read DSP + chime from the buds, discarding stale/unsaved values. */
+    fun refreshDsp() {
+        loadDsp(force = true)
+        loadChimeLevel(force = true)
+    }
+    /**
+     * Drops every DSP/chime reading (reconnect, profile change, buds gone) so the next
+     * load reads the buds now connected instead of showing the previous pair's values.
+     */
+    private fun resetDspState() {
+        dspLoadJob?.cancel(); dspLoadJob = null
+        chimeLoadJob?.cancel(); chimeLoadJob = null
+        earFitJob?.cancel(); earFitJob = null
+        _chimeLevel.value = null; _chimeChecked.value = false
+        _ancGain.value = null; _a2dpLatency.value = null
+        _earFit.value = null; _env.value = null
+    }
+    fun setAncGain(ancCentiDb: Int, passthruCentiDb: Int) {
+        viewModelScope.launch {
+            try { _ancGain.value = session.setAncGain(ancCentiDb, passthruCentiDb); _error.value = null }
+            catch (e: Exception) { report(e); _ancGain.value = runCatching { session.readAncGain() }.getOrNull() }
+        }
+    }
+    fun setA2dpLatency(normalMs: Int, gameMs: Int) {
+        viewModelScope.launch {
+            try { _a2dpLatency.value = session.setA2dpLatency(normalMs, gameMs); _error.value = null }
+            catch (e: Exception) { report(e); _a2dpLatency.value = runCatching { session.readA2dpLatency() }.getOrNull() }
+        }
+    }
+    // ---- Earbud settings backup / restore (Studio settingsBackup, identity-free)
+
+    /** Last exported/imported earbud backup, kept in app storage for the post-flash offer. Demo keeps its own. */
+    private val earbudBackupPrefs =
+        app.getSharedPreferences(if (isDemo) "earbudBackupDemo" else "earbudBackup", 0)
+    private val _storedEarbudBackup = MutableStateFlow(loadStoredEarbudBackup())
+    val storedEarbudBackup: StateFlow<EarbudSettingsBackup?> = _storedEarbudBackup.asStateFlow()
+    private val _postFlashRestorePending = MutableStateFlow(
+        earbudBackupPrefs.getBoolean("postFlashPending", false) && _storedEarbudBackup.value != null)
+    /** A flash succeeded while a stored backup exists: offer to restore it (banner on Controls/Firmware). */
+    val postFlashRestorePending: StateFlow<Boolean> = _postFlashRestorePending.asStateFlow()
+    private var earbudRestoreBusy = false
+
+    private fun loadStoredEarbudBackup(): EarbudSettingsBackup? =
+        earbudBackupPrefs.getString("json", null)?.let {
+            runCatching { EarbudSettingsBackup.parse(it) }.getOrNull()
+        }
+
+    /** Remembers [backup] as the last one, so a later flash can offer to restore it. */
+    fun saveStoredEarbudBackup(backup: EarbudSettingsBackup) {
+        earbudBackupPrefs.edit().putString("json", backup.toJson()).apply()
+        _storedEarbudBackup.value = backup
+    }
+
+    /** Call after a successful flash: with a stored backup, the restore offer appears. */
+    fun noteFlashSucceeded() {
+        if (_storedEarbudBackup.value == null) return
+        earbudBackupPrefs.edit().putBoolean("postFlashPending", true).apply()
+        _postFlashRestorePending.value = true
+    }
+
+    fun dismissPostFlashRestore() {
+        earbudBackupPrefs.edit().putBoolean("postFlashPending", false).apply()
+        _postFlashRestorePending.value = false
+    }
+
+    /** True when the backup was made on another project than the connected earbuds. */
+    fun earbudBackupProjectMismatch(backup: EarbudSettingsBackup): Boolean {
+        val current = FirmwareFileVerify.extractProjectCode(buds.value.chip?.firmware)
+        return backup.project != null && current != null && backup.project != current
+    }
+
+    private suspend fun captureEarbudBackupWithChime(): Pair<EarbudSettingsBackup, ChimeVolume.Config?> {
+        val settings = session.readSettings()
+        val chime = session.readChimeLevel()
+        _chimeLevel.value = chime; _chimeChecked.value = true
+        val gain = session.readAncGain(); _ancGain.value = gain
+        val latency = session.readA2dpLatency(); _a2dpLatency.value = latency
+        val backup = EarbudSettingsBackup.capture(
+            settings, java.time.Instant.now().toString(),
+            model = myModel(),
+            project = FirmwareFileVerify.extractProjectCode(buds.value.chip?.firmware),
+            chip = buds.value.chip?.name, firmware = buds.value.chip?.firmware,
+            chimeLevel = chime?.level, ancGain = gain, a2dpLatency = latency,
+        )
+        return backup to chime
+    }
+
+    /** Reads the current earbud settings fresh; [saveStored] also keeps the copy for the post-flash offer. */
+    suspend fun captureEarbudBackup(saveStored: Boolean): EarbudSettingsBackup {
+        val backup = captureEarbudBackupWithChime().first
+        if (saveStored) saveStoredEarbudBackup(backup)
+        return backup
+    }
+
+    data class EarbudRestorePreview(
+        val backup: EarbudSettingsBackup,
+        val current: EarbudSettingsBackup,
+        val entries: List<BackupChange>,
+    ) {
+        val changes: List<BackupChange> get() = entries.filter { !it.unchanged }
+    }
+
+    /** Fresh current-vs-backup comparison for the confirm dialog; writes nothing. */
+    suspend fun previewEarbudRestore(backup: EarbudSettingsBackup): EarbudRestorePreview {
+        val (current, chime) = captureEarbudBackupWithChime()
+        val entries = backup.entries(
+            current,
+            eqPresetCount = buds.value.settings?.eqPresetCount,
+            noiseSupported = backup.noiseControl == null || backup.noiseControl in noiseModes(),
+            unsupportedOptions = EarbudSettingsBackup.BACKED_UP_OPTIONS
+                .filter { !optionShown(it) }.toSet(),
+            chimeMaxLevel = chime?.maxLevel,
+        )
+        return EarbudRestorePreview(backup, current, entries)
+    }
+
+    /**
+     * Restores [backup] item by item through the existing exact-guard write
+     * paths, verifying each by reading it back. Stops at the first failure:
+     * the result names every item (restored / unchanged / skipped / failed /
+     * not attempted), so a partial restore is never silent.
+     */
+    suspend fun restoreEarbudBackup(backup: EarbudSettingsBackup): List<RestoreItemResult> {
+        check(!earbudRestoreBusy) { "restore already running" }
+        // Whole-file validation again, even for a backup built in code.
+        val validated = EarbudSettingsBackup.parse(backup.toJson())
+        earbudRestoreBusy = true
+        try {
+            val preview = previewEarbudRestore(validated)
+            val results = mutableListOf<RestoreItemResult>()
+            var stopped = false
+            for (entry in preview.entries) {
+                when {
+                    stopped -> results += RestoreItemResult(entry.item, RestoreStatus.NOT_ATTEMPTED)
+                    entry.unchanged -> results += RestoreItemResult(entry.item, RestoreStatus.UNCHANGED)
+                    !entry.supported -> results += RestoreItemResult(entry.item, RestoreStatus.SKIPPED)
+                    else -> try {
+                        writeBackupEntry(entry)
+                        results += RestoreItemResult(entry.item, RestoreStatus.RESTORED)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        results += RestoreItemResult(entry.item, RestoreStatus.FAILED, message(e))
+                        stopped = true
+                    }
+                }
+            }
+            if (results.none { it.status == RestoreStatus.FAILED }) dismissPostFlashRestore()
+            loadDsp(force = true); loadChimeLevel(force = true)
+            return results
+        } finally {
+            earbudRestoreBusy = false
+        }
+    }
+
+    private suspend fun writeBackupEntry(entry: BackupChange) {
+        when (val item = entry.item) {
+            is BackupItem.Option -> {
+                session.setOption(item.option, entry.backup[0])
+                if (session.readSettings().value(item.option) != entry.backup[0])
+                    throw BudsError.VerificationFailed("${item.option.logName} not applied")
+            }
+            BackupItem.ListeningMode -> {
+                val mode = NoiseControl.of(entry.backup[0]) ?: throw BudsError.Rejected
+                session.setNoiseControl(mode)
+                if (session.readSettings().noiseControl != mode)
+                    throw BudsError.VerificationFailed("Listening mode not applied")
+            }
+            BackupItem.EqPreset -> {
+                val preset = EQPreset.of(entry.backup[0]) ?: throw BudsError.Rejected
+                session.setEQPreset(preset)
+                if (session.readSettings().eqPreset != preset)
+                    throw BudsError.VerificationFailed("EQ preset not applied")
+            }
+            BackupItem.ChimeVolume -> {
+                session.setChimeLevel(entry.backup[0])
+                if (session.readChimeLevel()?.level != entry.backup[0])
+                    throw BudsError.VerificationFailed("Chime volume not applied")
+            }
+            BackupItem.AncGain -> {
+                session.setAncGain(entry.backup[0], entry.backup[1])
+                val back = session.readAncGain()
+                if (back?.ancCentiDb != entry.backup[0] || back.passthruCentiDb != entry.backup[1])
+                    throw BudsError.VerificationFailed("ANC gain not applied")
+            }
+            BackupItem.A2dpLatency -> {
+                session.setA2dpLatency(entry.backup[0], entry.backup[1])
+                val back = session.readA2dpLatency()
+                if (back?.normalMs != entry.backup[0] || back.gameMs != entry.backup[1])
+                    throw BudsError.VerificationFailed("A2DP latency not applied")
+            }
+        }
+    }
+
+    fun runEarFit(done: () -> Unit) {
+        if (earFitJob?.isActive == true) return
+        earFitJob = viewModelScope.launch {
+            try { _earFit.value = session.runEarFitTest(); _error.value = null }
+            catch (e: CancellationException) { throw e } // cancelled: stop frame sent by the session
+            catch (e: Exception) { report(e) } finally { done() }
+        }
+    }
+    /** Cancels a running ear tip fit test; the session sends the leakage stop frame. */
+    fun cancelEarFit() {
+        earFitJob?.cancel(); earFitJob = null
+    }
+    fun loadEnv(done: () -> Unit) {
+        viewModelScope.launch {
+            try { _env.value = session.readEnv() } catch (e: Exception) { report(e) } finally { done() }
         }
     }
 
@@ -1768,11 +2169,15 @@ class AppModel(private val app: Application) {
                 }
                 _connectedProfileID.value = id
                 _newEarbuds.value = null
-                if (_currentProfileID.value == id) { updateShown(); return }
-                if (isBusyWithEarbuds()) { _switchOffer.value = id; updateShown(); return }
+                if (_currentProfileID.value == id) {
+                    // Reconnect of the shown pair: never keep the previous session's DSP values.
+                    resetDspState(); updateShown(); refreshDsp(); return
+                }
+                if (isBusyWithEarbuds()) { resetDspState(); _switchOffer.value = id; updateShown(); return }
                 switchProfile(id)
             }
             is ProfileMatch.Ask, ProfileMatch.New -> {
+                resetDspState()
                 _connectedProfileID.value = null
                 updateShown()
                 val candidates = CloneModels.candidates(chip)
@@ -1799,6 +2204,7 @@ class AppModel(private val app: Application) {
     }
 
     private fun earbudsGone() {
+        resetDspState()
         _connectedProfileID.value = null
         _newEarbuds.value = null
         _switchOffer.value = null
@@ -1904,7 +2310,10 @@ class AppModel(private val app: Application) {
 
     /** Puts the shown profile's EQs, tuning, factory tunings and model choice in place. Sends nothing. */
     private fun loadProfileData() {
+        // DSP/chime readings belong to the previous profile's buds: drop and re-read if shown.
+        resetDspState()
         val id = _currentProfileID.value
+        if (id != null && id == _connectedProfileID.value && buds.value.isReady) refreshDsp()
         store = CustomEQStore(app, isDemo, id ?: "none")
         prefs = profileStore.stockPrefs(id)
         queuedCurve = null

@@ -14,7 +14,9 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
@@ -35,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import io.github.ilay33.airrepsstudio.ui.share.PresetTheme
-import io.github.ilay33.airrepsstudio.ui.share.blobTime
 import io.github.ilay33.airrepsstudio.ui.share.drawBlobs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -137,7 +138,8 @@ fun rememberAppLook(): AppLook {
     Appearance.resolvedDark.value = dark
     StudioDesign.darkState = dark
     StudioDesign.auraState = style == AppStyle.AURA
-    val aura = if (style == AppStyle.AURA) remember(theme, custom) { Appearance.auraTheme(theme, custom) } else null
+    val auraTheme = remember(theme, custom) { Appearance.auraTheme(theme, custom) }
+    val aura = if (style == AppStyle.AURA) auraTheme else null
     return AppLook(dark, aura, glow)
 }
 
@@ -170,10 +172,22 @@ fun reduceMotion(): Boolean {
  */
 @Composable
 fun AppAuraBackground(theme: PresetTheme, dark: Boolean, glow: Float, modifier: Modifier = Modifier.fillMaxSize()) {
-    val t = if (reduceMotion()) 0.0 else blobTime()
+    // The clock is read in the draw phase, so the drifting blobs redraw
+    // the canvas each frame without recomposing this (or anything above it).
+    val reduced = reduceMotion()
+    val time = produceState(0.0, reduced) {
+        if (!reduced) {
+            val start = withFrameMillis { it }
+            while (true) withFrameMillis { value = (it - start) / 1000.0 * 2.6 }
+        }
+    }
+    val veil = remember(dark, glow) {
+        if (dark) Color.Black.copy(alpha = 0.5f - 0.2f * glow)
+        else Color.White.copy(alpha = 0.62f - 0.3f * glow)
+    }
     Canvas(modifier) {
-        drawBlobs(theme, t, dark)
-        drawRect(if (dark) Color.Black.copy(alpha = 0.5f - 0.2f * glow) else Color.White.copy(alpha = 0.62f - 0.3f * glow))
+        drawBlobs(theme, time.value, dark)
+        drawRect(veil)
     }
 }
 
@@ -225,15 +239,23 @@ fun AppearanceSection(title: Boolean = true) {
 @Composable
 fun AuraThemePicker(theme: Int, custom: String, onEdit: () -> Unit) {
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val dotBrushes = remember {
+        PresetTheme.all.map { t ->
+            androidx.compose.ui.graphics.Brush.sweepGradient(listOf(t.colors[0], t.colors[2], t.colors[4], t.colors[8], t.colors[0]))
+        }
+    }
+    val customBrush = remember(custom) {
+        val colors = AuraColors.parse(custom).entries.map { it.color }
+        androidx.compose.ui.graphics.Brush.sweepGradient(colors + colors[0])
+    }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
         PresetTheme.all.forEachIndexed { i, t ->
-            ThemeDot(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(t.colors[0], t.colors[2], t.colors[4], t.colors[8], t.colors[0])),
+            ThemeDot(dotBrushes[i],
                 androidx.compose.ui.res.stringResource(t.name), i == theme) {
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); Appearance.setTheme(i)
             }
         }
-        val colors = AuraColors.parse(custom).entries.map { it.color }
-        ThemeDot(androidx.compose.ui.graphics.Brush.sweepGradient(colors + colors[0]),
+        ThemeDot(customBrush,
             androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.aura_custom_colours), theme == Appearance.CUSTOM_INDEX,
             icon = androidx.compose.material.icons.Icons.Rounded.Palette) {
             Appearance.setTheme(Appearance.CUSTOM_INDEX); onEdit()
@@ -285,7 +307,11 @@ private fun ThemeDot(fill: androidx.compose.ui.graphics.Brush, label: String, se
 /** Dialog for the custom aura (iOS: AuraColorEditor): live preview, two or three colours, hue and saturation. */
 @Composable
 fun AuraColorEditor(stored: String, onChange: (String) -> Unit, onDismiss: () -> Unit) {
-    val colors = AuraColors.parse(stored)
+    val colors = remember(stored) { AuraColors.parse(stored) }
+    val previewTheme = remember(colors) { PresetTheme.custom(colors) }
+    val hueBrush = remember {
+        androidx.compose.ui.graphics.Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.85f, 0.95f) })
+    }
     var active by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val i = active.coerceAtMost(colors.entries.lastIndex)
     fun update(e: AuraColors.Entry) = onChange(colors.copy(entries = colors.entries.toMutableList().also { it[i] = e }).stored)
@@ -294,7 +320,7 @@ fun AuraColorEditor(stored: String, onChange: (String) -> Unit, onDismiss: () ->
         title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.aura_custom_title)) },
         text = {
             androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                AppAuraBackground(PresetTheme.custom(colors), dark = true, glow = 1f,
+                AppAuraBackground(previewTheme, dark = true, glow = 1f,
                     modifier = Modifier.fillMaxWidth().height(110.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)))
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     colors.entries.forEachIndexed { n, e ->
@@ -325,7 +351,7 @@ fun AuraColorEditor(stored: String, onChange: (String) -> Unit, onDismiss: () ->
                 androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(8.dp)
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.85f, 0.95f) })))
+                        .background(hueBrush))
                     StudioLiquidSlider(e.hue, { update(e.copy(hue = it)) }, valueRange = 0f..1f)
                 }
                 androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.aura_saturation),

@@ -32,11 +32,15 @@ object OutgoingGuard {
         BudsOption.TRIPLE_TAP_LEFT.raw to (0..2).toSet(), BudsOption.TRIPLE_TAP_RIGHT.raw to (0..2).toSet(),
         BudsOption.FIVE_TAPS_LEFT.raw to setOf(0, 1), BudsOption.FIVE_TAPS_RIGHT.raw to setOf(0, 1),
         BudsOption.TOUCH_WHILE_WORN.raw to setOf(0, 1),
-        BudsOption.IN_EAR_SENSITIVITY_LEFT.raw to (0..100 step 5).toSet(),
-        BudsOption.IN_EAR_SENSITIVITY_RIGHT.raw to (0..100 step 5).toSet(),
+        BudsOption.IN_EAR_SENSITIVITY_LEFT.raw to (0..100).toSet(),
+        BudsOption.IN_EAR_SENSITIVITY_RIGHT.raw to (0..100).toSet(),
         BudsOption.HEAD_GESTURES.raw to setOf(0, 0x10, 0x11),
         BudsOption.MULTIPOINT.raw to setOf(1, 2), BudsOption.MULTIPOINT_SWITCHING.raw to setOf(0, 1),
         BudsOption.ADAPTIVE_ANC.raw to setOf(0, 1), BudsOption.VIVID_TRANSPARENCY.raw to setOf(0, 1),
+        // Studio yfy.ts / FlyCC SettingFragment setting ids 35, 24, 25, 27; exact value sets only.
+        BudsOption.LEFT_RIGHT_ADAPT.raw to setOf(0, 1, 2, 3),
+        BudsOption.DIGITAL_CROWN.raw to setOf(0, 1), BudsOption.ANC_BUTTON.raw to setOf(0, 1, 2, 3),
+        BudsOption.MAX_COLOR.raw to (0..9).toSet(),
     )
 
     /** Whether every value of a further setting may be written (the UI enables its control only then). */
@@ -61,14 +65,27 @@ object OutgoingGuard {
         // Transparency level: approved + verified with the CLI 2026-12-16 (TransparencyGain.kt). The read
         // (0x0901 module 7) is checked before the slot rules, which allow 0x0901 only with module 0.
         if (p.id == TransparencyGain.ANC_ID) {
-            TransparencyGain.check(d)?.let { return Verdict(false, "transparency level: $it") }
-            return Verdict(true, "Transparency level (approved)")
+            // Same 0x0E06/0x0F runtime-gain command: transparency slider (1 dB steps)
+            // and Pro DSP gain trim (0.5 dB steps), both -6..+6 dB, target 2 only.
+            if (TransparencyGain.check(d) == null) return Verdict(true, "Transparency level (approved)")
+            val ok = d.size == 5 && d.u8(0) == 0 && d.u8(1) == 0x0F && d.u8(4) == 2 &&
+                d.u16(2).toShort().toInt().let { it in -600..600 && it % 50 == 0 }
+            return if (ok) Verdict(true, "ANC runtime gain (approved)")
+                else Verdict(false, "transparency level: ${TransparencyGain.check(d)}")
         }
         if (p.id == RaceID.EQ_CURRENT && TransparencyGain.isReadPayload(d)) return Verdict(true, "Read transparency level")
         if (p.id == 0x2C01) {
             // Find My Buds (Studio yfy.ts RACE_FIND_ME): [blink, ring, target], exact shape only.
             val ok = d.size == 3 && d.u8(0) in setOf(0, 1) && d.u8(1) in setOf(0, 1) && d.u8(2) in setOf(0, 1, 2)
             return if (ok) Verdict(true, "Find My Buds (approved)") else Verdict(false, "Find My Buds shape")
+        }
+        if (p.id == DspControls.LEAKAGE_ID) {
+            val ok = d.size == 2 && d.u8(0) == 0 && d.u8(1) in setOf(0, 1)
+            return if (ok) Verdict(true, "Ear tip fit (approved)") else Verdict(false, "Ear fit shape")
+        }
+        if (p.id == DspControls.ENV_ID) {
+            val ok = d.size == 1 && d.u8(0) in setOf(2, 3)
+            return if (ok) Verdict(true, "Ambient/wind read (approved)") else Verdict(false, "Env shape")
         }
         checkFota(p.id, d)?.let { return it }
         if (p.id in setOf(RaceID.NVKEY_WRITE, RaceID.NVKEY_PREPARE, RaceID.RELAY, RaceID.PEQ_GROUP_APPLY,
@@ -112,12 +129,21 @@ object OutgoingGuard {
         val states = setOf(0x0300, 0x0301, 0x0310, 0x0311)
         return when (id) {
             0x1C14 -> if (d.contentEquals(bytesOf(0))) ok("FOTA query partition") else bad("query partition shape")
-            0x1C08 -> if (d.contentEquals(bytesOf(3, 1))) ok("FOTA start") else bad("start shape")
+            // Single-unit Max (AB1562, MaxFlash): exact shapes only, recipient byte as reported.
+            0x1C00 -> if (d.contentEquals(bytesOf(1, 0xFF, 0))) ok("Max FOTA query partition") else bad("Max partition shape")
+            0x1C08 -> if (d.contentEquals(bytesOf(3, 1)) || d.contentEquals(bytesOf(1, 0xFF)) ||
+                d.contentEquals(bytesOf(1, 1))) ok("FOTA start") else bad("start shape")
             0x1C1C -> if (d.contentEquals(bytesOf(1, 0))) ok("FOTA transmit interval") else bad("interval shape")
-            0x1C0A, 0x1C10, 0x1C12, 0x1C11 -> if (d.isEmpty()) ok("FOTA transaction/commit") else bad("empty payload expected")
-            0x1C06 -> if (d.size == 2 && d.u16(0) in states) ok("FOTA write state") else bad("state not allowed")
+            0x1C0A -> if (d.isEmpty() || (d.size == 2 && d.u8(0) == 1)) ok("FOTA transaction") else bad("transaction shape")
+            0x1C10, 0x1C12, 0x1C11 -> if (d.isEmpty()) ok("FOTA transaction/commit") else bad("empty payload expected")
+            0x1C02 -> if (d.size == 2 && d.u8(0) == 1) ok("Max FOTA commit") else bad("Max commit shape")
+            0x0430 -> if (d.size == 4 && d.u8(0) == 1 && d.u8(3) == 0) ok("Max FOTA unlock") else bad("Max unlock shape")
+            0x0404 -> if (d.size == 11 && d.u8(0) == 1 && u32(7) == 4096L) ok("Max FOTA erase sector") else bad("Max erase shape")
+            0x1C06 -> if ((d.size == 2 && d.u16(0) in states) ||
+                (d.size == 4 && d.u8(0) == 1 && d.u8(2) == 0x11 && d.u8(3) == 0x02))
+                ok("FOTA write state") else bad("state not allowed")
             0x1C13 -> if (d.size == 4 && d.u16(0) in states && d.u16(0) == d.u16(2)) ok("FOTA TWS write state") else bad("TWS state shape")
-            0x1C01 -> if (d.size == 3 && d.u8(0) == 1 && d.u8(1) in setOf(0, 1)) ok("FOTA integrity check") else bad("integrity shape")
+            0x1C01 -> if (d.size == 3 && d.u8(0) == 1) ok("FOTA integrity check") else bad("integrity shape")
             0x0431, 0x0433 -> if (d.size == 10 && d.u8(1) in setOf(0, 1)) ok("FOTA partition hash/status read") else bad("hash shape")
             // Lab Firmware Dumper: read one 256-byte flash page, storage 0 only. Read-only.
             0x0403 -> if (d.size == 6 && d.u8(0) == 0 && d.u8(1) == 1) ok("Lab flash page read") else bad("page read shape")

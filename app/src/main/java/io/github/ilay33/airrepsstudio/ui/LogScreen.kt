@@ -49,9 +49,22 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var direction by rememberSaveable { mutableStateOf<LogEntry.Direction?>(null) }
     val redactCache = remember { HashMap<String, String>() }
-    val safeLog = remember(log) { if (redactCache.size > 600) redactCache.clear(); log.map { it to redactCache.getOrPut(it.id) { PacketLogExport.redact(it.text) } } }
+    val timeCache = remember { HashMap<String, String>() }
+    val timeFormat = remember { java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.ROOT) }
+    // Redaction and the timestamp are formatted once per entry, not on
+    // every recomposition of a visible row.
+    val safeLog = remember(log) {
+        if (redactCache.size > 600) { redactCache.clear(); timeCache.clear() }
+        log.map {
+            Triple(
+                it,
+                redactCache.getOrPut(it.id) { PacketLogExport.redact(it.text) },
+                timeCache.getOrPut(it.id) { timeFormat.format(java.util.Date(it.time)) },
+            )
+        }
+    }
     val filtered = remember(safeLog, query, direction) {
-        safeLog.filter { (entry, safeText) ->
+        safeLog.filter { (entry, safeText, _) ->
             (direction == null || entry.direction == direction) &&
                 (query.isBlank() || safeText.contains(query, ignoreCase = true))
         }
@@ -107,7 +120,7 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(null, LogEntry.Direction.TX, LogEntry.Direction.RX, LogEntry.Direction.INFO).forEach { value ->
+                DirectionFilters.forEach { value ->
                     val label = value?.name ?: "All"
                     val selected = direction == value
                     androidx.compose.material3.FilterChip(
@@ -126,27 +139,35 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
                 }
             } else SelectionContainer {
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
-                    items(filtered, key = { it.first.id }) { (event, safeText) ->
-                        StudioGlassSurface(Modifier.fillMaxWidth().padding(vertical = 4.dp), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date(event.time)),
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = StudioDesign.secondary)
-                                    Text(event.direction.name, style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                        color = when (event.direction) {
-                                            LogEntry.Direction.TX -> StudioDesign.accent
-                                            LogEntry.Direction.RX -> StudioDesign.good
-                                            LogEntry.Direction.INFO -> StudioDesign.coral
-                                        })
-                                }
-                                Text(safeText, color = androidx.compose.ui.graphics.Color.White,
-                                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 4.dp))
-                            }
-                        }
+                    items(filtered, key = { it.first.id }, contentType = { "log-entry" }) { (event, safeText, timeText) ->
+                        LogRow(event.direction, timeText, safeText)
                     }
                 }
             }
+        }
+    }
+}
+
+private val DirectionFilters = listOf(null, LogEntry.Direction.TX, LogEntry.Direction.RX, LogEntry.Direction.INFO)
+
+/** One packet-log row; stable primitive parameters let unchanged rows skip recomposition. */
+@Composable
+private fun LogRow(direction: LogEntry.Direction, timeText: String, safeText: String) {
+    StudioGlassSurface(Modifier.fillMaxWidth().padding(vertical = 4.dp), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(timeText,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = StudioDesign.secondary)
+                Text(direction.name, style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                    color = when (direction) {
+                        LogEntry.Direction.TX -> StudioDesign.accent
+                        LogEntry.Direction.RX -> StudioDesign.good
+                        LogEntry.Direction.INFO -> StudioDesign.coral
+                    })
+            }
+            Text(safeText, color = androidx.compose.ui.graphics.Color.White,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

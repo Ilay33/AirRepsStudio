@@ -170,6 +170,27 @@ object PEQSlots {
                 if (key == 0xFB00) {
                     return if (data.contentEquals(byteArrayOf(1))) null else "invalid apple mode"
                 }
+                // Chime/prompt volume (Studio dspControls.ts): NVKEY 0xE084, only byte[1] level
+                // changes; record must keep the AB157x layout (levels, level<levels, percent curve).
+                // Factory ANC acoustic calibration: never written.
+                if (key == 0xE1E5 || key == 0xE1C0) return "factory calibration not allowed"
+                // ANC/transparency gain trim (Studio dspControls.ts): 12-byte 0xE1E0, gains in bounds.
+                if (key == DspControls.ANC_STATUS_KEY) {
+                    val g = DspControls.parseAncGain(data)
+                    val ok = g != null && g.ancCentiDb in DspControls.ANC_GAIN_RANGE &&
+                        g.passthruCentiDb in DspControls.PASSTHRU_GAIN_RANGE
+                    return if (ok) null else "invalid ANC gain"
+                }
+                // A2DP latency (Studio dspControls.ts): 21-byte 0xE440 layout, fields in bounds.
+                if (key == DspControls.A2DP_LATENCY_KEY) {
+                    val l = DspControls.parseA2dp(data)
+                    val ok = l != null && l.normalMs in 80..200 && l.gameMs in 60..140 &&
+                        data.u16(3) in 80..200 && data.u16(7) in 60..200
+                    return if (ok) null else "invalid A2DP latency"
+                }
+                if (key == 0xE084) {
+                    return if (ChimeVolume.isLayout(data)) null else "invalid chime volume"
+                }
                 if (key in setOf(0xF203, 0xF202, 0x3901)) {
                     return if (data.size in 1..32 && data.none { it == 0.toByte() }) null else "invalid bluetooth name"
                 }

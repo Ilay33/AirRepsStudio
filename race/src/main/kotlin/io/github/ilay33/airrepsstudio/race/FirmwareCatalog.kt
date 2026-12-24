@@ -87,7 +87,31 @@ object FirmwareCatalog {
     )
     fun isWithheld(name: String): Boolean = name in withheldFiles
     fun isWithheldHeaderSha(sha256: String?): Boolean =
-        sha256 != null && sha256.lowercase() in withheldHeaderShas
+        sha256 != null && withheldHeaderShas.any { it.equals(sha256, ignoreCase = true) }
+
+    // Last-input memo for the catalog panel, which re-filters on every
+    // recomposition: same list instance in, same filtered list out. Callers
+    // replace the catalog list rather than mutating it (built-in list is
+    // immutable, the live list is assigned whole), so identity is a safe key.
+    @Volatile private var visibleCache: Pair<List<String>, List<String>>? = null
+
+    /** [names] without withheld builds, memoized by list identity. */
+    fun visiblePackages(names: List<String>): List<String> {
+        visibleCache?.let { (input, output) -> if (input === names) return output }
+        val output = names.filter { !isWithheld(it) }
+        visibleCache = names to output
+        return output
+    }
+
+    @Volatile private var groupCache: Pair<List<String>, Map<String?, List<String>>>? = null
+
+    /** Visible packages grouped by project code, memoized by list identity. */
+    fun visibleByProject(names: List<String>): Map<String?, List<String>> {
+        groupCache?.let { (input, output) -> if (input === names) return output }
+        val output = visiblePackages(names).groupBy { FirmwareFileVerify.extractProjectCode(it) }
+        groupCache = names to output
+        return output
+    }
 
     /**
      * Tester builds (`tester.fromVersions` in models.ts): nobody has confirmed
@@ -140,8 +164,13 @@ object FirmwareCatalog {
         "H22_V152.6.22.131_ios27_TEST1_fota.bin")
     fun maxWarning(name: String): String? = if (name in maxUnrecoverableFiles)
         "⚠ Experimental Max tester build. A Max can't be recovered from a failed flash — only test it if you can accept that." else null
+
+    /** Max packages (H20/H230/H23 single-unit, H25 dual-cup): red unrecoverable-flash warning in the UI. */
+    fun isMaxPackage(name: String): Boolean =
+        FirmwareFileVerify.extractProjectCode(name) in setOf("H20", "H230", "H23", "H25") ||
+            name.startsWith("H20_") || name.startsWith("H230_") || name.startsWith("H23_") || name.startsWith("H25_")
     fun isTester(name: String): Boolean = name !in confirmedTestFiles &&
-        (name in testerFromVersions || "TEST1" in name || "tester" in name.lowercase())
+        (name in testerFromVersions || "TEST1" in name || name.contains("tester", ignoreCase = true))
 
     /** True when [deviceFirmware] already runs a base version this tester build is confirmed from. */
     fun testerAllowed(name: String, deviceFirmware: String?): Boolean {

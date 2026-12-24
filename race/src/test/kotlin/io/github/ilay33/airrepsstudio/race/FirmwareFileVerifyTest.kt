@@ -2,6 +2,8 @@ package io.github.ilay33.airrepsstudio.race
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirmwareFileVerifyTest {
@@ -49,6 +51,21 @@ class FirmwareFileVerifyTest {
             FirmwareFileVerify.Verdict.UNKNOWN_PACKAGE,
             FirmwareFileVerify.inspect("firmware.bin", byteArrayOf(1), "V310.1.705.59").verdict,
         )
+    }
+
+    @Test fun visiblePackagesMemoizedAndWithheldHidden() {
+        val names = FirmwareCatalog.packages
+        val visible = FirmwareCatalog.visiblePackages(names)
+        assertSame(visible, FirmwareCatalog.visiblePackages(names))
+        assertTrue(visible.none { FirmwareCatalog.isWithheld(it) })
+        assertEquals(names.size - FirmwareCatalog.withheldFiles.count { it in names }, visible.size)
+        assertSame(FirmwareCatalog.visibleByProject(names), FirmwareCatalog.visibleByProject(names))
+    }
+
+    @Test fun hexFormattingUnchanged() {
+        assertEquals("05 5A FF 00", byteArrayOf(5, 0x5A, -1, 0).hex())
+        assertEquals("", ByteArray(0).hex())
+        assertEquals("5aff", byteArrayOf(5, 0x5A, -1, 0).hexCompact(1, 3))
     }
 
     @Test fun sha256KnownVector() {

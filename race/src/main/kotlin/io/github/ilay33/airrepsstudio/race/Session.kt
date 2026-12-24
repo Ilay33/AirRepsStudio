@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -19,7 +20,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.util.UUID
 
 // State and commands for one pair of buds. Mirror of RaceKit/BudsSession.swift, UI-free.
 
@@ -53,6 +53,7 @@ interface ReadOnlyProtocolChannel : AutoCloseable {
 }
 
 data class HuilianProbeAnswer(val cmd: Int, val label: String, val raw: ByteArray?, val payload: ByteArray?)
+data class BluetrumProbeAnswer(val query: String, val label: String, val raw: ByteArray?)
 data class HrProbeResult(val raw: String, val answer: Map<String, String>) {
     val isHR: Boolean get() = HR.isHR(answer)
 }
@@ -86,9 +87,13 @@ data class ChipInfo(val name: String, val firmware: String? = null) {
         val VERIFIED_FAMILIES = listOf("AB157")
 
         fun text(bytes: ByteArray): String? {
-            val trimmed = bytes.takeWhile { it.toInt() != 0 }
-            if (trimmed.isEmpty() || !trimmed.all { it in 0x20..0x7E }) return null
-            return String(trimmed.toByteArray(), Charsets.US_ASCII)
+            var end = 0
+            while (end < bytes.size && bytes[end].toInt() != 0) {
+                if ((bytes[end].toInt() and 0xFF) !in 0x20..0x7E) return null
+                end++
+            }
+            if (end == 0) return null
+            return String(bytes, 0, end, Charsets.US_ASCII)
         }
     }
 }
@@ -96,7 +101,12 @@ data class ChipInfo(val name: String, val firmware: String? = null) {
 data class LogEntry(val time: Long, val direction: Direction, val text: String, val bytes: ByteArray) {
     enum class Direction { TX, RX, INFO }
 
-    val id: String = UUID.randomUUID().toString()
+    // Unique list key only; a counter avoids a SecureRandom UUID per packet.
+    val id: String = "log-${counter.incrementAndGet()}"
+
+    companion object {
+        private val counter = java.util.concurrent.atomic.AtomicLong()
+    }
 }
 
 /** How far this session may write: verified chip, another chip with the Flycc layout (experimental), or read only. */
@@ -171,6 +181,8 @@ class BudsSession(
     val state: StateFlow<BudsState> = _state.asStateFlow()
     private val _log = MutableStateFlow<List<LogEntry>>(emptyList())
     val log: StateFlow<List<LogEntry>> = _log.asStateFlow()
+    // Before init attaches the transport: an unconfined scope can append during construction.
+    private val logLock = Any()
     var logLimit = 500
 
     /** Called each time the link is ready and the first refresh finished (also after reconnects). */
@@ -205,36 +217,132 @@ class BudsSession(
     /** NVKEY answers do not name their key, so NVKEY reads run one after another (never two in flight). */
     private val nvkeyLock = Mutex()
 
-    /** User-started Huilian read-only probe. Positive SDP identity is mandatory before any SPP channel is opened. */
+    /**
+     * User-started Huilian read-only probe: basic + extended setting reads only
+     * (allowlisted [Huilian.Guard] frames; the StarFun auth handshake runs only in
+     * the experimental write path). Positive SDP identity is mandatory before any
+     * SPP channel is opened. Identity/settings: [Huilian.parseSettings].
+     */
     suspend fun probeHuilian(address: String, serviceUuids: List<String>?): List<HuilianProbeAnswer> =
         requestLock.withLock {
             if (!Huilian.looksLikeHuilian(serviceUuids)) throw BudsError.Blocked("Huilian service identifiers not confirmed")
             val provider = transport as? ReadOnlyProtocolChannelProvider
                 ?: throw TransportException("read-only protocol channel unavailable")
             provider.openReadOnlyChannel(address, Huilian.SPP_UUID).use { channel ->
-                Huilian.probeReads.map { (cmd, label) ->
-                    val frame = Huilian.readFrame(cmd)
-                    if (!Huilian.Guard.check(frame)) throw BudsError.Blocked("Huilian read allowlist")
-                    channel.write(frame)
-                    val reader = Huilian.ReplyReader()
-                    val raw = java.io.ByteArrayOutputStream()
-                    var payload: ByteArray? = null
-                    var deadline = System.nanoTime() + Huilian.TIMEOUT_MS * 1_000_000
-                    while (System.nanoTime() < deadline) {
-                        val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
-                        val bytes = channel.read(left) ?: break
-                        raw.write(bytes)
-                        if (payload == null) {
-                            payload = reader.feed(bytes, cmd)
-                            if (payload != null) deadline = System.nanoTime() + 200_000_000
-                        }
-                    }
-                    HuilianProbeAnswer(cmd, label, raw.toByteArray().takeIf { it.isNotEmpty() }, payload)
+                Huilian.allProbeReads.map { (cmd, label) ->
+                    val (raw, payload) = huilianExchange(channel, Huilian.readFrame(cmd), cmd)
+                    HuilianProbeAnswer(cmd, label, raw, payload)
                 }
             }
         }
 
-    /** User-started HR identity probe. `AT+CB` is guarded, then CB= must be present before HR is identified. */
+    private fun huilianRandomAscii(len: Int): ByteArray {
+        val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+        val random = java.security.SecureRandom()
+        return ByteArray(len) { chars[random.nextInt(chars.length)].code.toByte() }
+    }
+
+    /** StarFun auth (Studio handshakeAndRead steps 1-2). Throws before any write on mismatch. */
+    private suspend fun huilianHandshake(channel: ReadOnlyProtocolChannel) {
+        val hs = Huilian.handshake { huilianRandomAscii(it) }
+        if (!Huilian.WriteGuard.check(hs.first) || !Huilian.WriteGuard.check(hs.second)) {
+            throw BudsError.Blocked("Huilian handshake allowlist")
+        }
+        val firstReply = huilianExchangeFrame(channel, hs.first, 0x01)
+            ?: throw BudsError.Blocked("Huilian handshake: no answer. Nothing was modified.")
+        if (!hs.firstOk(firstReply)) {
+            throw BudsError.Blocked("Device did not answer the Huilian StarFun handshake. Nothing was modified.")
+        }
+        val secondReply = huilianExchangeFrame(channel, hs.second, 0x02)
+            ?: throw BudsError.Blocked("Huilian verification: no answer. Nothing was modified.")
+        if (!hs.verify(secondReply)) throw BudsError.Blocked("Huilian LFSR verification mismatch. Nothing was modified.")
+    }
+
+    /** Sends one guarded Huilian frame; returns raw bytes + reply payload (null = no complete reply). */
+    private suspend fun huilianExchange(
+        channel: ReadOnlyProtocolChannel, frame: ByteArray, cmd: Int,
+    ): Pair<ByteArray?, ByteArray?> {
+        if (!Huilian.Guard.check(frame) && !Huilian.WriteGuard.check(frame)) {
+            throw BudsError.Blocked("Huilian frame allowlist")
+        }
+        channel.write(frame)
+        val reader = Huilian.ReplyReader()
+        val raw = java.io.ByteArrayOutputStream()
+        var payload: ByteArray? = null
+        var deadline = System.nanoTime() + Huilian.TIMEOUT_MS * 1_000_000
+        while (System.nanoTime() < deadline) {
+            val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+            val bytes = channel.read(left) ?: break
+            raw.write(bytes)
+            if (payload == null) {
+                payload = reader.feed(bytes, cmd)
+                if (payload != null) deadline = System.nanoTime() + 200_000_000
+            }
+        }
+        return raw.toByteArray().takeIf { it.isNotEmpty() } to payload
+    }
+
+    private suspend fun huilianExchangeFrame(
+        channel: ReadOnlyProtocolChannel, frame: ByteArray, cmd: Int,
+    ): ByteArray? {
+        if (!Huilian.WriteGuard.check(frame)) throw BudsError.Blocked("Huilian frame allowlist")
+        channel.write(frame)
+        val reader = Huilian.ReplyReader()
+        var deadline = System.nanoTime() + Huilian.TIMEOUT_MS * 1_000_000
+        while (System.nanoTime() < deadline) {
+            val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+            val bytes = channel.read(left) ?: break
+            reader.feedFrame(bytes, cmd)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * One experimental Huilian write. Gate, in order: known family re-probed on this
+     * channel (model/product), explicit confirmation for that identity, exact-shape
+     * allowlist, read-before, write, read-back verify where the protocol allows.
+     * Any failure throws and stops — the write is never retried.
+     */
+    suspend fun writeHuilian(
+        address: String, serviceUuids: List<String>?,
+        confirmation: ExperimentalConfirmation?, spec: Huilian.WriteSpec,
+    ): Huilian.Settings = requestLock.withLock {
+        if (!Huilian.looksLikeHuilian(serviceUuids)) throw BudsError.Blocked("Huilian service identifiers not confirmed")
+        if (!Huilian.WriteGuard.check(spec.frame)) throw BudsError.Blocked("Huilian write allowlist")
+        val provider = transport as? ReadOnlyProtocolChannelProvider
+            ?: throw TransportException("read-only protocol channel unavailable")
+        provider.openReadOnlyChannel(address, Huilian.SPP_UUID).use { channel ->
+            huilianHandshake(channel)
+            suspend fun read(cmd: Int) = huilianExchange(channel, Huilian.readFrame(cmd), cmd).second
+            val before = Huilian.parseSettings(mapOf(
+                0x03 to read(0x03), 0x04 to read(0x04), spec.readCmd to read(spec.readCmd)))
+            ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.HUILIAN, before.identity)
+            val writeCmd = spec.frame[1].toInt() and 0xFF
+            val (_, ack) = huilianExchange(channel, spec.frame, writeCmd)
+            if (ack != null && ack.isNotEmpty()) {
+                val status = ack[0].toInt() and 0xFF
+                if (status != 0 && status != 1) {
+                    throw BudsError.VerificationFailed("Huilian write rejected (status 0x${status.toString(16)}). Stopped.")
+                }
+            }
+            val afterPayload = read(spec.readCmd)
+            if (spec.expectedByte != null) {
+                val actual = afterPayload?.firstOrNull()?.toInt()?.and(0xFF)
+                val ok = actual == spec.expectedByte ||
+                    (spec.readCmd == 0x59 && spec.expectedByte == 3 && actual == 5)
+                if (!ok) throw BudsError.VerificationFailed(
+                    "Huilian read-back mismatch (expected ${spec.expectedByte}, got ${actual ?: "no answer"}). Stopped, not retried.")
+            }
+            val payloads = mutableMapOf<Int, ByteArray?>()
+            for ((cmd, _) in Huilian.allProbeReads) payloads[cmd] = read(cmd)
+            Huilian.parseSettings(payloads)
+        }
+    }
+
+    /**
+     * User-started HR identity probe: `AT+CB` first (CB= must be present), then the
+     * extended setting reads. Serials are never requested and are dropped by [HR.parse].
+     */
     suspend fun probeHr(serviceUuids: List<String>?): HrProbeResult = requestLock.withLock {
         val chipName = _state.value.chip?.name
         if (!HR.mightBeHR(chipName, serviceUuids)) throw BudsError.Blocked("HR chip/SPP eligibility not confirmed")
@@ -243,19 +351,162 @@ class BudsSession(
         val address = provider.activeAddress
             ?: throw TransportException("connected device address unavailable")
         provider.openReadOnlyChannel(address, HR.SPP_UUID).use { channel ->
-            val frame = HR.READ_STATUS
-            if (!HR.Guard.check(frame)) throw BudsError.Blocked("HR read allowlist")
-            channel.write(frame)
             val raw = StringBuilder()
-            var deadline = System.nanoTime() + HR.TIMEOUT_MS * 1_000_000
-            while (System.nanoTime() < deadline && raw.length < 4096) {
-                val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
-                val bytes = channel.read(left) ?: break
-                raw.append(String(bytes, Charsets.US_ASCII))
-                val parsed = HR.parse(raw.toString())
-                if (HR.isHR(parsed)) break
+            for (cmd in HRControls.probeReads) {
+                val frame = HRControls.readFrame(cmd)
+                if (!HR.Guard.check(frame)) throw BudsError.Blocked("HR read allowlist")
+                channel.write(frame)
+                val key = cmd.removePrefix("AT+") + "="
+                var deadline = System.nanoTime() + HR.TIMEOUT_MS * 1_000_000
+                while (System.nanoTime() < deadline && raw.length < 8192) {
+                    val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+                    val bytes = channel.read(left) ?: break
+                    raw.append(String(bytes, Charsets.US_ASCII))
+                    if (HR.parse(raw.toString()).containsKey(key.dropLast(1))) break
+                    if (cmd == "AT+CB" && HR.isHR(HR.parse(raw.toString()))) break
+                }
+                if (cmd == "AT+CB" && !HR.isHR(HR.parse(raw.toString()))) break
             }
             HrProbeResult(raw.toString(), HR.parse(raw.toString()))
+        }
+    }
+
+    /**
+     * Experimental HR writes (one or a complementary pair, in order). Gate: known family
+     * re-probed on this channel, explicit confirmation for that identity, exact-shape
+     * allowlist, read-before, write, read-back verify. Failure stops; never retried.
+     */
+    suspend fun writeHr(
+        serviceUuids: List<String>?,
+        confirmation: ExperimentalConfirmation?, specs: List<HRControls.WriteSpec>,
+    ): Map<String, String> = requestLock.withLock {
+        val chipName = _state.value.chip?.name
+        if (!HR.mightBeHR(chipName, serviceUuids)) throw BudsError.Blocked("HR chip/SPP eligibility not confirmed")
+        if (specs.isEmpty() || specs.any { !HRControls.WriteGuard.check(it.frame) }) {
+            throw BudsError.Blocked("HR write allowlist")
+        }
+        val provider = transport as? ReadOnlyProtocolChannelProvider
+            ?: throw TransportException("read-only protocol channel unavailable")
+        val address = provider.activeAddress
+            ?: throw TransportException("connected device address unavailable")
+        provider.openReadOnlyChannel(address, HR.SPP_UUID).use { channel ->
+            suspend fun exchange(frame: ByteArray, wantKey: String?): Map<String, String> {
+                channel.write(frame)
+                val raw = StringBuilder()
+                var deadline = System.nanoTime() + HR.TIMEOUT_MS * 1_000_000
+                while (System.nanoTime() < deadline && raw.length < 8192) {
+                    val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+                    val bytes = channel.read(left) ?: break
+                    raw.append(String(bytes, Charsets.US_ASCII))
+                    val parsed = HR.parse(raw.toString())
+                    if (wantKey == null || parsed.containsKey(wantKey)) return parsed
+                }
+                return HR.parse(raw.toString())
+            }
+            val identityAnswer = exchange(HR.READ_STATUS, "CB")
+            val identity = HRControls.knownFamily(chipName, identityAnswer)
+            ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.HR, identity)
+            var latest = identityAnswer
+            for (spec in specs) {
+                // Read-before (also proves the key answers on this hardware).
+                if (spec.readKey in listOf("CA", "CC", "CD", "CE", "CF", "CG", "CH", "CI", "CJ", "CK", "CL", "CO")) {
+                    val readFrame = HRControls.readFrame("AT+" + spec.readKey)
+                    if (!HR.Guard.check(readFrame)) throw BudsError.Blocked("HR read allowlist")
+                    latest = latest + exchange(readFrame, spec.readKey)
+                }
+                latest = latest + exchange(spec.frame, spec.readKey)
+                // Read-back verify where the protocol allows (YES/NO/VAD/HEAD have no read).
+                if (spec.expected != null &&
+                    spec.readKey in listOf("CA", "CD", "CE", "CF", "CG", "CH", "CI", "CJ", "CK", "CL", "CO")
+                ) {
+                    val readFrame = HRControls.readFrame("AT+" + spec.readKey)
+                    val back = exchange(readFrame, spec.readKey)
+                    latest = latest + back
+                    val actual = back[spec.readKey]?.trim()
+                    if (actual != spec.expected) throw BudsError.VerificationFailed(
+                        "HR read-back mismatch for ${spec.readKey} (expected ${spec.expected}, got ${actual ?: "no answer"}). Stopped, not retried.")
+                }
+            }
+            latest
+        }
+    }
+
+    /** User-started Bluetrum read-only probe (EQ caps, ANC presence, DRC, AEC). FOT magic never sent. */
+    suspend fun probeBluetrum(address: String): List<BluetrumProbeAnswer> = requestLock.withLock {
+        val provider = transport as? ReadOnlyProtocolChannelProvider
+            ?: throw TransportException("read-only protocol channel unavailable")
+        provider.openReadOnlyChannel(address, Bluetrum.SPP_UUID).use { channel ->
+            Bluetrum.probeReads.map { (frame, label) ->
+                if (!Bluetrum.Guard.check(frame)) throw BudsError.Blocked("Bluetrum read allowlist")
+                BluetrumProbeAnswer(String(frame, Charsets.US_ASCII), label,
+                    bluetrumExchange(channel, frame) { Bluetrum.describe(label, it) != null })
+            }
+        }
+    }
+
+    private suspend fun bluetrumExchange(
+        channel: ReadOnlyProtocolChannel, frame: ByteArray, complete: (ByteArray) -> Boolean,
+    ): ByteArray? {
+        if (!Bluetrum.Guard.check(frame) && !BluetrumControls.WriteGuard.check(frame)) {
+            throw BudsError.Blocked("Bluetrum frame allowlist")
+        }
+        channel.write(frame)
+        val raw = java.io.ByteArrayOutputStream()
+        var deadline = System.nanoTime() + Bluetrum.TIMEOUT_MS * 1_000_000
+        while (System.nanoTime() < deadline) {
+            val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+            val bytes = channel.read(left) ?: break
+            raw.write(bytes)
+            if (complete(raw.toByteArray())) deadline = System.nanoTime() + 150_000_000
+        }
+        return raw.toByteArray().takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * One experimental Bluetrum write (ANC / live EQ / AEC, all RAM-only). Gate: known
+     * family re-probed on this channel, explicit confirmation, exact-shape allowlist,
+     * ACK or read-back verify. Failure stops; never retried. FOT magic stays blocked.
+     */
+    suspend fun writeBluetrum(
+        address: String, confirmation: ExperimentalConfirmation?, frame: ByteArray,
+    ): BluetrumControls.Settings = requestLock.withLock {
+        if (!BluetrumControls.WriteGuard.check(frame)) throw BudsError.Blocked("Bluetrum write allowlist")
+        val provider = transport as? ReadOnlyProtocolChannelProvider
+            ?: throw TransportException("read-only protocol channel unavailable")
+        provider.openReadOnlyChannel(address, Bluetrum.SPP_UUID).use { channel ->
+            suspend fun read(label: String): ByteArray? {
+                val (f, _) = Bluetrum.probeReads.first { it.second == label }
+                return bluetrumExchange(channel, f) { Bluetrum.describe(label, it) != null }
+            }
+            val before = BluetrumControls.parseSettings(
+                read("EQ"), read("Noise control"), read("Dynamic range (DRC)"), read("Call mic / AEC"))
+            ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.BLUETRUM, before.identity)
+            val isAnc = frame.size == 16 && frame[0] == 0x41.toByte()
+            val isEq = frame.size >= 26 && frame[0] == 0x45.toByte()
+            val reply = bluetrumExchange(channel, frame) { bytes ->
+                when {
+                    isAnc -> BluetrumControls.parseAncAck(bytes) != null
+                    isEq -> BluetrumControls.parseEqAck(bytes) != null
+                    else -> BluetrumControls.isAecOk(bytes)
+                }
+            }
+            val ackOk = when {
+                reply == null -> null
+                isAnc -> BluetrumControls.parseAncAck(reply)
+                isEq -> BluetrumControls.parseEqAck(reply)
+                else -> BluetrumControls.isAecOk(reply)
+            }
+            if (ackOk != true) throw BudsError.VerificationFailed(
+                "Bluetrum write was not acknowledged. Stopped, not retried.")
+            // Read-back: AEC params must match what was written; EQ/ANC have no mode read.
+            if (!isAnc && !isEq) {
+                val back = read("Call mic / AEC")?.let { Bluetrum.parseAec(it) }
+                val want = Bluetrum.parseAec(frame + byteArrayOf(0))
+                if (back == null || want == null || back != want) throw BudsError.VerificationFailed(
+                    "Bluetrum AEC read-back mismatch. Stopped, not retried.")
+            }
+            BluetrumControls.parseSettings(
+                read("EQ"), read("Noise control"), read("Dynamic range (DRC)"), read("Call mic / AEC"))
         }
     }
 
@@ -449,24 +700,143 @@ class BudsSession(
 
     enum class FindMyResult { RINGING, STOPPED, REFUSED, UNCONFIRMED }
 
-    /** Find My Buds (Studio RACE_FIND_ME 0x2C01): [blink, ring, target 0=left 1=right 2=both]. */
-    suspend fun findMyBuds(enable: Boolean): FindMyResult {
+    /** [attempts]: target (2=both, 0=left, 1=right) to reply status byte, null = no reply. */
+    data class FindMyOutcome(val result: FindMyResult, val attempts: List<Pair<Int, Int?>>)
+
+    /**
+     * Find My Buds (Studio RACE_FIND_ME 0x2C01): [blink, ring, target 0=left 1=right 2=both].
+     * Frame verified byte-identical to upstream (right+blink = 05 5A 05 00 01 2C 01 01 01).
+     * On S705 "both" can be refused while a single side is accepted yet silent, so every
+     * target is always tried and each status is reported for diagnosis.
+     */
+    suspend fun findMyBuds(enable: Boolean): FindMyOutcome {
         checkWritable()
-        suspend fun attempt(target: Int): Boolean? = try {
+        suspend fun attempt(target: Int): Int? = try {
             val v = if (enable) 1 else 0
             val msg = request(RaceFrame.encode(RaceType.COMMAND, 0x2C01, bytesOf(v, v, target)), 1_500) {
                 it is FlyccMessage.Other && it.packet.id == 0x2C01 && it.packet.type == RaceType.RESPONSE
             } as FlyccMessage.Other
-            msg.packet.payload.firstOrNull()?.toInt() == 0
+            msg.packet.payload.firstOrNull()?.let { it.toInt() and 0xFF }
         } catch (_: BudsError.Timeout) { null }
-        val results = mutableListOf<Boolean?>()
-        results += attempt(2)
-        if (results[0] != true) { results += attempt(0); if (results.last() != true) results += attempt(1) }
-        return when {
-            results.any { it == true } -> if (enable) FindMyResult.RINGING else FindMyResult.STOPPED
-            results.any { it == null } -> FindMyResult.UNCONFIRMED
+        val attempts = listOf(2, 0, 1).map { it to attempt(it) }
+        val result = when {
+            attempts.any { it.second == 0 } -> if (enable) FindMyResult.RINGING else FindMyResult.STOPPED
+            attempts.any { it.second == null } -> FindMyResult.UNCONFIRMED
             else -> FindMyResult.REFUSED
         }
+        return FindMyOutcome(result, attempts)
+    }
+
+    /** Chime/prompt volume (NVKEY 0xE084: level, curve percent, approx. dB); null when unsupported. */
+    suspend fun readChimeLevel(): ChimeVolume.Config? = try {
+        ChimeVolume.parse(readNVKey(ChimeVolume.KEY))
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+    /** Set chime level on both buds, read-back verified; only byte[1] of the record read from the buds changes. */
+    suspend fun setChimeLevel(level: Int): ChimeVolume.Config {
+        checkWritable()
+        val before = readNVKey(ChimeVolume.KEY)
+        val next = ChimeVolume.encode(before, level) ?: throw BudsError.Rejected
+        val partner = runCatching { partnerAddress() }.getOrNull()
+        writeNVKey(ChimeVolume.KEY, next, partner)
+        val back = readNVKey(ChimeVolume.KEY)
+        if (!back.contentEquals(next)) throw BudsError.VerificationFailed("Chime level not applied")
+        if (partner != null && !readNVKeyVia(ChimeVolume.KEY, partner).contentEquals(next))
+            throw BudsError.VerificationFailed("Chime level not applied on second bud")
+        return ChimeVolume.parse(back) ?: throw BudsError.Rejected
+    }
+
+    /** ANC/transparency gain trim (NVKEY 0xE1E0); null when unsupported. */
+    suspend fun readAncGain(): DspControls.AncGain? = try {
+        DspControls.parseAncGain(readNVKey(DspControls.ANC_STATUS_KEY))
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+    /** Apply live (0x0E06/0x0F, active-mode gain) + persist bytes 4..7 both buds, read-back. */
+    suspend fun setAncGain(ancCentiDb: Int, passthruCentiDb: Int): DspControls.AncGain {
+        checkWritable()
+        val before = readNVKey(DspControls.ANC_STATUS_KEY)
+        val next = DspControls.encodeAncGain(before, ancCentiDb, passthruCentiDb)
+            ?: throw BudsError.Rejected
+        val live = if (before.u8(1) >= 5) passthruCentiDb else ancCentiDb
+        runCatching {
+            request(DspControls.ancGainFrame(live), 2_000) {
+                it is FlyccMessage.Other && it.packet.id == DspControls.ANC_ID &&
+                    it.packet.type == RaceType.RESPONSE && it.packet.payload.size >= 2 &&
+                    it.packet.payload.u8(1) == 0x0F
+            }
+        }
+        val partner = runCatching { partnerAddress() }.getOrNull()
+        writeNVKey(DspControls.ANC_STATUS_KEY, next, partner)
+        val back = readNVKey(DspControls.ANC_STATUS_KEY)
+        if (!back.contentEquals(next)) throw BudsError.VerificationFailed("ANC gain not applied")
+        if (partner != null && !readNVKeyVia(DspControls.ANC_STATUS_KEY, partner).contentEquals(next))
+            throw BudsError.VerificationFailed("ANC gain not applied on second bud")
+        return DspControls.parseAncGain(back) ?: throw BudsError.Rejected
+    }
+
+    /** A2DP latency (NVKEY 0xE440); null when unsupported. */
+    suspend fun readA2dpLatency(): DspControls.A2dpLatency? = try {
+        DspControls.parseA2dp(readNVKey(DspControls.A2DP_LATENCY_KEY))
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+    suspend fun setA2dpLatency(normalMs: Int, gameMs: Int): DspControls.A2dpLatency {
+        checkWritable()
+        val before = readNVKey(DspControls.A2DP_LATENCY_KEY)
+        val next = DspControls.encodeA2dp(before, normalMs, gameMs) ?: throw BudsError.Rejected
+        val partner = runCatching { partnerAddress() }.getOrNull()
+        writeNVKey(DspControls.A2DP_LATENCY_KEY, next, partner)
+        val back = readNVKey(DspControls.A2DP_LATENCY_KEY)
+        if (!back.contentEquals(next)) throw BudsError.VerificationFailed("Latency not applied")
+        if (partner != null && !readNVKeyVia(DspControls.A2DP_LATENCY_KEY, partner).contentEquals(next))
+            throw BudsError.VerificationFailed("Latency not applied on second bud")
+        return DspControls.parseA2dp(back) ?: throw BudsError.Rejected
+    }
+
+    /** Ear tip fit test (0x0E13). Experimental on AB1571AM (site warning); caller confirms first. */
+    suspend fun runEarFitTest(): DspControls.EarFit {
+        checkWritable()
+        val agentIsRight = false // no audio-channel read in app; agent assumed left (site default)
+        return try {
+            val msg = request(DspControls.leakageFrame(true), 12_000) {
+                it is FlyccMessage.Other &&
+                    DspControls.parseEarFit(it.packet.id, it.packet.type.raw, it.packet.payload, agentIsRight) != null
+            } as FlyccMessage.Other
+            DspControls.parseEarFit(msg.packet.id, msg.packet.type.raw, msg.packet.payload, agentIsRight)
+                ?: DspControls.EarFit(DspControls.Fit.UNKNOWN, DspControls.Fit.UNKNOWN)
+        } catch (_: BudsError.Timeout) {
+            runCatching { request(DspControls.leakageFrame(false), 1_000) { false } }
+            DspControls.EarFit(DspControls.Fit.UNKNOWN, DspControls.Fit.UNKNOWN)
+        } catch (e: CancellationException) {
+            // Cancel while running (site abort): best-effort stop frame, then propagate.
+            withContext(NonCancellable) {
+                runCatching { request(DspControls.leakageFrame(false), 1_000) { false } }
+            }
+            throw e
+        }
+    }
+
+    /** Ambient/wind telemetry (0x0E15, read-only); null when unsupported. */
+    suspend fun readEnv(): DspControls.Env? {
+        if (!_state.value.isReady) return null
+        val ambient = runCatching {
+            val m = request(DspControls.envFrame(3), 1_500) {
+                it is FlyccMessage.Other && it.packet.id == DspControls.ENV_ID &&
+                    it.packet.type == RaceType.RESPONSE && it.packet.payload.size >= 2 &&
+                    it.packet.payload.u8(1) == 3
+            } as FlyccMessage.Other
+            DspControls.parseAmbient(m.packet.payload)
+        }.getOrNull()
+        val wind = runCatching {
+            val m = request(DspControls.envFrame(2), 800) {
+                it is FlyccMessage.Other && it.packet.id == DspControls.ENV_ID &&
+                    it.packet.type == RaceType.RESPONSE && it.packet.payload.size >= 2 &&
+                    it.packet.payload.u8(1) == 2
+            } as FlyccMessage.Other
+            DspControls.parseWind(m.packet.payload)
+        }.getOrNull()
+        if (ambient == null && wind == null) return null
+        return DspControls.Env(ambient?.first ?: 0, ambient?.second,
+            wind?.let { kotlin.math.abs(it) > 1 }, wind)
     }
 
     suspend fun setOption(option: BudsOption, value: Int) {
@@ -476,7 +846,11 @@ class BudsSession(
         // know, so the old one can always be written back.
         val s = _state.value
         if (s.chip?.isVerified != true && s.settings?.value(option)?.let { it in option.values } != true) throw BudsError.Rejected
-        setAndVerify(FlyccCommand.set(option, value), option.raw, "${option.logName} → $value") { it.value(option) == value }
+        // Max color: Gen 1 clamps to 0..4, Gen 2 (info flags2 0x40) to 0..9, like the site.
+        val effective = if (option == BudsOption.MAX_COLOR)
+            ExtraSetting.clampMaxColor(value, s.deviceInfo) else value
+        setAndVerify(FlyccCommand.set(option, effective), option.raw,
+            "${option.logName} → $effective") { it.value(option) == effective }
     }
 
     /** Sends a custom EQ curve (`0x0E03`, RAM only, replaces the preset curve) and waits for status 00. */
@@ -943,7 +1317,7 @@ class BudsSession(
                             it.packet.type == RaceType.INDICATION && it.packet.payload.size >= 43
                     }
                     val p = (msg as FlyccMessage.Other).packet.payload
-                    if (p[0].toInt() == 0) return p.copyOfRange(11, 43).joinToString("") { "%02x".format(it) }
+                    if (p[0].toInt() == 0) return p.hexCompact(11, 43)
                 } catch (e: CancellationException) { throw e } catch (_: Exception) {}
             }
             return null
@@ -1023,6 +1397,63 @@ class BudsSession(
         }
     }
 
+    /**
+     * Experimental single-unit Max flashing (H20/H230/H23). Gate: explicit confirmation
+     * for the exact connected project + [MaxPreflight] (held/tester/mismatch/dual-cup/
+     * chip/battery) enforced again inside [MaxFlash]. Holds the request lock throughout.
+     */
+    suspend fun flashMaxFirmware(
+        data: ByteArray, fileName: String?,
+        confirmation: ExperimentalConfirmation?,
+        onProgress: (FotaProgress) -> Unit,
+    ): FotaPackageInfo {
+        if (!writesAllowed()) throw BudsError.Blocked("earbuds not recognised yet")
+        ensureChip()
+        val s = _state.value
+        val chip = s.chip ?: throw BudsError.UnverifiedChip("unknown")
+        if (!s.isReady) throw BudsError.NotConnected
+        val deviceProject = FirmwareFileVerify.extractProjectCode(chip.firmware)
+        ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.MAX, deviceProject)
+        fun level(percent: Int?) = percent?.takeIf { it in 1..100 }
+        val battery = level(s.battery?.left?.percent) ?: level(s.battery?.right?.percent)
+        keepAlive?.cancel(); keepAlive = null
+        try {
+            return requestLock.withLock {
+                val channel = object : FotaChannel {
+                    override val connected: Boolean get() = _state.value.isReady
+                    override suspend fun request(
+                        frame: ByteArray, timeoutMillis: Long, match: (RacePacket) -> Boolean,
+                    ): RacePacket {
+                        val msg = requestLocked(frame, timeoutMillis) {
+                            it is FlyccMessage.Other && match(it.packet)
+                        }
+                        return (msg as FlyccMessage.Other).packet
+                    }
+                    override fun send(frame: ByteArray) = this@BudsSession.send(frame)
+                    override fun commitRejection(): Int? = unsolicited
+                        .map { it.message }.filterIsInstance<FlyccMessage.Other>()
+                        .lastOrNull {
+                            (it.packet.id == 0x1C11 || it.packet.id == 0x1C02) &&
+                                it.packet.payload.isNotEmpty() && it.packet.payload.u8(0) != 0 &&
+                                it.packet.payload.u8(0) != 0xD0 && it.packet.payload.u8(0) != 0xD1
+                        }?.packet?.payload?.u8(0)
+                }
+                MaxFlash(channel, onProgress).flashSingle(
+                    data, deviceProject, chip.name, chip.firmware, fileName, battery, confirmation)
+            }
+        } finally {
+            if (_state.value.isReady && keepAliveMillis > 0) {
+                keepAlive = scope.launch {
+                    while (isActive) {
+                        delay(keepAliveMillis)
+                        if (!_state.value.isReady) return@launch
+                        runCatching { readSettings() }
+                    }
+                }
+            }
+        }
+    }
+
     private fun send(frame: ByteArray) {
         val verdict = OutgoingGuard.check(frame)
         if (!verdict.allowed) throw BudsError.Blocked(verdict.reason)
@@ -1051,12 +1482,13 @@ class BudsSession(
                     }
                     val p = item.packet
                     val msg = FlyccMessage.of(p)
+                    val frameBytes = p.bytes
                     if (maskNVKeyReply && msg is FlyccMessage.NvkeyValue) {
                         // The user's own name: keep the header and length, not the text.
-                        append(LogEntry.Direction.RX, "${describe(p)}, content hidden (${msg.value.size} bytes)",
-                            p.bytes.copyOf(minOf(8, p.bytes.size)))
+                        append(LogEntry.Direction.RX, "${describe(p, msg)}, content hidden (${msg.value.size} bytes)",
+                            frameBytes.copyOf(minOf(8, frameBytes.size)))
                     } else {
-                        append(LogEntry.Direction.RX, describe(p), p.bytes)
+                        append(LogEntry.Direction.RX, describe(p, msg), frameBytes)
                     }
                     apply(msg)
                     val w = waiters.firstOrNull { it.match(msg) }
@@ -1064,7 +1496,7 @@ class BudsSession(
                         waiters.remove(w)
                         w.result.complete(msg)
                     } else {
-                        unsolicited.addLast(Unsolicited(System.currentTimeMillis(), msg, p.bytes))
+                        unsolicited.addLast(Unsolicited(System.currentTimeMillis(), msg, frameBytes))
                         while (unsolicited.size > 50) unsolicited.removeFirst()
                     }
                 }
@@ -1146,11 +1578,26 @@ class BudsSession(
         waiters.clear()
     }
 
-    private fun append(dir: LogEntry.Direction, text: String, bytes: ByteArray = ByteArray(0)) {
-        _log.update { (it + LogEntry(System.currentTimeMillis(), dir, text, bytes)).takeLast(logLimit) }
+    private fun append(dir: LogEntry.Direction, text: String, bytes: ByteArray? = null) {
+        val entry = LogEntry(System.currentTimeMillis(), dir, text, bytes ?: EMPTY_BYTES)
+        // One list copy per entry (was two once full), and no StateFlow CAS
+        // retry copies when TX/RX append from different threads.
+        synchronized(logLock) {
+            val cur = _log.value
+            _log.value = when {
+                cur.size < logLimit -> cur + entry
+                logLimit <= 0 -> emptyList()
+                else -> ArrayList<LogEntry>(logLimit).apply {
+                    addAll(cur.subList(cur.size - logLimit + 1, cur.size))
+                    add(entry)
+                }
+            }
+        }
     }
 
     companion object {
+        private val EMPTY_BYTES = ByteArray(0)
+
         /** Status event `0D 06`: case lid / case state changed (sonabud). */
         const val CASE_EVENT = 0x06
 
@@ -1166,8 +1613,11 @@ class BudsSession(
          */
         const val NVKEY_LATE_GRACE_MILLIS = 1_000L
 
-        fun describe(p: RacePacket): String {
-            val prefix = "${p.type.shortName} 0x%04X".format(p.id)
+        fun describe(p: RacePacket): String = describe(p, null)
+
+        /** [parsed] is the message receive() already built from [p]; describing must not parse it a second time. */
+        internal fun describe(p: RacePacket, parsed: FlyccMessage?): String {
+            val prefix = "${p.type.shortName} ${hexPrefixed(p.id, 4)}"
             val d = p.payload
             if (p.type == RaceType.COMMAND && p.id == RaceID.VENDOR && d.size >= 5 && d.u8(0) == VendorSub.SET) {
                 val v = d.u8(4)
@@ -1175,7 +1625,7 @@ class BudsSession(
                     SettingID.NOISE_CONTROL -> "$prefix Noise Control → ${NoiseControl.of(v)?.logName ?: v}"
                     SettingID.EQ_PRESET -> "$prefix EQ-Preset → ${EQPreset.of(v)?.displayName ?: v}"
                     else -> BudsOption.of(d.u8(1))?.let { "$prefix ${it.logName} → $v" }
-                        ?: "$prefix Setting 0x%02X → $v".format(d.u8(1))
+                        ?: "$prefix Setting ${hexPrefixed(d.u8(1), 2)} → $v"
                 }
             }
             if (p.type == RaceType.COMMAND) {
@@ -1190,33 +1640,33 @@ class BudsSession(
                         return "$prefix Custom EQ: ${b.firstOrNull()?.shorts?.firstOrNull() ?: 0} band(s), ${b.size} rates"
                     }
                 }
-                if (p.id == RaceID.NVKEY_READ && d.size == 4) return "$prefix Read NVKEY 0x%04X".format(d.u16(0))
+                if (p.id == RaceID.NVKEY_READ && d.size == 4) return "$prefix Read NVKEY ${hexPrefixed(d.u16(0), 4)}"
                 when (p.id) {
                     RaceID.NVKEY_PREPARE -> if (d.size == 2) return "$prefix Prepare NVKEY write (${d.u16(0)} bytes)"
-                    RaceID.NVKEY_WRITE -> if (d.size >= 2) return "$prefix Write NVKEY 0x%04X (EQ slot)".format(d.u16(0))
-                    RaceID.PEQ_GROUP_APPLY -> if (d.size == 3) return "$prefix Apply EQ slot (0x%04X)".format(d.u16(1))
+                    RaceID.NVKEY_WRITE -> if (d.size >= 2) return "$prefix Write NVKEY ${hexPrefixed(d.u16(0), 4)} (EQ slot)"
+                    RaceID.PEQ_GROUP_APPLY -> if (d.size == 3) return "$prefix Apply EQ slot (${hexPrefixed(d.u16(1), 4)})"
                     RaceID.EQ_SELECT -> if (d.size == 3) return "$prefix Select EQ group ${d.u8(2)}"
                     RaceID.EQ_CURRENT -> return "$prefix Read selected EQ group"
                     RaceID.TARGETS -> return "$prefix Request buds"
                     RaceID.RELAY -> if (d.size >= 8) {
-                        RaceFrame.decodeOrNull(d.copyOfRange(2, d.size))?.let { return "$prefix to second bud: ${describe(it)}" }
+                        RaceFrame.decodeOrNullAt(d, 2)?.let { return "$prefix to second bud: ${describe(it)}" }
                     }
                 }
                 return prefix
             }
             fun f(l: Level) = "${l.percent} %${if (l.charging) " ⚡" else ""}"
-            return when (val m = FlyccMessage.of(p)) {
+            return when (val m = parsed ?: FlyccMessage.of(p)) {
                 is FlyccMessage.BatteryMsg -> m.battery.let {
                     "$prefix Battery L ${f(it.left)}, R ${f(it.right)}, Case ${f(it.case)}, lid ${if (it.lidOpen) "open" else "closed"}"
                 }
                 is FlyccMessage.Settings ->
                     "$prefix Settings: ${m.settings.noiseControl?.logName ?: "?"}, EQ ${m.settings.eqPreset?.displayName
                         ?: m.settings.eqSelection?.let { if (it > EQPreset.entries.size) "group $it (custom slot)" else null } ?: "?"}"
-                is FlyccMessage.SetAck -> "$prefix Set 0x%02X: ${if (m.ok) "OK" else "rejected"}".format(m.setting)
+                is FlyccMessage.SetAck -> "$prefix Set ${hexPrefixed(m.setting, 2)}: ${if (m.ok) "OK" else "rejected"}"
                 is FlyccMessage.NoiseControlChanged -> "$prefix Noise Control on the bud → ${m.value.logName}"
                 is FlyccMessage.GameModeChanged -> "$prefix Gaming mode ${if (m.on) "on" else "off"}"
                 is FlyccMessage.ConversationAwarenessChanged -> "$prefix Conversation Awareness ${if (m.on) "on" else "off"}"
-                is FlyccMessage.StatusEvent -> "$prefix Status-Event 0x%02X".format(m.event)
+                is FlyccMessage.StatusEvent -> "$prefix Status-Event ${hexPrefixed(m.event, 2)}"
                 is FlyccMessage.Info -> "$prefix Device info"
                 is FlyccMessage.NvkeyValue -> "$prefix NVKEY value (${m.value.size} bytes)"
                 is FlyccMessage.PeqAck -> "$prefix Custom EQ: ${if (m.ok) "OK" else "rejected"}"

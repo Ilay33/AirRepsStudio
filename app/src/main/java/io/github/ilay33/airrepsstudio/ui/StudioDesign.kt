@@ -34,6 +34,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -48,7 +50,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -177,18 +183,69 @@ internal fun StudioGlassSurface(
     selected: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val edgeProgress by animateFloatAsState(
+    val edgeProgress = animateFloatAsState(
         if (selected) 1f else 0f,
         spring(dampingRatio = .78f, stiffness = 420f),
         label = "glass-edge",
     )
-    val edge = Brush.linearGradient(
-        if (edgeProgress > .5f) StudioDesign.rainbow else listOf(StudioDesign.glassEdge, StudioDesign.glassHighlight, StudioDesign.glassEdge)
-    )
+    // Only the threshold crossing matters, so the spring does not recompose
+    // every card on every frame while it runs.
+    val rainbowEdge by remember { derivedStateOf { edgeProgress.value > .5f } }
+    val dark = StudioDesign.dark
+    val edge = remember(rainbowEdge, dark) {
+        Brush.linearGradient(
+            if (rainbowEdge) StudioDesign.rainbow
+            else listOf(StudioDesign.glassEdge, StudioDesign.glassHighlight, StudioDesign.glassEdge)
+        )
+    }
     val backdrop = LocalStudioBackdrop.current
+    val tint = remember {
+        Brush.linearGradient(listOf(
+            StudioDesign.accent.copy(alpha = .144f), Color.White.copy(alpha = .072f),
+            StudioDesign.coral.copy(alpha = .0864f), Color.Transparent,
+        ))
+    }
+    val sheen = remember(dark) {
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = .105f),
+            .18f to StudioDesign.glassInnerGlow,
+            .58f to Color.Transparent,
+            1f to Color.Black.copy(alpha = .10f),
+        )
+    }
+    if (backdrop == null) {
+        // Lightweight glass for cards in scrolling content: no backdrop
+        // sampling and no blur layer. The tint and sheen that used to be
+        // three overlay boxes (one with an 18 dp blur) are drawn in the
+        // draw phase of this single box, with the same colours; the tint
+        // alphas carry the old layer's .72 alpha. Only surfaces floating
+        // over content (the tab bar, via LocalStudioBackdrop) sample it.
+        Box(
+            modifier.shadow(16.dp, shape, clip = false)
+                .clip(shape).background(StudioDesign.glassFill)
+                .drawBehind {
+                    drawRect(tint)
+                    drawRect(sheen)
+                    // The old inner hairline, 1 dp below the top edge.
+                    val outline = shape.createOutline(
+                        Size(size.width, size.height - 1.dp.toPx()), layoutDirection, this,
+                    )
+                    translate(top = 1.dp.toPx()) {
+                        drawPath(
+                            Path().apply { addOutline(outline) },
+                            Color.White.copy(alpha = .075f),
+                            style = Stroke(1.dp.toPx()),
+                        )
+                    }
+                }
+                .border(1.dp, edge, shape),
+            content = content,
+        )
+        return
+    }
     Box(
         modifier.shadow(16.dp, shape, clip = false)
-            .then(if (backdrop != null) Modifier.drawBackdrop(
+            .drawBackdrop(
                 backdrop = backdrop,
                 shape = { shape },
                 effects = { vibrancy(); backdropBlur(8f.dp.toPx()); lens(16f.dp.toPx(), 32f.dp.toPx()) },
@@ -196,7 +253,7 @@ internal fun StudioGlassSurface(
                 shadow = { Shadow.Default },
                 innerShadow = { InnerShadow.Default },
                 onDrawSurface = { drawRect(StudioDesign.glassFill) },
-            ) else Modifier.clip(shape).background(StudioDesign.glassFill))
+            )
             .border(1.dp, edge, shape),
     ) {
         // This softly blurs the tint layer on API 31+; on older supported Android
@@ -230,13 +287,20 @@ internal fun StudioGlassSurface(
 internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val fontScale = LocalDensity.current.fontScale
     val barHeight = if (fontScale >= 1.35f) 92.dp else 78.dp
-    val tabs = listOf(
-        Triple(stringResource(R.string.studio_tab_controls), Icons.Rounded.Tune, 0),
-        Triple(stringResource(R.string.studio_tab_eq), Icons.Rounded.Equalizer, 1),
-        Triple(stringResource(R.string.studio_tab_identity), Icons.Rounded.Badge, 2),
-        Triple(stringResource(R.string.studio_tab_firmware), Icons.Rounded.Bolt, 3),
-        Triple(stringResource(R.string.studio_tab_advanced), Icons.Rounded.BugReport, 4),
+    val tabTitles = listOf(
+        stringResource(R.string.studio_tab_controls), stringResource(R.string.studio_tab_eq),
+        stringResource(R.string.studio_tab_identity), stringResource(R.string.studio_tab_firmware),
+        stringResource(R.string.studio_tab_advanced),
     )
+    val tabs = remember(tabTitles) {
+        listOf(
+            Triple(tabTitles[0], Icons.Rounded.Tune, 0),
+            Triple(tabTitles[1], Icons.Rounded.Equalizer, 1),
+            Triple(tabTitles[2], Icons.Rounded.Badge, 2),
+            Triple(tabTitles[3], Icons.Rounded.Bolt, 3),
+            Triple(tabTitles[4], Icons.Rounded.BugReport, 4),
+        )
+    }
     // In RTL the Row lays tabs out right-to-left, so the glass pill's
     // left-based offset must mirror the selected index.
     val visualIndex = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
@@ -860,26 +924,32 @@ fun LiquidSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     visibilityThreshold: Float,
     backdrop: Backdrop,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null
 ) {
-    val isLightTheme = !isSystemInDarkTheme()
-    val accentColor =
-        if (isLightTheme) Color(0xFF0088FF)
-        else Color(0xFF0091FF)
-    val trackColor =
-        if (isLightTheme) Color(0xFF787878).copy(0.2f)
-        else Color(0xFF787880).copy(0.36f)
+    // Studio teal, not the Kyant example blue.
+    val accentColor = StudioDesign.accent
+    val trackColor = StudioDesign.text.copy(alpha = 0.18f)
 
     val trackBackdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(
-        modifier.fillMaxWidth(),
+        modifier.fillMaxWidth().height(28.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         val trackWidth = constraints.maxWidth
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
+        // Write-on-release: fire after the next frame so callers reading their
+        // just-updated local value see the released value, not the stale one.
+        val finishedState = rememberUpdatedState(onValueChangeFinished)
+        fun notifyFinished() {
+            if (finishedState.value != null) animationScope.launch {
+                withFrameNanos { }
+                finishedState.value?.invoke()
+            }
+        }
         var didDrag by remember { mutableStateOf(false) }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
@@ -888,11 +958,13 @@ fun LiquidSlider(
                 valueRange = valueRange,
                 visibilityThreshold = visibilityThreshold,
                 initialScale = 1f,
-                pressedScale = 1.5f,
+                pressedScale = 1.25f,
                 onDragStarted = {},
                 onDragStopped = {
                     if (didDrag) {
+                        didDrag = false
                         onValueChange(targetValue)
+                        notifyFinished()
                     }
                 },
                 onDrag = { _, dragAmount ->
@@ -930,6 +1002,7 @@ fun LiquidSlider(
                                     .coerceIn(valueRange)
                             dampedDragAnimation.animateToValue(targetValue)
                             onValueChange(targetValue)
+                            notifyFinished()
                         }
                     }
                     .height(6f.dp)
@@ -1010,11 +1083,13 @@ fun LiquidSlider(
                         scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                     },
                     onDrawSurface = {
+                        // Teal-tinted glass thumb, not plain white.
                         val progress = dampedDragAnimation.pressProgress
-                        drawRect(Color.White.copy(alpha = 1f - progress))
+                        drawRect(lerp(Color.White, StudioDesign.accent, 0.38f)
+                            .copy(alpha = 0.92f - progress * 0.55f))
                     }
                 )
-                .size(40f.dp, 24f.dp)
+                .size(34f.dp, 22f.dp)
         )
     }
 }
@@ -1575,9 +1650,26 @@ fun StudioLiquidToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, mod
     if (backdrop != null) LiquidToggle({ checked }, { if (enabled) onCheckedChange(it) }, backdrop, modifier)
     else androidx.compose.material3.Switch(checked, onCheckedChange, modifier, enabled = enabled)
 }
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun StudioLiquidSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, valueRange: ClosedFloatingPointRange<Float> = 0f..1f, onValueChangeFinished: (() -> Unit)? = null) {
     val backdrop = LocalControlBackdrop.current
-    if (backdrop != null && enabled && onValueChangeFinished == null) LiquidSlider({ value }, onValueChange, valueRange, 0.001f, backdrop, modifier)
-    else androidx.compose.material3.Slider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange, onValueChangeFinished = onValueChangeFinished)
+    // Write-on-release sliders (press / in-ear / chime) stay on the liquid
+    // slider too; only disabled or backdrop-less ones use the fallback,
+    // styled teal so they match. The value-based Slider overload has no
+    // thumb slot (only the SliderState overload does), so the fallback
+    // keeps the default thumb tinted via thumbColor instead of a custom
+    // glass thumb -- no SliderState sync to drift from the caller's value.
+    if (backdrop != null && enabled) LiquidSlider({ value }, onValueChange, valueRange, 0.001f, backdrop, modifier,
+        onValueChangeFinished = onValueChangeFinished)
+    else androidx.compose.material3.Slider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = androidx.compose.material3.SliderDefaults.colors(
+            thumbColor = StudioDesign.accent,
+            activeTrackColor = StudioDesign.accent,
+            inactiveTrackColor = StudioDesign.text.copy(alpha = .18f),
+            disabledThumbColor = StudioDesign.accent.copy(alpha = .45f),
+            disabledActiveTrackColor = StudioDesign.accent.copy(alpha = .45f),
+            disabledInactiveTrackColor = StudioDesign.text.copy(alpha = .12f),
+        ))
 }

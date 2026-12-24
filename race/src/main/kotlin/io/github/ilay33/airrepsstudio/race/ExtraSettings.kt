@@ -28,7 +28,9 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
     ADAPTIVE_ANC("adaptiveANC", 28, Group.FEATURES),
     VIVID_TRANSPARENCY("vividTransparency", 29, Group.FEATURES),
     DIGITAL_CROWN("digitalCrown", 24, Group.HEADPHONES),
-    ANC_BUTTON("ancButton", 25, Group.HEADPHONES);
+    ANC_BUTTON("ancButton", 25, Group.HEADPHONES),
+    MAX_COLOR("maxColor", 27, Group.HEADPHONES),
+    LEFT_RIGHT_ADAPT("leftRightAdapt", 35, Group.FEATURES);
 
     enum class Group { CONTROLS, FEATURES, HEADPHONES }
 
@@ -53,7 +55,7 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
             }
     }
 
-    internal fun decode(v: Int): Value? {
+    internal fun decode(v: Int, maxColorIsGen2: Boolean = false): Value? {
         fun name(list: List<String>): Value = list.getOrNull(v)?.let { Value.Named(it) } ?: Value.Raw(v)
         return when (this) {
             DOUBLE_TAP_LEFT, DOUBLE_TAP_RIGHT -> name(DOUBLE_TAP)
@@ -61,6 +63,10 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
             TRIPLE_TAP_LEFT, TRIPLE_TAP_RIGHT -> name(TRIPLE_TAP)
             FIVE_TAPS_LEFT, FIVE_TAPS_RIGHT -> name(FIVE_TAPS)
             ANC_BUTTON -> name(ANC_BUTTON_NAMES)
+            // Gen1 has 5 colors (0..4), Gen2 10 (0..9); an out-of-range read shows as 0 like the site.
+            MAX_COLOR -> Value.Named((if (maxColorIsGen2) MAX2_COLOR_NAMES else MAX_COLOR_NAMES)
+                .let { it.getOrNull(v) ?: it[0] })
+            LEFT_RIGHT_ADAPT -> if (v and 1 == 1) Value.On else Value.Off
             DIGITAL_CROWN -> if (v <= 1) name(DIGITAL_CROWN_NAMES) else Value.Raw(v)
             CONNECTION_POPUP -> if (v == 0) Value.On else Value.Off
             HEY_SIRI, CASE_CHIME, TOUCH_WHILE_WORN -> when (v) { 1 -> Value.On; 0 -> Value.Off; else -> Value.Raw(v) }
@@ -82,6 +88,18 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
         val FIVE_TAPS = listOf("Off", "Low-latency mode on/off")
         val ANC_BUTTON_NAMES = listOf("ANC / Off", "Transparency / Off", "ANC / Transparency", "ANC / Off / Transparency")
         val DIGITAL_CROWN_NAMES = listOf("Back to Front", "Front to Back")
+        /** FlyCC max_color_select (setting 27, AirPods Max Gen 1): 0..4. */
+        val MAX_COLOR_NAMES = listOf("Black", "White", "Green", "Blue", "Pink")
+        /** FlyCC max2_color_select (setting 27, Gen 2 when info flags2 bit 6 is set): 0..9. */
+        val MAX2_COLOR_NAMES = MAX_COLOR_NAMES + listOf("Midnight", "Starlight", "Blue 2", "Orange", "Purple")
+
+        /** Max color generation from the `0x2100/09` info answer (flags2 `0x40`); no info = Gen 1. */
+        fun maxColorIsGen2(info: ByteArray?): Boolean = Capabilities(info).maxColorIsGen2
+        /** Highest legal Max color index for these buds: Gen 1 = 4, Gen 2 = 9. */
+        fun maxColorLimit(info: ByteArray?): Int =
+            (if (maxColorIsGen2(info)) MAX2_COLOR_NAMES else MAX_COLOR_NAMES).size - 1
+        /** A Max color index clamped to the generation's range (site `setMaxColor`). */
+        fun clampMaxColor(value: Int, info: ByteArray?): Int = value.coerceIn(0, maxColorLimit(info))
 
         /** What the buds report, in display order; settings the model does not have are left out. */
         fun read(settings: ByteArray, info: ByteArray?): List<Reading> {
@@ -91,7 +109,7 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
             return entries.mapNotNull { s ->
                 val v = raw.getOrNull(s.index) ?: return@mapNotNull null
                 if (v == 0xFF || !caps.allows(s)) return@mapNotNull null
-                s.decode(v)?.let { Reading(s, it) }
+                s.decode(v, caps.maxColorIsGen2)?.let { Reading(s, it) }
             }
         }
     }
@@ -111,8 +129,11 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
 
         val isMax get() = project == 0x80 || project == 0x81
 
+        /** AirPods Max Gen 2 color table (site `maxColorIsGen2`: flags2 bit 6). */
+        val maxColorIsGen2 get() = flags2 != null && flags2 and 0x40 != 0
+
         fun allows(s: ExtraSetting): Boolean = when (s) {
-            DIGITAL_CROWN, ANC_BUTTON -> isMax
+            DIGITAL_CROWN, ANC_BUTTON, MAX_COLOR -> isMax
             DOUBLE_TAP_LEFT, DOUBLE_TAP_RIGHT, PRESS_AND_HOLD_LEFT, PRESS_AND_HOLD_RIGHT, TRIPLE_TAP_LEFT, TRIPLE_TAP_RIGHT,
             IN_EAR_SENSITIVITY_RIGHT -> !isMax
             FIVE_TAPS_LEFT, FIVE_TAPS_RIGHT -> !isMax && (flags1 == null || flags1 and 0x10 != 0)

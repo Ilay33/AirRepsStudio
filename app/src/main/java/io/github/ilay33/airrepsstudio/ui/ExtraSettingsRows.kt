@@ -29,6 +29,8 @@ fun extraTitle(s: ExtraSetting): String = stringResource(when (s) {
     ExtraSetting.VIVID_TRANSPARENCY -> R.string.extra_vivid_transparency
     ExtraSetting.DIGITAL_CROWN -> R.string.extra_digital_crown
     ExtraSetting.ANC_BUTTON -> R.string.extra_anc_button
+    ExtraSetting.MAX_COLOR -> R.string.panel_max_color
+    ExtraSetting.LEFT_RIGHT_ADAPT -> R.string.panel_auto_switch_lr
 })
 
 private val VALUE_NAMES = mapOf(
@@ -44,6 +46,11 @@ private val VALUE_NAMES = mapOf(
     "Back to Front" to R.string.extra_v_back_front, "Front to Back" to R.string.extra_v_front_back,
     "On, shake to accept" to R.string.extra_v_shake, "On, nod to accept" to R.string.extra_v_nod,
     "Smart" to R.string.extra_v_smart, "Normal" to R.string.extra_v_normal,
+    "Black" to R.string.panel_color_black, "White" to R.string.panel_color_white,
+    "Green" to R.string.panel_color_green, "Blue" to R.string.panel_color_blue,
+    "Pink" to R.string.panel_color_pink, "Midnight" to R.string.panel_color_midnight,
+    "Starlight" to R.string.panel_color_starlight, "Blue 2" to R.string.panel_color_blue2,
+    "Orange" to R.string.panel_color_orange, "Purple" to R.string.panel_color_purple,
 )
 
 /** Localized value as read. */

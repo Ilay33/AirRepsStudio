@@ -152,6 +152,9 @@ class GuardTest {
         NoiseControl.entries.forEach { assertTrue(OutgoingGuard.check(FlyccCommand.set(it)).allowed) }
         EQPreset.entries.forEach { assertTrue(OutgoingGuard.check(FlyccCommand.set(it)).allowed) }
         BudsOption.entries.forEach { assertTrue(it.name, OutgoingGuard.isApproved(it)) }
+        // Find My frame byte-identical to upstream buildFindMeFrame(true, "right", blink=true)
+        assertEquals("055a0500012c010101",
+            RaceFrame.encode(RaceType.COMMAND, 0x2C01, bytesOf(1, 1, 1)).joinToString("") { "%02x".format(it) })
         // Find My Buds exact shape only: [blink, ring, target]
         listOf(bytesOf(1, 1, 2), bytesOf(0, 0, 0), bytesOf(1, 0, 1)).forEach {
             assertTrue(OutgoingGuard.check(RaceFrame.encode(RaceType.COMMAND, 0x2C01, it)).allowed)
@@ -371,5 +374,91 @@ class FunctionTestReportTest {
         assertEquals(listOf("answer", "id", "result", "title"), first.keys.toList())
         assertEquals("ok", first.str("result"))
         assertFalse("answer" in ft.getValue("steps").jsonArray[1].jsonObject)
+    }
+}
+
+class ControlsParityGuardTest {
+    private fun setFrame(id: Int, v: Int) =
+        RaceFrame.encode(RaceType.COMMAND, RaceID.VENDOR, bytesOf(VendorSub.SET, id, 0, 0, v))
+    @Test fun newSettingIdsExactValuesOnly() {
+        for ((id, ok, bad) in listOf(
+            Triple(35, listOf(0,1,2,3), listOf(4,255)),
+            Triple(24, listOf(0,1), listOf(2)),
+            Triple(25, listOf(0,1,2,3), listOf(4)),
+            Triple(27, listOf(0,4,9), listOf(10)),
+            Triple(17, listOf(1,75,100), listOf(0,101)),
+            Triple(31, listOf(0,40,100), listOf(101)),
+        )) {
+            ok.forEach { assertTrue("$id=$it", OutgoingGuard.check(setFrame(id, it)).allowed) }
+            bad.forEach { assertFalse("$id=$it", OutgoingGuard.check(setFrame(id, it)).allowed) }
+        }
+    }
+    @Test fun chimeVolumeLayoutAndGuard() {
+        // Stock level 13 = 87 % of the curve, approx. -20.5 dB (site dspControls.test).
+        assertEquals(ChimeVolume.Config(13, 15, 87, -2050), ChimeVolume.parse(ChimeVolume.stockRaw))
+        assertEquals(-4050, ChimeVolume.parse(ChimeVolume.encode(ChimeVolume.stockRaw, 6)!!)!!.approxCentiDb)
+        assertEquals(40, ChimeVolume.parse(ChimeVolume.encode(ChimeVolume.stockRaw, 6)!!)!!.percent)
+        assertEquals(-5850, ChimeVolume.parse(ChimeVolume.encode(ChimeVolume.stockRaw, 0)!!)!!.approxCentiDb)
+        assertEquals(-1550, ChimeVolume.approxCentiDbForPercent(100))
+        val louder = ChimeVolume.encode(ChimeVolume.stockRaw, 15)!!
+        assertEquals(15, louder[1].toInt())
+        assertTrue(ChimeVolume.stockRaw.copyOf().also { it[1]=15 }.contentEquals(louder))
+        assertNull(ChimeVolume.encode(byteArrayOf(1,2,3), 1))
+        fun nv(data: ByteArray) = RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_WRITE, le16(0xE084) + data)
+        assertTrue(OutgoingGuard.check(nv(louder)).allowed)
+        assertFalse(OutgoingGuard.check(nv(byteArrayOf(0x10, 0x10, 0, 0))).allowed)
+        assertFalse(OutgoingGuard.check(RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_WRITE,
+            le16(0xE1E5) + louder)).allowed) // factory ANC calibration never writable
+    }
+    @Test fun extraSettingDecodesNewRows() {
+        val raw = ByteArray(40) { 0xFF.toByte() }
+        raw[0] = VendorSub.SETTINGS.toByte(); raw[3] = 0; raw[35] = 3; raw[27] = 2
+        val readings = ExtraSetting.read(raw, null)
+        assertTrue(readings.any { it.setting == ExtraSetting.LEFT_RIGHT_ADAPT && it.value == ExtraSetting.Value.On })
+        assertFalse(readings.any { it.setting == ExtraSetting.MAX_COLOR }) // Max only
+    }
+
+    @Test fun dspControlsLayoutGuardAndParse() {
+        // ANC gain: only bytes 4..7 change, clamped -6..+3 / -6..+6 dB.
+        val g = DspControls.encodeAncGain(DspControls.ancStatusStock, -300, 250)!!
+        assertEquals(DspControls.AncGain(-300, 250), DspControls.parseAncGain(g))
+        assertTrue(g.copyOfRange(0,4).contentEquals(DspControls.ancStatusStock.copyOfRange(0,4)))
+        assertEquals(DspControls.AncGain(300, 600),
+            DspControls.parseAncGain(DspControls.encodeAncGain(DspControls.ancStatusStock, 9999, 9999)!!))
+        assertNull(DspControls.encodeAncGain(byteArrayOf(1,2,3), 0, 0))
+        fun nv(key: Int, data: ByteArray) =
+            RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_WRITE, le16(key) + data)
+        assertTrue(OutgoingGuard.check(nv(0xE1E0, g)).allowed)
+        assertFalse(OutgoingGuard.check(nv(0xE1E5, g)).allowed) // factory calibration
+        assertFalse(OutgoingGuard.check(nv(0xE1C0, g)).allowed)
+        // A2DP latency: preserved bytes 0, 9..20; bounds + 5 ms steps.
+        val l = DspControls.encodeA2dp(DspControls.a2dpStock, 120, 80)!!
+        assertEquals(DspControls.A2dpLatency(120, 80), DspControls.parseA2dp(l))
+        assertTrue(l.copyOfRange(9,21).contentEquals(DspControls.a2dpStock.copyOfRange(9,21)))
+        assertTrue(OutgoingGuard.check(nv(0xE440, l)).allowed)
+        assertNull(DspControls.encodeA2dp(byteArrayOf(1,2,3), 120, 80))
+        // Preset chips: Low 120/80, Ultra 100/70, both encodable within the bounds.
+        assertEquals(listOf(DspControls.A2dpLatency(120, 80), DspControls.A2dpLatency(100, 70)),
+            DspControls.LATENCY_PRESETS)
+        DspControls.LATENCY_PRESETS.forEach { p ->
+            assertEquals(p, DspControls.parseA2dp(
+                DspControls.encodeA2dp(DspControls.a2dpStock, p.normalMs, p.gameMs)!!))
+        }
+        // Live frames exact shapes only.
+        assertTrue(OutgoingGuard.check(DspControls.ancGainFrame(-200)).allowed)
+        assertFalse(OutgoingGuard.check(RaceFrame.encode(RaceType.COMMAND, 0x0E06,
+            bytesOf(0, 0x0F, 0xFF, 0x7F))).allowed)
+        assertTrue(OutgoingGuard.check(DspControls.leakageFrame(true)).allowed)
+        assertTrue(OutgoingGuard.check(DspControls.envFrame(3)).allowed)
+        assertFalse(OutgoingGuard.check(DspControls.envFrame(9)).allowed)
+        // Ear fit + env parse.
+        val fit = ByteArray(15); fit[13] = 0; fit[14] = 2
+        assertEquals(DspControls.EarFit(DspControls.Fit.GOOD, DspControls.Fit.ADJUST),
+            DspControls.parseEarFit(0x0E13, RaceType.INDICATION.raw, fit, false))
+        assertEquals(DspControls.EarFit(DspControls.Fit.ADJUST, DspControls.Fit.GOOD),
+            DspControls.parseEarFit(0x0E13, RaceType.INDICATION.raw, fit, true))
+        val amb = bytesOf(0, 3, 0x9C, 0xFF, 0, 0, 5, 0, 0, 0, 0)
+        assertEquals(5 to -100, DspControls.parseAmbient(amb))
+        assertEquals(-50, DspControls.parseWind(bytesOf(0, 2, 0xCE, 0xFF)))
     }
 }

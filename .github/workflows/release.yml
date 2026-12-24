@@ -34,7 +34,9 @@ jobs:
             Built by Ilay33.
 
             - Studio v1.19.0 sync: tester builds, Conversation Awareness event, iPhone identity for Pro 2 V5.3 TB
-            - QC card in Identity, interrupted firmware update resume
+            - Controls parity: Pro DSP gain/latency/ear-fit, chime volume, Auto-switch L/R, multipoint setup
+            - SoundCheck, QC card + PNG share, earbud settings backup/restore, interrupted firmware update resume
+            - Experimental Huilian/HR/Bluetrum controls and Max flashing, Hebrew for new panels, optimization
             - Find My Buds in Controls (Ring / Stop, exact verified frame)
             - Models drawer in Firmware (all models by chipset, capabilities, package counts)
             - Settings backup export/import in Advanced

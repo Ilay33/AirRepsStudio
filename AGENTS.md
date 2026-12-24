@@ -57,8 +57,14 @@ overrides theirs:
   another chipset (e.g. Find My Buds `0x2C01` for AB158x) stays disabled until
   verified on the physical chipset.
 - Real AirPods do not work with this app; it speaks replica protocols
-  (TigerBuilder/Airoha, Huilian, HR). Huilian/HR are read-only probes until
-  hardware-verified.
+  (TigerBuilder/Airoha, Huilian, HR, Bluetrum). Huilian/HR/Bluetrum controls
+  and single-unit Max (H20/H230/H23) flashing are experimental/unverified:
+  writes only behind the explicit experimental confirmation + a known
+  model/chip identity re-probed at write time, exact-shape guard allowlists,
+  read-back where the protocol allows, stop on failure. Unknown hardware
+  stays read-only. H25 dual-cup pair flashing, Bluetrum FOT, Huilian flash-EQ
+  save/hearing writes and HR serial/ICON/EQE stay blocked. Max preflight
+  enforces held/tester/mismatch/chip/battery checks at execution, not only UI.
 - Verify with `.\gradlew.bat :race:test :app:assembleDebug` before committing.
   JAVA_HOME must point at Android Studio's JBR (IntelliJ's lacks `jlink.exe`).
 - Keep `docs/PROVENANCE.md` current when porting upstream code: pinned
