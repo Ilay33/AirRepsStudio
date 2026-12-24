@@ -447,6 +447,28 @@ class BudsSession(
         }
     }
 
+    enum class FindMyResult { RINGING, STOPPED, REFUSED, UNCONFIRMED }
+
+    /** Find My Buds (Studio RACE_FIND_ME 0x2C01): [blink, ring, target 0=left 1=right 2=both]. */
+    suspend fun findMyBuds(enable: Boolean): FindMyResult {
+        checkWritable()
+        suspend fun attempt(target: Int): Boolean? = try {
+            val v = if (enable) 1 else 0
+            val msg = request(RaceFrame.encode(RaceType.COMMAND, 0x2C01, bytesOf(v, v, target)), 1_500) {
+                it is FlyccMessage.Other && it.packet.id == 0x2C01 && it.packet.type == RaceType.RESPONSE
+            } as FlyccMessage.Other
+            msg.packet.payload.firstOrNull()?.toInt() == 0
+        } catch (_: BudsError.Timeout) { null }
+        val results = mutableListOf<Boolean?>()
+        results += attempt(2)
+        if (results[0] != true) { results += attempt(0); if (results.last() != true) results += attempt(1) }
+        return when {
+            results.any { it == true } -> if (enable) FindMyResult.RINGING else FindMyResult.STOPPED
+            results.any { it == null } -> FindMyResult.UNCONFIRMED
+            else -> FindMyResult.REFUSED
+        }
+    }
+
     suspend fun setOption(option: BudsOption, value: Int) {
         checkWritable()
         if (value !in option.values) throw BudsError.Rejected

@@ -65,6 +65,11 @@ object OutgoingGuard {
             return Verdict(true, "Transparency level (approved)")
         }
         if (p.id == RaceID.EQ_CURRENT && TransparencyGain.isReadPayload(d)) return Verdict(true, "Read transparency level")
+        if (p.id == 0x2C01) {
+            // Find My Buds (Studio yfy.ts RACE_FIND_ME): [blink, ring, target], exact shape only.
+            val ok = d.size == 3 && d.u8(0) in setOf(0, 1) && d.u8(1) in setOf(0, 1) && d.u8(2) in setOf(0, 1, 2)
+            return if (ok) Verdict(true, "Find My Buds (approved)") else Verdict(false, "Find My Buds shape")
+        }
         checkFota(p.id, d)?.let { return it }
         if (p.id in setOf(RaceID.NVKEY_WRITE, RaceID.NVKEY_PREPARE, RaceID.RELAY, RaceID.PEQ_GROUP_APPLY,
                 RaceID.EQ_SELECT, RaceID.EQ_CURRENT)

@@ -1,0 +1,219 @@
+package io.github.ilay33.airrepsstudio.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ilay33.airrepsstudio.race.CloneModel
+import io.github.ilay33.airrepsstudio.race.CloneModels
+import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
+import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+
+/**
+ * Models drawer, like the Studio site's: every supported model grouped by
+ * chipset family, with its chip, known capabilities and how many firmware
+ * packages the catalog has for it. Data comes from [CloneModels] (the same
+ * table model detection uses) plus the live catalog names; tapping a model
+ * selects its group in the Firmware package selector.
+ */
+
+// AirPods 3 V1E TB is in the Firmware selector and upstream Studio's model
+// list (AB1562E, project S45) but not in CloneModels; shown without invented
+// capability claims.
+private val extraModels = listOf(
+    CloneModel("tb-3-v1e", "AirPods 3 V1E TB", "TigerBuilder", listOf("AB1562E"), "FlyCC",
+        listOf(), firmwareProjects = listOf(45)),
+)
+
+/** Firmware selector chip label for a model, or null when the catalog has no group for it. */
+private fun firmwareGroup(m: CloneModel): String? = when (m.id) {
+    "tb-pro3-v7" -> "Pro 3 V7 TB"
+    "tb-pro2-v5.3" -> "Pro 2 V5.3 TB"
+    "tb-pro2-v5.2" -> "Pro 2 V5.2 TB"
+    "tb-4-v3" -> "AirPods 4 V3 TB"
+    "tb-4-v2" -> "AirPods 4 V2 TB"
+    "tb-3-v1e" -> "AirPods 3 V1E TB"
+    "tb-2-v3e" -> "AirPods 2 V3E TB"
+    "tb-max-v3", "tb-max-v3p", "tb-max-v2-metal" -> "Max V3 / V2 TB"
+    "hr-pro2-v5.3", "hr-pro2-v5.2" -> "Pro 2 HR"
+    else -> if (m.builder == "Huilian") "Huilian" else null
+}
+
+private fun featureLabel(key: String): String = when (key) {
+    CloneModels.F.eq -> "EQ"
+    CloneModels.F.customEQ -> "Custom EQ"
+    CloneModels.F.anc -> "ANC controls"
+    CloneModels.F.touch -> "Touch controls"
+    CloneModels.F.pressureSensitivity -> "Press sensitivity"
+    CloneModels.F.headTracking -> "Head tracking"
+    CloneModels.F.ancBalance -> "ANC balance"
+    else -> key
+}
+
+private val allCaps = listOf(
+    CloneModels.F.eq, CloneModels.F.customEQ, CloneModels.F.anc, CloneModels.F.touch,
+    CloneModels.F.pressureSensitivity, CloneModels.F.headTracking, CloneModels.F.ancBalance,
+)
+
+/** Catalog packages for a model group, same matching as the Firmware selector filter. */
+private val groupProjects = mapOf(
+    "Pro 3 V7 TB" to setOf("S865"),
+    "Pro 2 V5.3 TB" to setOf("S705"),
+    "Pro 2 V5.2 TB" to setOf("S505"),
+    "AirPods 4 V3 TB" to setOf("S605"),
+    "AirPods 4 V2 TB" to setOf("S62", "S65"),
+    "AirPods 3 V1E TB" to setOf("S45"),
+    "AirPods 2 V3E TB" to setOf("S235"),
+    "Max V3 / V2 TB" to setOf("H20", "H230", "H23", "H25"),
+)
+
+private fun packageCount(group: String?, catalogNames: List<String>): Int {
+    val visible = catalogNames.filter { !FirmwareCatalog.isWithheld(it) }
+    return when {
+        group == null -> 0
+        group == "Pro 2 HR" -> visible.count { it.startsWith("HR") }
+        group == "Huilian" -> visible.count { it.startsWith("huilian") }
+        else -> visible.count { FirmwareFileVerify.extractProjectCode(it) in groupProjects[group].orEmpty() }
+    }
+}
+
+@Composable
+internal fun ModelsDrawer(
+    catalogNames: List<String>,
+    activeGroup: String,
+    currentModelId: String?,
+    onSelectGroup: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val models = CloneModels.all + extraModels
+    GlassDialog(onDismiss) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Models", color = StudioDesign.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Supported earbuds, by chipset. Tap a model to show its firmware packages.",
+                    color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            listOf("TigerBuilder", "Huilian", "HR", "Jenny").forEach { builder ->
+                val group = models.filter { it.builder == builder }
+                if (group.isEmpty()) return@forEach
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(builder, color = StudioDesign.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    group.forEach { m ->
+                        ModelCard(m, catalogNames, activeGroup, m.id == currentModelId, onSelectGroup)
+                    }
+                }
+            }
+            Text("Capabilities are what the community reports for each model; firmware counts come from the Studio catalog. " +
+                "Selecting a model only filters the package list — Install still requires a verified match with your earbuds.",
+                color = StudioDesign.secondary, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+        ActionPill("Done", onDismiss, primary = false, enabled = true)
+    }
+}
+
+@Composable
+private fun ModelCard(
+    m: CloneModel,
+    catalogNames: List<String>,
+    activeGroup: String,
+    isCurrent: Boolean,
+    onSelectGroup: (String) -> Unit,
+) {
+    val group = firmwareGroup(m)
+    val count = packageCount(group, catalogNames)
+    val selected = group != null && group == activeGroup
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(StudioDesign.glassFill)
+            .border(1.dp, if (isCurrent || selected) StudioDesign.accent.copy(alpha = .55f) else StudioDesign.glassEdge,
+                RoundedCornerShape(16.dp))
+            .clickable(enabled = group != null, role = Role.Button) { group?.let(onSelectGroup) }
+            .padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(m.name, Modifier.weight(1f), color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (isCurrent) Badge("Connected")
+            if (selected) Badge("Selected")
+        }
+        Text(
+            buildString {
+                append(m.builder)
+                if (m.chips.isNotEmpty()) append(" · " + m.chips.joinToString(" / "))
+                if (m.firmwareProjects.isNotEmpty()) append(" · " + m.firmwareProjects.joinToString(" / ") { "S$it" })
+                if (m.app != "none") append(" · " + m.app)
+            },
+            color = StudioDesign.secondary, fontSize = 12.sp,
+        )
+        if (m.features.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                allCaps.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth()) {
+                        pair.forEach { cap ->
+                            val on = cap in m.features
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                if (on) {
+                                    Icon(Icons.Rounded.Check, null, tint = StudioDesign.good, modifier = Modifier.size(13.dp))
+                                } else {
+                                    Text("—", color = StudioDesign.secondary.copy(alpha = .6f), fontSize = 12.sp)
+                                }
+                                Spacer(Modifier.width(5.dp))
+                                Text(featureLabel(cap),
+                                    color = if (on) StudioDesign.text else StudioDesign.secondary.copy(alpha = .6f),
+                                    fontSize = 12.sp)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Text(
+            when {
+                group == null -> "No firmware group in the catalog"
+                count == 0 -> "No packages in the catalog yet — tap to view group"
+                count == 1 -> "1 firmware package — tap to view"
+                else -> "$count firmware packages — tap to view"
+            },
+            color = if (group == null) StudioDesign.secondary else StudioDesign.accent,
+            fontSize = 12.sp, fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun Badge(label: String) {
+    Text(label, Modifier.clip(CircleShape).background(StudioDesign.accent.copy(alpha = .22f))
+        .padding(horizontal = 8.dp, vertical = 3.dp),
+        color = StudioDesign.accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.width(6.dp))
+}

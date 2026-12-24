@@ -52,6 +52,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.clip
 import io.github.ilay33.airrepsstudio.ui.share.TransferSendDialog
+import io.github.ilay33.airrepsstudio.ui.share.SettingsBackup
+import androidx.compose.material3.AlertDialog
 import io.github.ilay33.airrepsstudio.ui.share.readLimited
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Terminal
@@ -567,4 +569,74 @@ private fun TransferSection(model: AppModel, onScan: () -> Unit) {
         }
     }
     if (sending) TransferSendDialog(model) { sending = false }
+
+    // Settings backup: appearance/language, custom EQs and profiles as one JSON file.
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    var pendingBackup by remember { mutableStateOf<String?>(null) }
+    val exportBackup = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use {
+                        it.write(SettingsBackup.exportJson(context).toByteArray(Charsets.UTF_8))
+                    } ?: error("no output stream")
+                }.isSuccess
+            }
+            backupStatus = if (ok) "Backup exported." else "Export failed."
+            android.widget.Toast.makeText(context, backupStatus, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    val importBackup = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                readLimited(context, uri, 4 * 1024 * 1024)?.toString(Charsets.UTF_8)
+            }
+            if (text == null) {
+                backupStatus = "Import failed: file too large or unreadable."
+                android.widget.Toast.makeText(context, backupStatus, android.widget.Toast.LENGTH_SHORT).show()
+            } else pendingBackup = text
+        }
+    }
+    Section("Settings backup") {
+        ListItem(
+            onClick = { exportBackup.launch("airreps-studio-backup.json") },
+            leadingContent = { Icon(Icons.Rounded.Upload, null) },
+            supportingContent = { Text("Appearance, language, custom EQs and profiles") },
+            colors = transparentItem(),
+        ) { Text("Export backup") }
+        ListItem(
+            onClick = { importBackup.launch(arrayOf("application/json", "*/*")) },
+            leadingContent = { Icon(Icons.Rounded.Download, null) },
+            supportingContent = { Text("Replaces current settings. Restart the app after importing.") },
+            colors = transparentItem(),
+        ) { Text("Import backup") }
+        backupStatus?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            color = StudioDesign.secondary, fontSize = 13.sp) }
+    }
+    pendingBackup?.let { text ->
+        AlertDialog(
+            onDismissRequest = { pendingBackup = null },
+            title = { Text("Import backup?") },
+            text = { Text("This replaces your current appearance, language, custom EQs and profiles. Restart the app afterwards.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingBackup = null
+                    scope.launch {
+                        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { SettingsBackup.importJson(context, text) }
+                        }
+                        backupStatus = result.fold(
+                            { "Imported $it settings. Restart the app to apply." },
+                            { "Import failed: ${it.message ?: "invalid backup file"}" })
+                        android.widget.Toast.makeText(context, backupStatus, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Import") }
+            },
+            dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
+        )
+    }
 }

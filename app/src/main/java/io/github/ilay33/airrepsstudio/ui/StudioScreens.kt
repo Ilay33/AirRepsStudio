@@ -527,6 +527,32 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
             }
         }
     }
+    SectionTitle("Find My Buds")
+    StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
+            var findBusy by remember { mutableStateOf(false) }
+            var findMsg by remember { mutableStateOf<String?>(null) }
+            Text("Ring both earbuds and blink their lights.", color = StudioDesign.secondary, fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) {
+                    ActionPill(if (findBusy) "Sending…" else "Ring", {
+                        findBusy = true; model.findMyBuds(true) { findMsg = it; findBusy = false }
+                    }, primary = true, enabled = buds.isReady && !findBusy)
+                }
+                Box(Modifier.weight(1f)) {
+                    ActionPill("Stop", {
+                        findBusy = true; model.findMyBuds(false) { findMsg = it; findBusy = false }
+                    }, primary = false, enabled = buds.isReady && !findBusy)
+                }
+            }
+            findMsg?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = StudioDesign.text, fontSize = 13.sp)
+            }
+        }
+    }
+    Spacer(Modifier.height(130.dp))
 }
 
 
@@ -818,6 +844,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var selectedModel by remember { mutableStateOf<String?>(null) }
+    var modelsOpen by remember { mutableStateOf(false) }
     var catalogNames by remember { mutableStateOf(FirmwareCatalog.packages) }
     var catalogLive by remember { mutableStateOf(false) }
     // Always check the Studio repo for new packages; fall back to the built-in list offline.
@@ -869,6 +896,28 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             else -> FirmwareFileVerify.extractProjectCode(name) in activeProjects
         }
     }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Models",
+            Modifier.clip(CircleShape).background(StudioDesign.accent.copy(alpha = .22f))
+                .border(1.dp, StudioDesign.accent.copy(alpha = .4f), CircleShape)
+                .clickable(role = Role.Button) { modelsOpen = true }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            color = StudioDesign.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text("All supported models, by chipset", color = StudioDesign.secondary, fontSize = 12.sp)
+    }
+    if (modelsOpen) {
+        ModelsDrawer(
+            catalogNames = catalogNames,
+            activeGroup = activeModel,
+            currentModelId = model.detectedModel()?.id,
+            onSelectGroup = { selectedModel = it; modelsOpen = false },
+            onDismiss = { modelsOpen = false },
+        )
+    }
+    Spacer(Modifier.height(8.dp))
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

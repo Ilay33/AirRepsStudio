@@ -77,8 +77,7 @@ fun EQGraph(
     onSelect: (Int) -> Unit = {},
     onChange: (Int, PEQBand) -> Unit = { _, _ -> },
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val measurer = rememberTextMeasurer()
+        val measurer = rememberTextMeasurer()
     val target = remember(bands) { AirohaPEQ.responseDB(bands, samples).map { it.coerceIn(-G_MAX * 1.4, G_MAX * 1.4) } }
     // The curve follows a change with the theme's spring (a preset, a slider, reset); under the finger it tracks
     // directly. A change while it still moves starts from where it is.
@@ -139,8 +138,8 @@ fun EQGraph(
         val w = size.width; val h = size.height
         val p = morph.value.toDouble()
         val response = if (p >= 1.0) to else List(to.size) { i -> from[i] + (to[i] - from[i]) * p }
-        val grid = scheme.outlineVariant.copy(alpha = 0.6f)
-        val labelStyle = TextStyle(fontSize = 9.sp, color = scheme.onSurfaceVariant)
+        val grid = StudioDesign.glassEdge
+        val labelStyle = TextStyle(fontSize = 9.sp, color = StudioDesign.secondary)
         for (f in gridFreqs) {
             drawLine(grid, Offset(x(f, w), 0f), Offset(x(f, w), h), 1f)
             val label = if (f >= 1000) "${(f / 1000).toInt()}k" else "${f.toInt()}"
@@ -148,7 +147,7 @@ fun EQGraph(
             drawText(m, topLeft = Offset(x(f, w) + 3f, h - m.size.height - 1f))
         }
         for (g in listOf(-12.0, -6.0, 0.0, 6.0, 12.0)) {
-            drawLine(if (g == 0.0) scheme.outline else grid, Offset(0f, y(g, h)), Offset(w, y(g, h)), if (g == 0.0) 1.5f else 1f)
+            drawLine(if (g == 0.0) StudioDesign.glassHighlight else grid, Offset(0f, y(g, h)), Offset(w, y(g, h)), if (g == 0.0) 1.5f else 1f)
             if (g != 0.0 && h > 100.dp.toPx() && abs(g) != 6.0 || g != 0.0 && h > 160.dp.toPx()) {
                 val m = measurer.measure("${if (g > 0) "+" else ""}${g.toInt()}", labelStyle)
                 drawText(m, topLeft = Offset(3f, y(g, h) - m.size.height))
@@ -173,10 +172,10 @@ fun EQGraph(
                 val sel = i == selected
                 // A switched-off band stays where it is, faded: it adds nothing to the curve.
                 val a = if (b.enabled) 1f else 0.45f
-                drawCircle(if (sel) StudioDesign.accent else scheme.surfaceContainerHighest, r, c, alpha = a)
-                drawCircle(if (sel) scheme.onPrimary.copy(alpha = 0.3f) else scheme.outline, r, c, style = Stroke(1.dp.toPx()), alpha = a)
+                drawCircle(if (sel) StudioDesign.accent else StudioDesign.glassFill, r, c, alpha = a)
+                drawCircle(if (sel) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.3f) else StudioDesign.glassHighlight, r, c, style = Stroke(1.dp.toPx()), alpha = a)
                 val m = measurer.measure("${i + 1}", TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    color = (if (sel) scheme.onPrimary else scheme.onSurface).copy(alpha = a)))
+                    color = (if (sel) androidx.compose.ui.graphics.Color.White else StudioDesign.text).copy(alpha = a)))
                 drawText(m, topLeft = Offset(c.x - m.size.width / 2, c.y - m.size.height / 2))
             }
         }
@@ -195,14 +194,13 @@ fun GraphicSliders(gains: List<Double>, onChange: (Int, Double) -> Unit, onFocus
 
 @Composable
 private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onFocus: () -> Unit, modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
+        val haptics = LocalHapticFeedback.current
     val latest by rememberUpdatedState(gain)
     var active by remember { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val g = gain.roundToInt()
         Text(if (g == 0) "0" else "${if (g > 0) "+" else "−"}${abs(g)}", style = MaterialTheme.typography.labelMedium,
-            color = if (g == 0) scheme.onSurfaceVariant else scheme.onSurface)
+            color = if (g == 0) StudioDesign.secondary else StudioDesign.text)
         Canvas(
             Modifier.width(36.dp).height(200.dp).semantics { contentDescription = "$label Hz" }.pointerInput(Unit) {
                 fun set(y: Float) {
@@ -223,16 +221,16 @@ private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onF
         ) {
             val trackW = 14.dp.toPx()
             val left = (size.width - trackW) / 2
-            drawRoundRect(scheme.surfaceContainerHighest, Offset(left, 0f), Size(trackW, size.height), CornerRadius(trackW / 2))
+            drawRoundRect(StudioDesign.glassFill, Offset(left, 0f), Size(trackW, size.height), CornerRadius(trackW / 2))
             val zero = size.height / 2
             val y = zero - (gain / GraphicEQ.MAX).toFloat() * (size.height / 2)
             val top = minOf(zero, y); val bottom = max(zero, y)
             drawRoundRect(StudioDesign.accent, Offset(left, top - trackW / 2), Size(trackW, bottom - top + trackW), CornerRadius(trackW / 2))
-            drawLine(scheme.outline, Offset(left - 4.dp.toPx(), zero), Offset(left + trackW + 4.dp.toPx(), zero), 1.dp.toPx())
+            drawLine(StudioDesign.glassHighlight, Offset(left - 4.dp.toPx(), zero), Offset(left + trackW + 4.dp.toPx(), zero), 1.dp.toPx())
             // Handle: a wide pill that grows while dragged (Expressive slider handle).
             val hw = (if (active) 30 else 26).dp.toPx(); val hh = (if (active) 8 else 6).dp.toPx()
             drawRoundRect(StudioDesign.accent, Offset(size.width / 2 - hw / 2, y - hh / 2), Size(hw, hh), CornerRadius(hh / 2))
         }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = StudioDesign.secondary, maxLines = 1)
     }
 }

@@ -152,6 +152,13 @@ class GuardTest {
         NoiseControl.entries.forEach { assertTrue(OutgoingGuard.check(FlyccCommand.set(it)).allowed) }
         EQPreset.entries.forEach { assertTrue(OutgoingGuard.check(FlyccCommand.set(it)).allowed) }
         BudsOption.entries.forEach { assertTrue(it.name, OutgoingGuard.isApproved(it)) }
+        // Find My Buds exact shape only: [blink, ring, target]
+        listOf(bytesOf(1, 1, 2), bytesOf(0, 0, 0), bytesOf(1, 0, 1)).forEach {
+            assertTrue(OutgoingGuard.check(RaceFrame.encode(RaceType.COMMAND, 0x2C01, it)).allowed)
+        }
+        listOf(bytesOf(1, 1), bytesOf(1, 1, 3), bytesOf(2, 1, 2), bytesOf(1, 1, 2, 0)).forEach {
+            assertFalse(OutgoingGuard.check(RaceFrame.encode(RaceType.COMMAND, 0x2C01, it)).allowed)
+        }
     }
 
     @Test fun blocksEverythingElse() {

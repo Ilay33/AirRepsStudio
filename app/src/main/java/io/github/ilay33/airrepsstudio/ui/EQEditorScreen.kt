@@ -4,17 +4,20 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -25,30 +28,19 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.UnfoldMore
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +52,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,9 +71,6 @@ import io.github.ilay33.airrepsstudio.race.EQMode
 import io.github.ilay33.airrepsstudio.race.EQPreset
 import io.github.ilay33.airrepsstudio.race.GraphicEQ
 import io.github.ilay33.airrepsstudio.race.PEQBand
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.log10
@@ -131,7 +124,7 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                colors = barColors(),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = StudioDesign.background, scrolledContainerColor = StudioDesign.background, titleContentColor = StudioDesign.text, navigationIconContentColor = StudioDesign.text, actionIconContentColor = StudioDesign.text),
                 scrollBehavior = scroll,
                 title = {
                     Row(Modifier.clickable(enabled = eq != null) { renaming = true }, verticalAlignment = Alignment.CenterVertically) {
@@ -197,34 +190,37 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
 
     if (renaming && eq != null) {
         var text by remember { mutableStateOf(eq.name) }
-        AlertDialog(
-            onDismissRequest = { renaming = false },
-            title = { Text(stringResource(R.string.rename)) },
-            text = {
-                OutlinedTextField(text, { text = it.take(AppModel.MAX_NAME_LENGTH) }, label = { Text(stringResource(R.string.name)) }, singleLine = true)
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        GlassDialog(onDismiss = { renaming = false }) {
+            Text(stringResource(R.string.rename), color = StudioDesign.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(text, { text = it.take(AppModel.MAX_NAME_LENGTH) }, label = { Text(stringResource(R.string.name)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = TextFieldDefaults.colors(focusedContainerColor = StudioDesign.glassFill, unfocusedContainerColor = StudioDesign.glassFill,
+                    focusedTextColor = StudioDesign.text, unfocusedTextColor = StudioDesign.text,
+                    focusedIndicatorColor = StudioDesign.accent, unfocusedIndicatorColor = StudioDesign.glassEdge,
+                    focusedLabelColor = StudioDesign.accent, unfocusedLabelColor = StudioDesign.secondary, cursorColor = StudioDesign.accent))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                GlassPillButton(stringResource(R.string.cancel), primary = false) { renaming = false }
+                Box(Modifier.size(8.dp))
+                GlassPillButton(stringResource(R.string.ok), primary = true) {
                     if (text.isNotBlank()) model.renameCustom(id, text.trim())
                     renaming = false
-                }) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+                }
+            }
+        }
     }
     pendingMode?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingMode = null },
-            title = { Text(stringResource(R.string.switch_mode_title, stringResource(target.title()))) },
-            text = { Text(stringResource(if (target == EQMode.BASIC) R.string.switch_basic_msg else R.string.switch_graphic_msg)) },
-            confirmButton = {
-                TextButton(onClick = {
+        GlassDialog(onDismiss = { pendingMode = null }) {
+            Text(stringResource(R.string.switch_mode_title, stringResource(target.title())), color = StudioDesign.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(if (target == EQMode.BASIC) R.string.switch_basic_msg else R.string.switch_graphic_msg), color = StudioDesign.secondary)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                GlassPillButton(stringResource(R.string.cancel), primary = false) { pendingMode = null }
+                Box(Modifier.size(8.dp))
+                GlassPillButton(stringResource(R.string.switch_mode), primary = true) {
                     eq?.let { model.updateCustom(it.withMode(target)) }
                     pendingMode = null
-                }) { Text(stringResource(R.string.switch_mode)) }
-            },
-            dismissButton = { TextButton(onClick = { pendingMode = null }) { Text(stringResource(R.string.cancel)) } },
-        )
+                }
+            }
+        }
     }
 }
 
@@ -242,6 +238,44 @@ private fun EditorCard(content: @Composable () -> Unit) {
     }
 }
 
+
+/** Studio glass segmented control (replaces Material Toggle/Segmented buttons). */
+@Composable
+private fun GlassSegmented(labels: List<String>, selected: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+        .background(StudioDesign.glassFill.copy(alpha = .35f)).padding(4.dp)) {
+        labels.forEachIndexed { i, label ->
+            val sel = i == selected
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                .background(if (sel) StudioDesign.accent else Color.Transparent)
+                .clickable { onPick(i) }.padding(vertical = 9.dp, horizontal = 4.dp),
+                contentAlignment = Alignment.Center) {
+                Text(label, color = if (sel) Color.White else StudioDesign.secondary,
+                    fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassPillButton(text: String, primary: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.clip(CircleShape)
+        .background(if (primary) StudioDesign.accent else StudioDesign.glassFill)
+        .border(1.dp, StudioDesign.glassEdge, CircleShape)
+        .clickable(enabled = enabled) { onClick() }.padding(horizontal = 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center) {
+        Text(text, color = (if (primary) Color.White else StudioDesign.text).copy(alpha = if (enabled) 1f else .5f),
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun GlassIconCircle(enabled: Boolean, desc: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(StudioDesign.glassFill)
+        .border(1.dp, StudioDesign.glassEdge, CircleShape)
+        .clickable(enabled = enabled) { onClick() }, contentAlignment = Alignment.Center) { icon() }
+}
+
 /** The factory tuning the curve builds on. The controls change the sound relative to it. */
 @Composable
 private fun BasePicker(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.BudsState) {
@@ -249,7 +283,7 @@ private fun BasePicker(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.air
     EditorCard {
         Row(Modifier.fillMaxWidth().clickable { open = true }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.base), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.base), style = MaterialTheme.typography.titleSmall, color = StudioDesign.text)
                 Text(stringResource(if (eq.base == null) R.string.base_flat_detail else R.string.base_detail),
                     style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary)
             }
@@ -278,23 +312,8 @@ private fun BasePicker(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.air
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FoundTabs(adjusting: Boolean, onPick: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        listOf(false to R.string.found_tab_result, true to R.string.found_tab_adjust).forEachIndexed { i, (adjust, label) ->
-            ToggleButton(
-                checked = adjusting == adjust,
-                onCheckedChange = { onPick(adjust) },
-                shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = StudioDesign.secondary,
-                ),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(if (adjust) Icons.Rounded.Tune else Icons.Rounded.LibraryMusic, null, Modifier.size(18.dp))
-                Text(stringResource(label), Modifier.padding(start = 8.dp), maxLines = 1)
-            }
-        }
-    }
+    GlassSegmented(listOf(stringResource(R.string.found_tab_result), stringResource(R.string.found_tab_adjust)),
+        selected = if (adjusting) 1 else 0, onPick = { onPick(it == 1) })
 }
 
 /** Simple, 10-band or parametric as a connected button group. */
@@ -302,24 +321,8 @@ private fun FoundTabs(adjusting: Boolean, onPick: (Boolean) -> Unit) {
 @Composable
 private fun ModePicker(mode: EQMode, onPick: (EQMode) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            EQMode.entries.forEachIndexed { i, m ->
-                ToggleButton(
-                    checked = mode == m,
-                    onCheckedChange = { onPick(m) },
-                    shapes = when (i) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        EQMode.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    colors = ToggleButtonDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = StudioDesign.secondary,
-                    ),
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(m.title()), maxLines = 1) }
-            }
-        }
+        GlassSegmented(EQMode.entries.map { stringResource(it.title()) }, selected = EQMode.entries.indexOf(mode),
+            onPick = { onPick(EQMode.entries[it]) })
         Text(stringResource(mode.summary()), style = MaterialTheme.typography.bodySmall,
             color = StudioDesign.secondary, modifier = Modifier.padding(horizontal = 4.dp))
     }
@@ -363,19 +366,9 @@ private fun BasicEditor(model: AppModel, eq: CustomEQ) {
         }
         Explanation(focused?.let { "${names[it]} · ${toneRanges[it]}: ${stringResource(toneDetails[it])}" }
             ?: if (shape) stringResource(R.string.shape_hint) else null)
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            listOf(true to R.string.view_shape, false to R.string.view_sliders).forEachIndexed { i, (value, label) ->
-                ToggleButton(
-                    checked = shape == value,
-                    onCheckedChange = { shape = value; prefs.edit { putBoolean("simpleShape", value) } },
-                    shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    colors = ToggleButtonDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = StudioDesign.secondary,
-                    ),
-                ) { Text(stringResource(label)) }
-            }
-        }
+        GlassSegmented(listOf(stringResource(R.string.view_shape), stringResource(R.string.view_sliders)),
+            selected = if (shape) 0 else 1,
+            onPick = { val value = it == 0; shape = value; prefs.edit { putBoolean("simpleShape", value) } })
     }
 }
 
@@ -384,10 +377,10 @@ private fun ToneSlider(eq: CustomEQ, i: Int, name: String, model: AppModel, onFo
     val gain = eq.tone.getOrNull(i) ?: 0.0
     Column {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(name, style = MaterialTheme.typography.titleSmall)
+            Text(name, style = MaterialTheme.typography.titleSmall, color = StudioDesign.text)
             Text(toneRanges[i], style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary,
                 modifier = Modifier.padding(start = 8.dp).weight(1f))
-            Text(dbText(gain), style = MaterialTheme.typography.labelLarge)
+            Text(dbText(gain), style = MaterialTheme.typography.labelLarge, color = StudioDesign.text)
         }
         ValueSlider(
             value = gain.toFloat(),
@@ -438,31 +431,23 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(eq.bands) { i, _ ->
-                    ToggleButton(
-                        checked = i == selected,
-                        onCheckedChange = { selected = i },
-                        colors = ToggleButtonDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = StudioDesign.secondary,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                    ) { Text("${i + 1}") }
+                    Box(Modifier.clip(CircleShape)
+                        .background(if (i == selected) StudioDesign.accent else StudioDesign.glassFill)
+                        .border(1.dp, StudioDesign.glassEdge, CircleShape)
+                        .clickable { selected = i }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", color = if (i == selected) Color.White else StudioDesign.secondary, fontSize = 13.sp)
+                    }
                 }
             }
-            FilledTonalIconButton(
-                onClick = {
-                    model.updateCustom(eq.copy(bands = eq.bands + CustomEQ.nextBand(eq.bands)))
-                    selected = eq.bands.size
-                },
-                enabled = eq.bands.size < AirohaPEQ.MAX_BANDS,
-            ) { Icon(Icons.Rounded.Add, stringResource(R.string.add_band), tint = StudioDesign.text) }
-            FilledTonalIconButton(
-                onClick = {
-                    model.updateCustom(eq.copy(bands = eq.bands.filterIndexed { i, _ -> i != selected }))
-                    selected = (selected - 1).coerceAtLeast(0)
-                },
-                enabled = eq.bands.size > 1,
-            ) { Icon(Icons.Rounded.Remove, stringResource(R.string.remove_band), tint = StudioDesign.text) }
+            GlassIconCircle(enabled = eq.bands.size < AirohaPEQ.MAX_BANDS, desc = stringResource(R.string.add_band), onClick = {
+                model.updateCustom(eq.copy(bands = eq.bands + CustomEQ.nextBand(eq.bands)))
+                selected = eq.bands.size
+            }) { Icon(Icons.Rounded.Add, stringResource(R.string.add_band), tint = StudioDesign.text) }
+            GlassIconCircle(enabled = eq.bands.size > 1, desc = stringResource(R.string.remove_band), onClick = {
+                model.updateCustom(eq.copy(bands = eq.bands.filterIndexed { i, _ -> i != selected }))
+                selected = (selected - 1).coerceAtLeast(0)
+            }) { Icon(Icons.Rounded.Remove, stringResource(R.string.remove_band), tint = StudioDesign.text) }
         }
         val bandOn = stringResource(R.string.band_on)
         eq.bands.getOrNull(selected)?.let { band ->
@@ -478,15 +463,10 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
                     // Shelves are drawn and fitted into peaking bands before sending: the buds only play peaking bands.
                     val kinds = listOf(PEQBand.Kind.PEAKING to R.string.band_filter_peak, PEQBand.Kind.LOW_SHELF to R.string.band_filter_low_shelf,
                         PEQBand.Kind.HIGH_SHELF to R.string.band_filter_high_shelf)
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        kinds.forEachIndexed { k, (kind, label) ->
-                            SegmentedButton(
-                                selected = band.kind == kind,
-                                onClick = { update(selected, band.copy(kind = kind)) },
-                                shape = SegmentedButtonDefaults.itemShape(k, kinds.size),
-                            ) { Text(stringResource(label), maxLines = 1) }
-                        }
-                    }
+                    GlassSegmented(kinds.map { stringResource(it.second) },
+                        selected = kinds.indexOfFirst { it.first == band.kind }.coerceAtLeast(0),
+                        onPick = { update(selected, band.copy(kind = kinds[it].first)) },
+                        modifier = Modifier.padding(vertical = 4.dp))
                     LabeledSlider(stringResource(R.string.frequency), BandText.frequency(band.frequency),
                         log10(band.frequency).toFloat(), log10(AirohaPEQ.FREQUENCY_MIN).toFloat()..log10(AirohaPEQ.FREQUENCY_MAX).toFloat()) { v ->
                         val f = 10.0.pow(v.toDouble())
@@ -512,7 +492,7 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
 private fun LabeledSlider(title: String, value: String, position: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Column {
         Row {
-            Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = StudioDesign.text, modifier = Modifier.weight(1f))
             Text(value, style = MaterialTheme.typography.labelLarge, color = StudioDesign.secondary)
         }
         ValueSlider(value = position.coerceIn(range), onValueChange = onChange, valueRange = range)
@@ -526,9 +506,8 @@ private fun ResetRow(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airre
         Text(eq.base?.let { stringResource(R.string.changes_vs, model.presetName(it, buds)) } ?: stringResource(R.string.no_base),
             style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary,
             modifier = Modifier.weight(1f).padding(start = 4.dp))
-        OutlinedButton(onClick = { model.updateCustom(eq.reset()) }, enabled = eq.bands.any { it.gain != 0.0 }) {
-            Icon(Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
-            Text(stringResource(R.string.reset_0db), Modifier.padding(start = 6.dp))
+        GlassPillButton(stringResource(R.string.reset_0db), primary = false, enabled = eq.bands.any { it.gain != 0.0 }) {
+            model.updateCustom(eq.reset())
         }
     }
 }

@@ -1681,6 +1681,19 @@ class AppModel(private val app: Application) {
             catch (e: Exception) { report(e); done(false) } }
     }
 
+    fun findMyBuds(enable: Boolean, done: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                done(when (session.findMyBuds(enable)) {
+                    BudsSession.FindMyResult.RINGING -> "Ringing — tap Stop when found."
+                    BudsSession.FindMyResult.STOPPED -> "Stopped."
+                    BudsSession.FindMyResult.REFUSED -> "Earbuds refused — try again with both buds out of the case."
+                    BudsSession.FindMyResult.UNCONFIRMED -> "Sent, but earbuds did not confirm."
+                })
+            } catch (e: Exception) { report(e); done("Could not send — check connection.") }
+        }
+    }
+
     fun setOption(option: BudsOption, value: Int) {
         val write = OptionWrite(option, value)
         if (_pendingOption.value != null) {

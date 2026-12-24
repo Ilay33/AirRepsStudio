@@ -33,7 +33,11 @@ jobs:
           body: |
             Built by Ilay33.
 
-            - Exact Flycc head-tracking icons (Off / Fixed / Head Tracked), labels under the bubble like Listening Mode
+            - Find My Buds in Controls (Ring / Stop, exact verified frame)
+            - Models drawer in Firmware (all models by chipset, capabilities, package counts)
+            - Settings backup export/import in Advanced
+            - EQ editor full glass pass, Controls scroll clearance
+            - Better head-tracking icons (Off / Fixed / Head Tracked), labels under the bubble like Listening Mode
             - Share EQ: AirReps Studio branding and icon, outlined icons, teal/glass buttons
             - Tab subtitle spacing, New EQ glass style
             - Updater checksum file included in releases
@@ -43,8 +47,7 @@ jobs:
             - Separate L / R / Case battery, Listening Mode, gestures, Game mode
             - Single EQ area with presets, editor and Sound Check Lab
             - Firmware tab: live Studio catalog, model picker, download-on-demand + verify, safeguarded flashing (held/tester builds follow Studio's target checks)
-            - Hebrew localization, widget + Quick Settings tile, packet log diagnostics
 
-            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is implemented with safeguards but not yet hardware-verified. Real AirPods are not supported (replica protocols only).
+            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is implemented with safeguards but not yet hardware-verified.
 
             Credits: AirReps Studio (MIT), FlyEQ (GPL-3.0), AirReps-iOS (GPL-3.0). Licensed GPL-3.0.
