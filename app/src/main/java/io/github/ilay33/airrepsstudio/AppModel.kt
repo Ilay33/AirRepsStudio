@@ -527,6 +527,17 @@ class AppModel(private val app: Application) {
         viewModelScope.launch { runCatching { session.refresh() }.onFailure { report(it) } }
     }
 
+    private var resumeRefreshJob: kotlinx.coroutines.Job? = null
+    /** Studio v1.17.2: re-read settings when returning to the app (CA may change elsewhere). */
+    fun onForeground() {
+        resumeRefreshJob?.cancel()
+        if (!buds.value.isReady) return
+        resumeRefreshJob = viewModelScope.launch {
+            runCatching { session.readSettings() }
+        }
+    }
+    fun onBackground() { resumeRefreshJob?.cancel(); resumeRefreshJob = null }
+
     fun setNoise(value: NoiseControl) {
         if (_pendingNoise.value != null || value == buds.value.noiseControl) return
         _pendingNoise.value = value

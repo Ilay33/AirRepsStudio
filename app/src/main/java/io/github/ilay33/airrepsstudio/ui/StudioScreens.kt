@@ -339,20 +339,6 @@ internal fun StudioControlsScreen(
         }
         Spacer(Modifier.height(17.dp))
         StudioControlOptions(model, buds)
-        Spacer(Modifier.height(17.dp))
-        // EQ lives only in the EQ tab (presets + editor + Sound Check), like the site.
-        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(19.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Headphones, null, Modifier.size(22.dp), tint = StudioDesign.accent)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Find My Buds", color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Not supported by this Android driver yet", color = StudioDesign.secondary, fontSize = 12.sp)
-                }
-                Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = StudioDesign.secondary)
-            }
-        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -552,7 +538,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
             }
         }
     }
-    Spacer(Modifier.height(130.dp))
+    Spacer(Modifier.height(104.dp))
 }
 
 
@@ -677,7 +663,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             var identityResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.IdentityCheck.Result?>(null) }
             var identityBusy by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
-            Text("Read-only: checks the eight identity records iOS needs. Serial values are never shown.",
+            Text("Checks the eight identity records iOS needs (Pro 3 V7 TB and Pro 2 V5.3 TB). Serial values are never shown.",
                 color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(8.dp))
             ActionPill(if (identityBusy) "Checking…" else "Check identity records", {
@@ -688,6 +674,20 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             identityResult?.let { r ->
                 Spacer(Modifier.height(8.dp))
                 Text(r.verdict, color = StudioDesign.text, fontSize = 13.sp, lineHeight = 18.sp)
+                r.firmware?.let { StudioIdentityValue("Firmware", it) }
+                if (r.mode == 0 || r.partnerMode == 0)
+                    Text("Apple mode is off. On ULTRA firmware it can be switched on here; on stock firmware it cannot.",
+                        color = Color(0xFFFFB340), fontSize = 12.sp, lineHeight = 17.sp)
+                if (r.appleModeOnlyFault &&
+                    io.github.ilay33.airrepsstudio.race.IdentityCheck.repairFirmwareOk(r.project, r.firmware)) {
+                    Spacer(Modifier.height(8.dp))
+                    ActionPill(if (identityBusy) "Enabling…" else "Enable Apple mode", {
+                        if (!identityBusy) { identityBusy = true; scope.launch {
+                            identityResult = runCatching { model.session.enableAppleMode() }
+                                .getOrElse { identityResult }
+                            identityBusy = false } }
+                    }, primary = true, enabled = buds.isReady && !identityBusy)
+                }
                 r.model?.let { StudioIdentityValue("Model number", it) }
                 r.records.forEach { rec ->
                     StudioIdentityValue(rec.label, when (rec.present) {
@@ -706,6 +706,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             Text("Identity changes and serial writes are not available here.", color = StudioDesign.secondary,
                 fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 7.dp))
         }
+        QcCard(model, buds, connectedName)
         Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
     }
 }
@@ -992,6 +993,9 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                 io.github.ilay33.airrepsstudio.race.FirmwareNotes.note(name)?.let {
                     Text(it, color = StudioDesign.secondary, fontSize = 11.sp, lineHeight = 15.sp)
                 }
+                FirmwareCatalog.maxWarning(name)?.let {
+                    Text(it, color = Color(0xFFF2555A), fontSize = 11.sp, lineHeight = 15.sp)
+                }
             }
             Text(
                 when {
@@ -1057,6 +1061,9 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         GlassDialog(onDismiss = { confirmInstall = null }) {
             Text(if (FirmwareCatalog.isTester(name)) "Install TESTER firmware?" else "Install firmware?",
                 color = StudioDesign.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            FirmwareCatalog.maxWarning(name)?.let {
+                Text(it, color = Color(0xFFF2555A), fontSize = 14.sp, lineHeight = 20.sp)
+            }
             Text("$name will be written to both earbuds. Both buds must be out of the case, " +
                 "above 20% battery, and stay near the phone until they reboot. " +
                 "Do not put them in the case during the update.", color = StudioDesign.secondary, fontSize = 14.sp, lineHeight = 20.sp)

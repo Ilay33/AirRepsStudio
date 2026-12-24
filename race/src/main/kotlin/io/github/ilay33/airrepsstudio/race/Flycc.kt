@@ -251,6 +251,7 @@ sealed class FlyccMessage {
     data class SetAck(val setting: Int, val ok: Boolean) : FlyccMessage()
     data class NoiseControlChanged(val value: NoiseControl) : FlyccMessage()
     data class GameModeChanged(val on: Boolean) : FlyccMessage()
+    data class ConversationAwarenessChanged(val on: Boolean) : FlyccMessage()
     data class StatusEvent(val event: Int) : FlyccMessage()
     class Info(val data: ByteArray) : FlyccMessage()
     class NvkeyValue(val value: ByteArray) : FlyccMessage()
@@ -276,6 +277,9 @@ sealed class FlyccMessage {
                     d.size >= 7 && d.u8(1) == 0x01 ->
                         NoiseControl.of(d.u8(6))?.let { NoiseControlChanged(it) } ?: StatusEvent(d.u8(1))
                     d.size >= 3 && d.u8(1) == 0x07 -> GameModeChanged(d.u8(2) != 0)
+                    // ULTRA v1.7T1/v1.8T1: [0x0D, 0x21, 1=on/2=off] when CA changes on phone/iPhone.
+                    d.size >= 3 && d.u8(1) == 0x21 && d.u8(2) in setOf(1, 2) ->
+                        ConversationAwarenessChanged(d.u8(2) == 1)
                     d.size >= 2 -> StatusEvent(d.u8(1))
                     else -> Other(p)
                 }

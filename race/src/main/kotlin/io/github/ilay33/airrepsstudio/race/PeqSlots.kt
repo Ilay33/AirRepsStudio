@@ -166,6 +166,10 @@ object PEQSlots {
                 if (slotIndex(key, COEF_BASE) != null) {
                     return OutgoingGuard.checkRealtimePEQ(bytesOf(0) + data)?.let { "invalid coefficients: $it" }
                 }
+                // Apple-mode repair (Studio iphoneIdentity.ts): exactly [0x01] to 0xFB00, nothing else.
+                if (key == 0xFB00) {
+                    return if (data.contentEquals(byteArrayOf(1))) null else "invalid apple mode"
+                }
                 if (key in setOf(0xF203, 0xF202, 0x3901)) {
                     return if (data.size in 1..32 && data.none { it == 0.toByte() }) null else "invalid bluetooth name"
                 }

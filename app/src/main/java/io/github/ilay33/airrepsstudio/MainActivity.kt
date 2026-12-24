@@ -125,6 +125,16 @@ class MainActivity : ComponentActivity() {
         model.uiVisible = true // also (re)connects
     }
 
+    override fun onResume() {
+        super.onResume()
+        model.onForeground() // re-read settings; they may have changed on another device
+    }
+
+    override fun onPause() {
+        model.onBackground() // cancel pending settings refresh
+        super.onPause()
+    }
+
     override fun onStop() {
         super.onStop()
         model.uiVisible = false

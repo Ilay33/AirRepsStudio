@@ -394,6 +394,7 @@ class FunctionTest(private val model: AppModel) {
             is FlyccMessage.SetAck -> "Set 0x%02X %s".format(m.setting, if (m.ok) "OK" else "rejected")
             is FlyccMessage.NoiseControlChanged -> "Noise Control → ${m.value.logName}"
             is FlyccMessage.GameModeChanged -> "Gaming mode ${if (m.on) "on" else "off"}"
+            is FlyccMessage.ConversationAwarenessChanged -> "Conversation Awareness ${if (m.on) "on" else "off"}"
             is FlyccMessage.StatusEvent -> "Status-Event 0x%02X".format(m.event)
             is FlyccMessage.Info -> "Device info"
             is FlyccMessage.NvkeyValue -> "NVKEY value"

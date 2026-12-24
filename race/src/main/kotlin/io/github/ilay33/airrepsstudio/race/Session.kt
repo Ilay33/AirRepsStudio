@@ -705,6 +705,53 @@ class BudsSession(
         if (now != index) throw BudsError.VerificationFailed("EQ selection not applied")
     }
 
+    /** Partner bud's Apple-mode byte (0xFB00 via relay), null when partner unreachable. */
+    suspend fun readPartnerAppleMode(): Int? = runCatching {
+        val partner = partnerAddress() ?: return null
+        val b = readNVKeyVia(0xFB00, partner)
+        if (b.isEmpty()) null else b[0].toInt() and 0xFF
+    }.getOrNull()
+
+    /**
+     * Enable Apple mode (Studio v1.19.0): writes exactly [0x01] to 0xFB00 on buds
+     * whose mode != 1. Gated to S865 ULTRA / S705 ULTRA v1.7-v1.7T1 on BOTH buds;
+     * never on stock firmware. Fresh check first; verified by read-back.
+     */
+    suspend fun enableAppleMode(): IdentityCheck.Result {
+        checkWritable()
+        val chip = _state.value.chip
+        val project = FirmwareFileVerify.extractProjectCode(chip?.firmware)
+        if (project !in setOf("S705", "S865"))
+            throw BudsError.Blocked("Apple Mode repair is only available for Pro 3 V7 TB (S865) and Pro 2 V5.3 TB (S705)")
+        if (!IdentityCheck.repairFirmwareOk(project, chip?.firmware))
+            throw BudsError.Blocked("Apple Mode repair requires ULTRA firmware (S705: v1.7.0/v1.7T1) — never stock")
+        val partner = partnerAddress()
+            ?: throw BudsError.VerificationFailed("Both earbuds must be connected and readable")
+        val partnerFw = runCatching {
+            ChipInfo.text(readNVKeyVia(ChipInfo.FIRMWARE_KEY, partner))
+        }.getOrNull()
+        if (partnerFw == null || !IdentityCheck.repairFirmwareOk(project, chip?.firmware, partnerFw))
+            throw BudsError.VerificationFailed(
+                "Partner earbud firmware not confirmed ULTRA — nothing was changed")
+        val before = IdentityCheck.run(this)
+        if (!before.appleModeOnlyFault)
+            throw BudsError.VerificationFailed(
+                if (before.mode == 1 && before.partnerMode == 1) "Apple Mode is already enabled on both earbuds"
+                else "Cannot enable automatically: identity records missing/unreadable")
+        val one = byteArrayOf(1)
+        if (before.mode != 1) writeNVKey(0xFB00, one, null)
+        if (before.partnerMode != 1) {
+            val prep = RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_PREPARE, le16(1))
+            val write = RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_WRITE, le16(0xFB00) + one)
+            expect(relay(prep, partner), bytesOf(1))
+            expect(relay(write, partner), bytesOf(0))
+        }
+        val after = IdentityCheck.run(this)
+        if (after.mode != 1 || after.partnerMode != 1)
+            throw BudsError.VerificationFailed("Apple mode not verified on both buds after write")
+        return after
+    }
+
     /** Partner bud address from `0x0D00` (null when only one bud is connected). */
     private suspend fun partnerAddress(): ByteArray? {
         val msg = request(RaceFrame.encode(RaceType.COMMAND, RaceID.TARGETS, ByteArray(0))) {
@@ -737,7 +784,7 @@ class BudsSession(
         val d = relay(FlyccCommand.requestNVKey(key), partner)
         if (d.size < 2) throw BudsError.Rejected
         val n = d.u16(0)
-        if (d.size >= 2 + n && n > 1) d.copyOfRange(2, 2 + n) else ByteArray(0)
+        if (d.size >= 2 + n && n >= 1) d.copyOfRange(2, 2 + n) else ByteArray(0)
     }
 
     private fun expect(got: ByteArray, wanted: ByteArray) {
@@ -1034,6 +1081,13 @@ class BudsSession(
             is FlyccMessage.Info -> _state.update { if (it.deviceInfo?.contentEquals(msg.data) == true) it else it.copy(deviceInfo = msg.data) }
             // Pushed when changed on the bud itself; re-read to keep the whole state consistent.
             is FlyccMessage.NoiseControlChanged -> scope.launch { runCatching { readSettings() } }
+            is FlyccMessage.ConversationAwarenessChanged -> {
+                _state.update { s -> s.settings?.let { cur ->
+                    if (cur.raw.size > BudsOption.CONVERSATION_AWARENESS.raw)
+                        s.copy(settings = cur.with(BudsOption.CONVERSATION_AWARENESS.raw, if (msg.on) 1 else 2)) else s
+                } ?: s }
+                scope.launch { runCatching { readSettings() } }
+            }
             // Lid opened or closed (or buds in/out of the case): the push carries no levels, so read them.
             is FlyccMessage.StatusEvent -> if (msg.event == CASE_EVENT) scope.launch { runCatching { readBattery() } }
             else -> {}
@@ -1161,6 +1215,7 @@ class BudsSession(
                 is FlyccMessage.SetAck -> "$prefix Set 0x%02X: ${if (m.ok) "OK" else "rejected"}".format(m.setting)
                 is FlyccMessage.NoiseControlChanged -> "$prefix Noise Control on the bud → ${m.value.logName}"
                 is FlyccMessage.GameModeChanged -> "$prefix Gaming mode ${if (m.on) "on" else "off"}"
+                is FlyccMessage.ConversationAwarenessChanged -> "$prefix Conversation Awareness ${if (m.on) "on" else "off"}"
                 is FlyccMessage.StatusEvent -> "$prefix Status-Event 0x%02X".format(m.event)
                 is FlyccMessage.Info -> "$prefix Device info"
                 is FlyccMessage.NvkeyValue -> "$prefix NVKEY value (${m.value.size} bytes)"

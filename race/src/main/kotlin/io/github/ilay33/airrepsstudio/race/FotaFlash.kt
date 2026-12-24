@@ -22,6 +22,9 @@ interface FotaChannel {
  * target chip, project match, both batteries known and >= min, partner
  * present. Staging is erased/programmed/read back on both buds and
  * integrity-checked before commit; commit waits for the reboot.
+ * Interrupted transfers resume: staging sectors already holding this exact
+ * package (0x0431 SHA-256) are kept, the rest erased/programmed; a resumed
+ * copy that fails verification is rewritten in full. See [FotaResume].
  */
 class FotaFlash(
     private val channel: FotaChannel,
@@ -67,7 +70,7 @@ class FotaFlash(
                     "status 0x${resp.payload.u8(0).toString(16)}" else "write queue full (0 pages accepted)"
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if (!channel.connected) throw IllegalStateException(LINK_DROPPED)
+                if (!channel.connected) waitForReconnect(label)
                 lastWhy = e.message ?: "timeout"
             }
         }
@@ -96,11 +99,27 @@ class FotaFlash(
                 lastWhy = if (status != 0) "status 0x${status.toString(16)}" else "relay queue full"
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if (!channel.connected) throw IllegalStateException(LINK_DROPPED)
+                if (!channel.connected) waitForReconnect(label)
                 lastWhy = e.message ?: "timeout"
             }
         }
         throw IllegalStateException("$label failed after ${retryWaits.size + 1} tries ($lastWhy).")
+    }
+
+    /**
+     * A bud dropped mid-transfer: wait for the link to come back (nothing is
+     * committed meanwhile) instead of failing at once. Timeout = fail safe.
+     */
+    private suspend fun waitForReconnect(label: String) {
+        val started = System.currentTimeMillis()
+        while (!channel.connected) {
+            val waited = System.currentTimeMillis() - started
+            if (waited > RECONNECT_WAIT_MS) throw IllegalStateException(LINK_DROPPED)
+            onProgress(FotaProgress(50,
+                "Waiting for the earbuds to reconnect… (${waited / 1000} s, $label). " +
+                    "Nothing is committed yet; keep both buds out of the case, near the phone."))
+            delay(1000)
+        }
     }
 
     private suspend fun writeState(state: Int) {
@@ -112,9 +131,28 @@ class FotaFlash(
         val label = "Write TWS FOTA state 0x${state.toString(16)}"
         requireOk(label, step(label, 0x1C13, le16(state) + le16(state), RaceType.INDICATION, 5000))
     }
+    /** Thrown when a resumed copy can't be finished: caller rewrites in full. */
+    private class ResumeRetry : Exception()
+
     suspend fun flash(
         data: ByteArray, deviceFirmware: String?,
         batteryLeft: Int?, batteryRight: Int?, minBatteryPercent: Int = 20,
+    ): FotaPackageInfo = try {
+        flashInternal(data, deviceFirmware, batteryLeft, batteryRight, minBatteryPercent, allowResume = true)
+    } catch (_: ResumeRetry) {
+        // Continued copy failed: reject it and write everything again, like a
+        // first attempt (fresh instance = fresh FOTA head state, preflight rerun).
+        ResumeRecords.rejectStagedCopy(data, PAIR)
+        onProgress(FotaProgress(3,
+            "The part that was already there could not be continued. Writing everything again…"))
+        FotaFlash(channel, onProgress)
+            .flashInternal(data, deviceFirmware, batteryLeft, batteryRight, minBatteryPercent, allowResume = false)
+    }
+
+    private suspend fun flashInternal(
+        data: ByteArray, deviceFirmware: String?,
+        batteryLeft: Int?, batteryRight: Int?, minBatteryPercent: Int,
+        allowResume: Boolean,
     ): FotaPackageInfo {
         onProgress(FotaProgress(0, "Verifying FOTA package SHA-256…"))
         val pkg = FotaPackage.parse(data)
@@ -292,6 +330,58 @@ class FotaFlash(
             }
             return out.toIntArray()
         }
+        suspend fun sectorState(role: Int, off: Int): Int? {
+            val len = minOf(SECTOR, data.size - off)
+            val h = deviceSha(role, off, len) ?: return null
+            return when (h) { fileHash(off, len) -> 0; ffHash(len) -> 1; else -> 2 }
+        }
+        /**
+         * What an interrupted attempt with this same file left behind, per bud.
+         * The first sector holds the package's own SHA-256, so it only matches
+         * when this exact file was being written. When neither bud has it,
+         * nothing is resumed and both are written in full. `quick` classify:
+         * after the first dirty sector in a block the rest count as dirty
+         * (always safe: erased and written again).
+         */
+        suspend fun interruptedStates(scan: (String) -> (Int) -> Unit): Pair<IntArray?, IntArray?> {
+            val agentFirst = sectorState(0, 0) ?: return null to null
+            val partnerFirst = sectorState(1, 0)
+            if (partnerFirst == null) sha0431 = true
+            if (agentFirst != 0 && partnerFirst != 0) return null to null
+            suspend fun quick(role: Int, who: String): IntArray? {
+                val out = mutableListOf<Int>()
+                var b = 0
+                while (b < data.size) {
+                    scan(who)(b)
+                    val blockLen = minOf(BLOCK, data.size - b)
+                    val h = deviceSha(role, b, blockLen) ?: return null
+                    val n = (blockLen + SECTOR - 1) / SECTOR
+                    when (h) {
+                        fileHash(b, blockLen) -> repeat(n) { out += 0 }
+                        ffHash(blockLen) -> repeat(n) { out += 1 }
+                        else -> {
+                            var restDirty = false
+                            var o = b
+                            while (o < b + blockLen) {
+                                if (restDirty) out += 2 else {
+                                    val st = sectorState(role, o) ?: return null
+                                    out += st
+                                    if (st == 2) restDirty = true
+                                }
+                                o += SECTOR
+                            }
+                        }
+                    }
+                    b += BLOCK
+                }
+                return out.toIntArray()
+            }
+            val agent = if (agentFirst == 2) null else quick(0, "agent")
+            val partner = if (partnerFirst == null || partnerFirst == 2) null else quick(1, "partner")
+            return agent to partner
+        }
+        var resumed = false
+        fun canStartOver() = resumed && channel.connected
 
         var agentMatches: Boolean? = null
         var repairedSectors = 0
@@ -301,14 +391,36 @@ class FotaFlash(
             fun scan(who: String) = { b: Int ->
                 onProgress(FotaProgress(5, "${tag}Checking $who flash contents (${b * 100 / data.size}%)…"))
             }
-            val agentState = (if (pass == 1) null else classify(0, scan("agent")))
+            val found = when {
+                pass > 1 -> classify(0, scan("agent")) to classify(1, scan("partner"))
+                allowResume && ResumeRecords.mayResume(data, PAIR) -> interruptedStates(::scan)
+                else -> null to null
+            }
+            var agentState = found.first
                 ?: IntArray(sectors) { i -> if (pass == 1 && agentErased?.getOrNull(i) == true) 1 else 2 }
-            val partnerState = (if (pass == 1) null else classify(1, scan("partner")))
+            var partnerState = found.second
                 ?: IntArray(sectors) { i -> if (pass == 1 && partnerErased?.getOrNull(i) == true) 1 else 2 }
-            val agentTodo = if (pass == 1) (0 until sectors).map { agentStart + it * SECTOR }
-                else agentState.indices.filter { agentState[it] == 2 }.map { agentStart + it * SECTOR }
-            val partnerTodo = if (pass == 1) (0 until sectors).map { partnerStart + it * SECTOR }
-                else partnerState.indices.filter { partnerState[it] == 2 }.map { partnerStart + it * SECTOR }
+            if (pass == 1) {
+                // Answers missed while looking must not switch off read-back.
+                sha0431 = true
+                val kept = agentState.count { it == 0 } + partnerState.count { it == 0 }
+                resumed = ResumeRecords.mayContinueFrom(data, PAIR, kept)
+                // Agent only relays writes to partner sectors erased in this
+                // transaction, so blank sectors are erased again as well:
+                // anything not proven "file" is redone.
+                if (!resumed) {
+                    agentState = IntArray(sectors) { 2 }
+                    partnerState = IntArray(sectors) { 2 }
+                } else {
+                    val share = maxOf(1, kept * 100 / (sectors * 2))
+                    onProgress(FotaProgress(5,
+                        "Resuming: $share% of this update is already on the earbuds. Continuing from there…"))
+                }
+            }
+            val agentTodo = agentState.indices.filter { agentState[it] != 0 }
+                .map { agentStart + it * SECTOR }
+            val partnerTodo = partnerState.indices.filter { partnerState[it] != 0 }
+                .map { partnerStart + it * SECTOR }
             val eraseCmds = maxOf(agentTodo.size, partnerTodo.size)
             val skipped = sectors - eraseCmds
             if (pass > 1) repairedSectors += agentTodo.size
@@ -326,6 +438,9 @@ class FotaFlash(
                     }
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
+                    // Continuing can need an erase on one bud only, which not
+                    // every firmware may accept: rewrite in full instead.
+                    if (canStartOver() && (aAddr == null || pAddr == null)) throw ResumeRetry()
                     throw IllegalStateException("${e.message} Sectors erased so far are kept — " +
                         "put both buds in the case for 5 s, take them out, reconnect and start again to resume.")
                 }
@@ -359,9 +474,12 @@ class FotaFlash(
             val h = deviceSha(0, 0, data.size)
             agentMatches = if (h == null) null else h == fileHash(0, data.size)
             if (agentMatches != false) break
-            if (pass == MAX_PASSES) throw IllegalStateException(
+            if (pass == MAX_PASSES) {
+                if (canStartOver()) throw ResumeRetry()
+                throw IllegalStateException(
                 "The agent bud's flash still differs from the firmware file after $MAX_PASSES erase-and-write passes. " +
                     "Put both buds in the case for 5 s, take them out, reconnect and start again.")
+            }
         }
         val dstCandidates = listOf(partnerDst, AWS_PEER_TYPE to 0x06, 0 to 2).distinct()
         var dstIdx = 0
@@ -419,9 +537,12 @@ class FotaFlash(
             if (partnerMatches == null) break
             rpass++
         }
-        if (partnerMatches == false) throw IllegalStateException(
-            "The second bud's flash still differs from the firmware file after $MAX_PASSES relay passes. " +
-                "Put both buds in the case for 5 s, take them out, reconnect and start again.")
+        if (partnerMatches == false) {
+            if (canStartOver()) throw ResumeRetry()
+            throw IllegalStateException(
+                "The second bud's flash still differs from the firmware file after $MAX_PASSES relay passes. " +
+                    "Put both buds in the case for 5 s, take them out, reconnect and start again.")
+        }
         val readBack = "Read-back: first bud ${if (agentMatches == null) "not checked" else "matches the file"}" +
             ", second bud ${if (partnerMatches == null) "not checked" else "matches the file"}" +
             (if (relayedPages > 0) " ($relayedPages pages relayed)" else "") +
@@ -429,14 +550,21 @@ class FotaFlash(
 
         onProgress(FotaProgress(94, "Verifying staged firmware SHA-256 on both buds…"))
         val partnerCheck = step("Second bud integrity check", 0x1C01, bytesOf(1, 1, storage), RaceType.INDICATION, 30000)
-        if (partnerCheck.payload.isEmpty() || partnerCheck.payload.u8(0) != 0) throw IllegalStateException(
-            "The second bud rejected its staged firmware — installing now would leave the buds on mismatched firmware. $readBack")
+        if (partnerCheck.payload.isEmpty() || partnerCheck.payload.u8(0) != 0) {
+            if (canStartOver()) throw ResumeRetry()
+            throw IllegalStateException(
+                "The second bud rejected its staged firmware — installing now would leave the buds on mismatched firmware. $readBack")
+        }
         writeTwsState(0x0311)
         val check = step("Integrity check", 0x1C01, bytesOf(1, 0, storage), RaceType.INDICATION, 30000)
-        if (check.payload.isEmpty() || check.payload.u8(0) != 0) throw IllegalStateException(
-            if (agentMatches == true)
-                "The earbuds refused this firmware build even though their flash matches the file byte-for-byte. $readBack"
-            else "Earbuds rejected the staged firmware integrity check. $readBack")
+        if (check.payload.isEmpty() || check.payload.u8(0) != 0) {
+            if (canStartOver()) throw ResumeRetry()
+            throw IllegalStateException(
+                if (agentMatches == true)
+                    "The earbuds refused this firmware build even though their flash matches the file byte-for-byte. $readBack"
+                else "Earbuds rejected the staged firmware integrity check. $readBack")
+        }
+        ResumeRecords.acceptStagedCopy(data, PAIR)
         writeState(0x0311)
         val queryStateResp = try {
             step("Query TWS state", 0x1C12, ByteArray(0), RaceType.INDICATION, 3000)
@@ -472,7 +600,10 @@ class FotaFlash(
     }
 
     private suspend fun waitForPeer(): Pair<Int, Int>? {
-        repeat(4) { i ->
+        // A dropped bud gets time to come back before we fail safe (no commit).
+        repeat(60) { i ->
+            if (i == 4) onProgress(FotaProgress(1,
+                "Waiting for the second bud… take both buds out of the case, near the phone."))
             if (!channel.connected) return null
             try {
                 val resp = channel.request(frame(RaceID.TARGETS), 1500) { it.id == RaceID.TARGETS }
@@ -483,7 +614,7 @@ class FotaFlash(
                     o += 2
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-            if (i < 3) delay(500)
+            if (i < 59) delay(1000)
         }
         return null
     }
@@ -497,6 +628,8 @@ class FotaFlash(
         private const val MAX_PASSES = 3
         private const val COMMIT_WAIT_MS = 10 * 60_000L
         private const val AWS_PEER_TYPE = 5
+        private const val PAIR = "pair"
+        private const val RECONNECT_WAIT_MS = 60_000L
         private const val LINK_DROPPED =
             "Bluetooth link dropped mid-update — nothing was committed. Reconnect both earbuds and retry."
     }

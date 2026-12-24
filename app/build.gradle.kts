@@ -6,8 +6,8 @@ plugins {
 }
 
 // AirReps Studio Android release version, based on the FlyEQ application foundation.
-val appVersionName = "0.3.0"
-val appVersionCode = 6
+val appVersionName = "0.3.1"
+val appVersionCode = 7
 
 // Release signing: a properties file outside the repo names the keystore (which lives outside the repo too).
 // Looked up in android/keystore.properties, else ~/.android/flyeq-release.properties:

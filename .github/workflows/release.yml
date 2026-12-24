@@ -33,6 +33,8 @@ jobs:
           body: |
             Built by Ilay33.
 
+            - Studio v1.19.0 sync: tester builds, Conversation Awareness event, iPhone identity for Pro 2 V5.3 TB
+            - QC card in Identity, interrupted firmware update resume
             - Find My Buds in Controls (Ring / Stop, exact verified frame)
             - Models drawer in Firmware (all models by chipset, capabilities, package counts)
             - Settings backup export/import in Advanced

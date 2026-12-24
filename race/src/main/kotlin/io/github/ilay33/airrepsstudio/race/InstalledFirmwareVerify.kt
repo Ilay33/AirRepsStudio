@@ -16,6 +16,9 @@ object InstalledFirmwareVerify {
         Entry("S705", "V310.1.705.59.ULTRA.v1.7.0", "latest", 0x00195000,
             "1790124e0f7a525acaef616b731d8b06d785f1ecfe1e5bea02f8592f60d9916f",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S705", "V310.1.705.59.ULTRA.v1.7T1", "tester-build", 0x00195000,
+            "05f242de1fc81ac692bca42954215d9f19513ecbd53e08ff7f73fd00e9fa0309",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
         Entry("S705", "V310.1.705.59.ULTRA.v1.5.0", "older", 0x00195000,
             "9ee2c4efb55f0269c81ef31e15faa5b3a2e019127e40b119e9122167ab5e98da",
             "82edc4e29cdc5e13b5419d78c64dd20b17e2e1d3b62404ca112987db7ab5395e"),
@@ -24,6 +27,9 @@ object InstalledFirmwareVerify {
             "2f7b8123263d8531f03c0a3aacbcbbdd48a3230a76eca56a428954ee5777dde1"),
         Entry("S865", "V310.1.865.10.ULTRA.v1.7.0", "latest", 0x0019D000,
             "6268a8a6feef894b65d07bf1fe287d20956281b11dcb17fe55d647a66e9a632c",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S865", "V310.1.865.10.ULTRA.v1.8T1", "tester-build", 0x0019D000,
+            "4b7435ad9a4f23ed6ad99558abab7e7c760a27cf7e719d5c36b683ca68f9c497",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
         Entry("S865", "V310.1.865.10.ULTRA.v1.5.0", "older", 0x0019D000,
             "3b9599afaa52ee55b763e5a5cda70655aa6c5ebd516bb3c7a18e71ad71ac93f6",
@@ -42,6 +48,7 @@ object InstalledFirmwareVerify {
         val match = entries.firstOrNull { it.cm4Sha == cm4Sha && it.rofsSha == rofsSha }
         if (match != null) return Result(match.channel, when (match.channel) {
             "latest" -> "Verified latest recommended firmware (${match.version})."
+            "tester-build" -> "Verified tester build (${match.version}). Latest recommended: ${entries.first().version}."
             "stock" -> "Verified stock firmware (${match.version}). Update available: ${entries.first().version}."
             else -> "Verified older firmware (${match.version}). Latest: ${entries.first().version}."
         }, cm4Sha, rofsSha)

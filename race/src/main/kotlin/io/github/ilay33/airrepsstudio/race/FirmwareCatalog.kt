@@ -3,7 +3,7 @@ package io.github.ilay33.airrepsstudio.race
 /**
  * Firmware package catalog (file names only, all models). Packages are
  * downloaded on demand from the AirReps Studio site and cached in app
- * storage; nothing is bundled, so the APK stays small (all 51 packages
+ * storage; nothing is bundled, so the APK stays small (all packages
  * would be ~63 MB) and new packages need only a catalog update.
  */
 object FirmwareCatalog {
@@ -50,6 +50,12 @@ object FirmwareCatalog {
         "V310.1.865.10_popup_patched_fota.bin",
         "V310.1.865.10_ultra_fota.bin",
         "V310.1.865.10_ultra_v1.7.0_fota.bin",
+        "H22_V152.6.22.131_ios27_TEST1_fota.bin",
+        "S505_V310.6.505.190_icloud_beta_L_fota.bin",
+        "S505_V310.6.505.190_icloud_beta_R_fota.bin",
+        "V310.1.605.27_ultra_chimes_TEST1_fota.bin",
+        "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
+        "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin",
         "huilian_a10_stock.up",
         "huilian_a10_ultra_chimes.up",
         "huilian_a6pro_stock.up",
@@ -89,12 +95,16 @@ object FirmwareCatalog {
      * base version, with their own confirmation before flashing.
      */
     val testerFromVersions: Map<String, List<String>> = mapOf(
+        "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin" to listOf("310.1.865.10"),
+        "V310.1.605.27_ultra_chimes_TEST1_fota.bin" to listOf("310.1.605.27"),
         "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin" to listOf("152.6.20.126"),
         "H20_V152.6.20.125_ultra_name_ios27_TEST1_fota.bin" to listOf("152.6.20.125"),
-        "S505_V310.6.505.190_ultra_chimes_TEST1_L_fota.bin" to listOf("310.6.505.190"),
-        "S505_V310.6.505.190_ultra_chimes_TEST1_R_fota.bin" to listOf("310.6.505.190"),
-        "S62_V31.6.62.15_ultra_chimes_TEST1_L_fota.bin" to listOf("31.6.62.15"),
-        "S62_V31.6.62.15_ultra_chimes_TEST1_R_fota.bin" to listOf("31.6.62.15"),
+        "H22_V152.6.22.131_ios27_TEST1_fota.bin" to listOf("152.6.22.131", "152.6.22.31"),
+        "S505_V310.6.505.190_ultra_chimes_TEST1_L_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
+        "S505_V310.6.505.190_ultra_chimes_TEST1_R_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
+        "S505_V310.6.505.190_icloud_beta_L_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
+        "S505_V310.6.505.190_icloud_beta_R_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
         "S65_V31.6.65.6_ultra_chimes_TEST1_L_fota.bin" to listOf("31.6.65.6"),
         "S65_V31.6.65.6_ultra_chimes_TEST1_R_fota.bin" to listOf("31.6.65.6"),
         "S45_V31.6.45.153_ultra_chimes_TEST1_L_fota.bin" to listOf("31.6.45.153"),
@@ -103,12 +113,16 @@ object FirmwareCatalog {
         "S235_V31.6.235.138_ultra_chimes_TEST1_R_fota.bin" to listOf("31.6.235.138"),
     )
     val testerHeaderShas: Map<String, List<String>> = mapOf(
+        "024bcc9d01ffc6c06d8424b3b3bd31a81b1615c3190000b96c100240bc983a44" to listOf("310.1.705.59"),
+        "788f82d29a00b65fb585c2f7f0fade5b8bc1e2a96d990b59c88fbc7d5173b926" to listOf("310.1.865.10"),
+        "632a20df730c561174b6da8e17eacabbf2bf4254ab5efcb00f8f6eb68df0d682" to listOf("310.1.605.27"),
         "9e088ab175442829ee215a0baaf5a19da0afe83033af2f4e9cc707ba2343caf4" to listOf("152.6.20.126"),
         "b636333389bbe572702c452fad3d33bdeda4a3edcd53da0b29ff6bf04285cc1a" to listOf("152.6.20.125"),
-        "f9a3270c0170605d0744dc2039658553af7b090402148c653d7097091904efb7" to listOf("310.6.505.190"),
-        "7ed9cc29c7fab6795165922d5181d8adf58cfb687c366efdb4c76d96f57ecbfb" to listOf("310.6.505.190"),
-        "d34e3cef0861fe7af7663eac6d9952f3f9b62f1b6e32a1c0a8b1e116873745c7" to listOf("31.6.62.15"),
-        "db42f65bb8e3598b205919714d5691983d39b253cd2128cf9a5a8dd611923fa7" to listOf("31.6.62.15"),
+        "1d4ed55fc846d44e9ac60f76f5c6f0dc580c573fe67e9bc9827021974b252065" to listOf("152.6.22.131", "152.6.22.31"),
+        "f9a3270c0170605d0744dc2039658553af7b090402148c653d7097091904efb7" to listOf("31.6.505.190", "310.6.505.190"),
+        "7ed9cc29c7fab6795165922d5181d8adf58cfb687c366efdb4c76d96f57ecbfb" to listOf("31.6.505.190", "310.6.505.190"),
+        "7d50a27fba3383dea640adb41f68256d1dd9a994e7c5a5ea5b886734af680284" to listOf("31.6.505.190", "310.6.505.190"),
+        "d2c859209d4ecf1031ed7837dc886820f81f51c0de78d2d0c56a022c134d9204" to listOf("31.6.505.190", "310.6.505.190"),
         "8fb737c482f33bde748db08155774adea88a29cd658e57c5ff8fb5dca5469239" to listOf("31.6.65.6"),
         "083220291ac8759539282754286fb81729e29f987fccf2872c86409c1bb89694" to listOf("31.6.65.6"),
         "9e5ed1ce9c7d60ef6b5031cf155ef04356a85ea15b2a53a12e0ca5aca11c173c" to listOf("31.6.45.153"),
@@ -116,7 +130,18 @@ object FirmwareCatalog {
         "eebd31d0c9e5c00b98200cd64d7e202ac24b20cb3f1ada0d53c5dd642584cccd" to listOf("31.6.235.138"),
         "5ceeab979532e408c210b606c421cac7cd9729af5335ffdf5f7a4d1d74f5dab6" to listOf("31.6.235.138"),
     )
-    fun isTester(name: String): Boolean = name in testerFromVersions || "TEST1" in name || "tester" in name.lowercase()
+    /** S62 longer-chimes TEST1 files: confirmed on two real pairs upstream, now a normal pack. */
+    val confirmedTestFiles: Set<String> = setOf(
+        "S62_V31.6.62.15_ultra_chimes_TEST1_L_fota.bin", "S62_V31.6.62.15_ultra_chimes_TEST1_R_fota.bin")
+    /** Max tester builds: a Max can't be recovered from a failed flash (Studio advisory). */
+    val maxUnrecoverableFiles: Set<String> = setOf(
+        "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin",
+        "H20_V152.6.20.125_ultra_name_ios27_TEST1_fota.bin",
+        "H22_V152.6.22.131_ios27_TEST1_fota.bin")
+    fun maxWarning(name: String): String? = if (name in maxUnrecoverableFiles)
+        "⚠ Experimental Max tester build. A Max can't be recovered from a failed flash — only test it if you can accept that." else null
+    fun isTester(name: String): Boolean = name !in confirmedTestFiles &&
+        (name in testerFromVersions || "TEST1" in name || "tester" in name.lowercase())
 
     /** True when [deviceFirmware] already runs a base version this tester build is confirmed from. */
     fun testerAllowed(name: String, deviceFirmware: String?): Boolean {

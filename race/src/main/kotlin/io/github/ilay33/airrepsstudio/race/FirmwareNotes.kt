@@ -28,8 +28,8 @@ object FirmwareNotes {
         "H20_V152.6.20.126_ultra_chimes_fs.bin" to "H20 Max V2 sound-only pack for .125/.126: nine padded 16kHz tones, OS and calibration unchanged.",
         "H20_V152.6.20.126_ultra_name_fota.bin" to "H20 Max V2 .126 OS update setting default name to AirPods Max without altering executable bytes.",
         "H20_V152.6.20.125_ultra_name_fota.bin" to "H20 Max V2 .125 OS update setting default name to AirPods Max without altering executable bytes.",
-        "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin" to "Tester H20 .126 build relaxing iPhone version check for iOS 26/27 pairing; also fixes default name.",
-        "H20_V152.6.20.125_ultra_name_ios27_TEST1_fota.bin" to "Tester H20 .125 build relaxing iPhone version check for iOS 26/27 pairing; also fixes default name.",
+        "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin" to "Tester H20 .126 iOS 26/27 pairing build. A Max can't be recovered from a failed flash.",
+        "H20_V152.6.20.125_ultra_name_ios27_TEST1_fota.bin" to "Tester H20 .125 iOS 26/27 pairing build. A Max can't be recovered from a failed flash.",
         "H22_V152.6.22.131_ios27_TEST1_fota.bin" to "Tester H22 .31/.131 build relaxing iOS 26/27 pairing check; stock sounds/name, layout verified pre-write.",
         "S505_V310.6.505.190_ultra_chimes_L_fota.bin" to "Pro 2 V5.2 TB S505 dual pack: ten padded 48kHz tones and AirPods Pro default name, code untouched.",
         "S505_V310.6.505.190_ultra_chimes_R_fota.bin" to "Pro 2 V5.2 TB S505 dual pack: ten padded 48kHz tones and AirPods Pro default name, code untouched.",
@@ -39,8 +39,8 @@ object FirmwareNotes {
         "S505_V310.6.505.190_icloud_beta_R_fota.bin" to "Tester S505 build with iCloud Connect, ten 48kHz tones and AirPods Pro name; reset/re-pair if glitchy.",
         "S62_V31.6.62.15_ultra_chimes_L_fota.bin" to "AirPods 4 V2 TB S62 dual pack: ten padded 48kHz tones and AirPods default name, code untouched.",
         "S62_V31.6.62.15_ultra_chimes_R_fota.bin" to "AirPods 4 V2 TB S62 dual pack: ten padded 48kHz tones and AirPods default name, code untouched.",
-        "S62_V31.6.62.15_ultra_chimes_TEST1_L_fota.bin" to "Tester (S62 AirPods 4 V2 TB): longer connect/disconnect/transparency chimes, softer swipe ticks; 6 sounds changed only.",
-        "S62_V31.6.62.15_ultra_chimes_TEST1_R_fota.bin" to "Tester (S62 AirPods 4 V2 TB): longer connect/disconnect/transparency chimes, softer swipe ticks; 6 sounds changed only.",
+        "S62_V31.6.62.15_ultra_chimes_TEST1_L_fota.bin" to "Longer chimes pack (S62 AirPods 4 V2 TB), confirmed on two real pairs: connect/disconnect/transparency ring out, softer swipe ticks.",
+        "S62_V31.6.62.15_ultra_chimes_TEST1_R_fota.bin" to "Longer chimes pack (S62 AirPods 4 V2 TB), confirmed on two real pairs: connect/disconnect/transparency ring out, softer swipe ticks.",
         "S65_V31.6.65.6_ultra_chimes_L_fota.bin" to "S65 AirPods 4 V2 TB chime/identity pack: 10 padded 48kHz tones, default name cc ultra to AirPods, no code edits.",
         "S65_V31.6.65.6_ultra_chimes_R_fota.bin" to "S65 AirPods 4 V2 TB chime/identity pack: 10 padded 48kHz tones, default name cc ultra to AirPods, no code edits.",
         "S65_V31.6.65.6_ultra_chimes_TEST1_L_fota.bin" to "Tester (S65 AirPods 4 V2 TB): longer connect/disconnect/transparency chimes, softer swipe ticks; 6 sounds changed only.",
@@ -69,6 +69,8 @@ object FirmwareNotes {
         "huilian_a8_stock.up" to "Unmodified official StarFun A8 firmware (1MB SL6801) kept for one-click return to stock.",
         "huilian_a6pro_ultra_chimes.up" to "Experimental chime-only mod on official A6 Pro 2307011406 (1MB SL6801); 48kHz Pro chimes, code/partitions untouched.",
         "huilian_a6pro_stock.up" to "Unmodified official StarFun A6 Pro firmware (1MB SL6801) kept for one-click return to stock.",
+        "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin" to "Tester ULTRA v1.7T1 Pro 2 V5.3 TB: Conversation Awareness stays in step between app and iPhone; rollback to v1.7.0.",
+        "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin" to "Tester ULTRA v1.8T1 Pro 3 V7 TB: Conversation Awareness sync, heart-rate and iPhone-identity work; testers only.",
     )
     fun note(file: String): String? = byFile[file]
 }
