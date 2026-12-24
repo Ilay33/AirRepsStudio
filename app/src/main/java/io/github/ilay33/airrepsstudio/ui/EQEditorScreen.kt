@@ -127,7 +127,7 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
 
     // The bar lifts (takes the pane colour) once the editor scrolls under it.
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
+    Scaffold(containerColor = StudioDesign.background,
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
@@ -137,7 +137,7 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
                     Row(Modifier.clickable(enabled = eq != null) { renaming = true }, verticalAlignment = Alignment.CenterVertically) {
                         Text(eq?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Icon(Icons.Rounded.Edit, stringResource(R.string.rename), Modifier.padding(start = 8.dp).size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            tint = StudioDesign.secondary)
                     }
                 },
                 navigationIcon = { BackButton(onBack) },
@@ -149,14 +149,14 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
                                 modifier = Modifier.padding(start = 4.dp))
                         }
                     }
-                    if (eq != null) IconButton(onClick = { onShare(id) }) { Icon(Icons.Rounded.Share, stringResource(R.string.share)) }
+                    if (eq != null) IconButton(onClick = { onShare(id) }) { Icon(Icons.Rounded.Share, stringResource(R.string.share), tint = StudioDesign.text) }
                 },
             )
         },
     ) { padding ->
         if (eq == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.eq_not_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.eq_not_found), color = StudioDesign.secondary)
             }
             return@Scaffold
         }
@@ -231,13 +231,13 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
 @Composable
 fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
+        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = StudioDesign.text)
     }
 }
 
 @Composable
 private fun EditorCard(content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = paneColor()), modifier = Modifier.fillMaxWidth()) {
+    StudioGlassSurface(Modifier.fillMaxWidth(), androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
         content()
     }
 }
@@ -251,15 +251,15 @@ private fun BasePicker(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.air
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.base), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(if (eq.base == null) R.string.base_flat_detail else R.string.base_detail),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary)
             }
             Box {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    eq.base?.let { Icon(it.icon(), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) }
+                    eq.base?.let { Icon(it.icon(), null, Modifier.size(18.dp), tint = StudioDesign.accent) }
                     Text(eq.base?.let { model.presetName(it, buds) } ?: stringResource(R.string.base_flat).substringBefore(" ("),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge, color = StudioDesign.accent,
                         modifier = Modifier.padding(start = 6.dp))
-                    Icon(Icons.Rounded.UnfoldMore, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Rounded.UnfoldMore, null, Modifier.size(18.dp), tint = StudioDesign.accent)
                 }
                 ExpressiveMenu(open, { open = false }, listOf(
                     AppModel.availablePresets(buds).map { p ->
@@ -286,7 +286,7 @@ private fun FoundTabs(adjusting: Boolean, onPick: (Boolean) -> Unit) {
                 shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
                 colors = ToggleButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentColor = StudioDesign.secondary,
                 ),
                 modifier = Modifier.weight(1f),
             ) {
@@ -314,14 +314,14 @@ private fun ModePicker(mode: EQMode, onPick: (EQMode) -> Unit) {
                     },
                     colors = ToggleButtonDefaults.colors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentColor = StudioDesign.secondary,
                     ),
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(m.title()), maxLines = 1) }
             }
         }
         Text(stringResource(mode.summary()), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+            color = StudioDesign.secondary, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -329,9 +329,9 @@ private fun ModePicker(mode: EQMode, onPick: (EQMode) -> Unit) {
 private fun Explanation(text: String?) {
     Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(if (text == null) Icons.Rounded.Info else Icons.Rounded.GraphicEq, null, Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            tint = StudioDesign.secondary)
         Text(text ?: stringResource(R.string.hint_move), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+            color = StudioDesign.secondary)
     }
 }
 
@@ -371,7 +371,7 @@ private fun BasicEditor(model: AppModel, eq: CustomEQ) {
                     shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
                     colors = ToggleButtonDefaults.colors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentColor = StudioDesign.secondary,
                     ),
                 ) { Text(stringResource(label)) }
             }
@@ -385,7 +385,7 @@ private fun ToneSlider(eq: CustomEQ, i: Int, name: String, model: AppModel, onFo
     Column {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(name, style = MaterialTheme.typography.titleSmall)
-            Text(toneRanges[i], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(toneRanges[i], style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary,
                 modifier = Modifier.padding(start = 8.dp).weight(1f))
             Text(dbText(gain), style = MaterialTheme.typography.labelLarge)
         }
@@ -443,7 +443,7 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
                         onCheckedChange = { selected = i },
                         colors = ToggleButtonDefaults.colors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentColor = StudioDesign.secondary,
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp),
                     ) { Text("${i + 1}") }
@@ -455,14 +455,14 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
                     selected = eq.bands.size
                 },
                 enabled = eq.bands.size < AirohaPEQ.MAX_BANDS,
-            ) { Icon(Icons.Rounded.Add, stringResource(R.string.add_band)) }
+            ) { Icon(Icons.Rounded.Add, stringResource(R.string.add_band), tint = StudioDesign.text) }
             FilledTonalIconButton(
                 onClick = {
                     model.updateCustom(eq.copy(bands = eq.bands.filterIndexed { i, _ -> i != selected }))
                     selected = (selected - 1).coerceAtLeast(0)
                 },
                 enabled = eq.bands.size > 1,
-            ) { Icon(Icons.Rounded.Remove, stringResource(R.string.remove_band)) }
+            ) { Icon(Icons.Rounded.Remove, stringResource(R.string.remove_band), tint = StudioDesign.text) }
         }
         val bandOn = stringResource(R.string.band_on)
         eq.bands.getOrNull(selected)?.let { band ->
@@ -470,7 +470,7 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
                 Column(Modifier.padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.band_n, selected + 1), style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                            color = StudioDesign.accent, modifier = Modifier.weight(1f))
                         // A switched-off band stays in the list and adds nothing to the curve.
                         StudioLiquidToggle(checked = band.enabled, onCheckedChange = { update(selected, band.copy(enabled = it)) },
                             modifier = Modifier.semantics { contentDescription = bandOn })
@@ -504,7 +504,7 @@ private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
             }
         }
         Text(stringResource(R.string.parametric_footer), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+            color = StudioDesign.secondary, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -513,7 +513,7 @@ private fun LabeledSlider(title: String, value: String, position: Float, range: 
     Column {
         Row {
             Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.labelLarge, color = StudioDesign.secondary)
         }
         ValueSlider(value = position.coerceIn(range), onValueChange = onChange, valueRange = range)
     }
@@ -524,7 +524,7 @@ private fun LabeledSlider(title: String, value: String, position: Float, range: 
 private fun ResetRow(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.BudsState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(eq.base?.let { stringResource(R.string.changes_vs, model.presetName(it, buds)) } ?: stringResource(R.string.no_base),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary,
             modifier = Modifier.weight(1f).padding(start = 4.dp))
         OutlinedButton(onClick = { model.updateCustom(eq.reset()) }, enabled = eq.bands.any { it.gain != 0.0 }) {
             Icon(Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))

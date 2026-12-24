@@ -135,6 +135,8 @@ fun rememberAppLook(): AppLook {
         AppearanceMode.LIGHT -> false
     }
     Appearance.resolvedDark.value = dark
+    StudioDesign.darkState = dark
+    StudioDesign.auraState = style == AppStyle.AURA
     val aura = if (style == AppStyle.AURA) remember(theme, custom) { Appearance.auraTheme(theme, custom) } else null
     return AppLook(dark, aura, glow)
 }

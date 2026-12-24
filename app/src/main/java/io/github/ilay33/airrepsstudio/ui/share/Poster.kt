@@ -95,7 +95,7 @@ object Poster {
         var y = panelY + 24 * u
         // Header: mark, "studio", the mode as a small capsule.
         drawAppMark(Offset(left, y), 22 * u)
-        val brand = measure("studio", 14f, FontWeight.Bold, primary, align = TextAlign.Start)
+        val brand = measure("AirReps Studio", 14f, FontWeight.Bold, primary, align = TextAlign.Start)
         drawText(brand, topLeft = Offset(left + 30 * u, y + (22 * u - brand.size.height) / 2))
         val mode = measurer.measure(preset.posterModeTitle.uppercase(), TextStyle(color = primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp))
         val chipW = mode.size.width + 16 * u

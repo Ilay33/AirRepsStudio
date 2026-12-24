@@ -283,7 +283,7 @@ private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Bool
                 Surface(shape = CircleShape, color = tint.copy(alpha = 0.15f)) {
                     Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (community) Icons.Rounded.Groups else Icons.Rounded.Verified, null, Modifier.size(12.dp), tint = tint)
-                        Text(if (community) stringResource(R.string.gallery_community) else "studio",
+                        Text(if (community) stringResource(R.string.gallery_community) else "AirReps Studio",
                             style = MaterialTheme.typography.labelSmall, color = tint, modifier = Modifier.padding(start = 4.dp))
                     }
                 }

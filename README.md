@@ -33,18 +33,6 @@ browser. This project brings the same idea to a native Android app: it speaks
 directly to your paired earbuds over Bluetooth, keeps your audio connection
 untouched, and works fully on-device — no account, no uploads.
 
-It combines three open-source projects:
-
-- **[AirReps Studio](https://github.com/airpodsreplicas/airreps-studio)** — the
-  product reference: features, flows, terminology, firmware catalog and
-  protocol research.
-- **[FlyEQ](https://github.com/janhurn9400/FlyEQ)** — the Android technical
-  foundation: Kotlin/Jetpack Compose app and the proven Airoha RACE protocol
-  implementation.
-- **[AirReps-iOS](https://github.com/wa019a/AirReps-iOS)** — the visual
-  reference: screen layout, same-model earbuds artwork and the iOS Liquid
-  Glass look.
-
 ### Highlights
 
 - **Firmware catalog, verify & install** — A dedicated Firmware tab with a

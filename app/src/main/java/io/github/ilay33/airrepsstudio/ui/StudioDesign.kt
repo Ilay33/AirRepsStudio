@@ -148,10 +148,12 @@ internal object StudioDesign {
     val accent = Color(0xFF18879B)
     val coral = Color(0xFFF84A32)
     val good = Color(0xFF29A86B)
-    val dark: Boolean get() = Appearance.resolvedDark.value
+    var darkState by mutableStateOf(true)
+    var auraState by mutableStateOf(false)
+    val dark: Boolean get() = darkState
     val text: Color get() = if (dark) Color.White else Color(0xFF111417)
     // Transparent in Aura look so the aura shows through.
-    val background: Color get() = if (Appearance.style.value == AppStyle.AURA) Color.Transparent else if (dark) Color(0xFF080A0B) else Color(0xFFF2F4F5)
+    val background: Color get() = if (auraState) Color.Transparent else if (dark) Color(0xFF080A0B) else Color(0xFFF2F4F5)
     val card: Color get() = text.copy(alpha = .08f)
     val capsule: Color get() = text.copy(alpha = .12f)
     val secondary: Color get() = text.copy(alpha = .62f)

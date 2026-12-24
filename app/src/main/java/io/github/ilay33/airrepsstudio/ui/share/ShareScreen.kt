@@ -2,7 +2,7 @@ package io.github.ilay33.airrepsstudio.ui.share
 
 import io.github.ilay33.airrepsstudio.ui.ModelQuestion
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.outlined.GridView
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -42,17 +42,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.rounded.Share
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.widget.Toast
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -97,6 +97,8 @@ import io.github.ilay33.airrepsstudio.race.displayBands
 import io.github.ilay33.airrepsstudio.race.effectiveTheme
 import io.github.ilay33.airrepsstudio.race.shared
 import io.github.ilay33.airrepsstudio.ui.BackButton
+import io.github.ilay33.airrepsstudio.ui.StudioDesign
+import androidx.compose.material3.ButtonDefaults
 import io.github.ilay33.airrepsstudio.ui.fadeThrough
 import io.github.ilay33.airrepsstudio.ui.popThrough
 import kotlinx.coroutines.Dispatchers
@@ -244,7 +246,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                                 .border(0.5.dp, Color.Gray.copy(alpha = 0.5f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(if (plainDark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode, null, Modifier.size(13.dp),
+                            Icon(if (plainDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, null, Modifier.size(13.dp),
                                 tint = if (plainDark) Color.White else Color.Black.copy(alpha = 0.7f))
                         }
                     }
@@ -294,11 +296,11 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Split buttons (Material 3 Expressive): the main part shares, the arrow opens the other way to keep it.
                     ShareSplitButton(
-                        label = stringResource(R.string.share_image), icon = Icons.Rounded.Image, tonal = false,
+                        label = stringResource(R.string.share_image), icon = Icons.Outlined.Image, tonal = false,
                         enabled = link != null && !rendering, expanded = imageMenu, onExpandedChange = { imageMenu = it },
                         onShare = { withPoster { shareFile(context, it, "${shown.fileBaseName}.png", "image/png") } },
                         menu = listOf(
-                            MenuAction(stringResource(R.string.share_save_gallery), Icons.Rounded.Download) {
+                            MenuAction(stringResource(R.string.share_save_gallery), Icons.Outlined.Download) {
                                 withPoster { png ->
                                     val ok = withContext(Dispatchers.IO) { saveToGallery(context, png, "${shown.fileBaseName}.png") }
                                     Toast.makeText(context, if (ok) savedImage else failed, Toast.LENGTH_SHORT).show()
@@ -308,11 +310,11 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                     ShareSplitButton(
-                        label = stringResource(R.string.share_file), icon = Icons.Rounded.Description, tonal = true,
+                        label = stringResource(R.string.share_file), icon = Icons.Outlined.Description, tonal = true,
                         enabled = link != null, expanded = fileMenu, onExpandedChange = { fileMenu = it },
                         onShare = { valid?.let { shareFile(context, it.fileData(), fileName, "application/json") } },
                         menu = listOf(
-                            MenuAction(stringResource(R.string.share_save_files), Icons.Rounded.Folder) { saveFile.launch(fileName) },
+                            MenuAction(stringResource(R.string.share_save_files), Icons.Outlined.Folder) { saveFile.launch(fileName) },
                         ),
                         modifier = Modifier.weight(1f),
                     )
@@ -320,7 +322,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                         onClick = {
                             val l = link ?: return@FilledTonalIconButton
                             val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                            cm.setPrimaryClip(ClipData.newPlainText("studio", l))
+                            cm.setPrimaryClip(ClipData.newPlainText("AirReps Studio", l))
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                             copied = true
                             scope.launch { delay(1500); copied = false }
@@ -328,7 +330,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                         enabled = link != null,
                     ) {
                         AnimatedContent(copied, label = "copied", transitionSpec = { popThrough(motion) }) { c ->
-                            Icon(if (c) Icons.Rounded.Check else Icons.Rounded.Link, stringResource(R.string.share_copy_link))
+                            Icon(if (c) Icons.Rounded.Check else Icons.Outlined.Link, stringResource(R.string.share_copy_link))
                         }
                     }
                 }
@@ -343,7 +345,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Icon(Icons.Rounded.Link, null)
+                        Icon(Icons.Outlined.Link, null)
                         Text("Copy Studio EQ code", Modifier.padding(start = 8.dp))
                     }
                 }
@@ -351,7 +353,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
                 if (submitting) valid?.let { GallerySubmitDialog(it) { submitting = false } }
                 TextButton(onClick = { submitting = true }, enabled = valid != null,
                     modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Icon(Icons.Rounded.GridView, null, Modifier.padding(end = 8.dp))
+                    Icon(Icons.Outlined.GridView, null, Modifier.padding(end = 8.dp))
                     Text(stringResource(R.string.gallery_submit))
                 }
             }
@@ -363,7 +365,7 @@ private fun ShareContent(model: AppModel, id: String, onBack: () -> Unit) {
 fun PosterHeader(preset: SharedPreset, primary: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AppMark(Modifier.size(22.dp))
-        Text("studio", color = primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+        Text("AirReps Studio", color = primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.weight(1f))
         Text(preset.posterModeTitle.uppercase(), color = primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp,
             modifier = Modifier.clip(CircleShape).background(primary.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 4.dp))
@@ -448,12 +450,12 @@ private fun ShareSplitButton(
         modifier = modifier,
         leadingButton = {
             val content: @Composable RowScope.() -> Unit = {
-                Icon(icon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
-                Spacer(Modifier.width(8.dp))
-                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(icon, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
             }
-            if (tonal) SplitButtonDefaults.TonalLeadingButton(onClick = onShare, enabled = enabled, content = content)
-            else SplitButtonDefaults.LeadingButton(onClick = onShare, enabled = enabled, content = content)
+            if (tonal) SplitButtonDefaults.TonalLeadingButton(onClick = onShare, enabled = enabled, colors = ButtonDefaults.filledTonalButtonColors(containerColor = StudioDesign.glassFill, contentColor = StudioDesign.text), content = content)
+            else SplitButtonDefaults.LeadingButton(onClick = onShare, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = StudioDesign.accent, contentColor = Color.White), content = content)
         },
         trailingButton = {
             Box {
@@ -463,9 +465,9 @@ private fun ShareSplitButton(
                         Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer { rotationZ = rotation })
                 }
                 if (tonal) SplitButtonDefaults.TonalTrailingButton(checked = expanded, onCheckedChange = onExpandedChange,
-                    enabled = enabled, content = arrow)
+                    enabled = enabled, colors = ButtonDefaults.filledTonalButtonColors(containerColor = StudioDesign.glassFill, contentColor = StudioDesign.text), content = arrow)
                 else SplitButtonDefaults.TrailingButton(checked = expanded, onCheckedChange = onExpandedChange,
-                    enabled = enabled, content = arrow)
+                    enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = StudioDesign.accent, contentColor = Color.White), content = arrow)
                 ExpressiveMenu(expanded, { onExpandedChange(false) }, listOf(menu))
             }
         },

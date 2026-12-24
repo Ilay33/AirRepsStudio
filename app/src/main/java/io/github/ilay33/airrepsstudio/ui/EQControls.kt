@@ -163,8 +163,8 @@ fun EQGraph(
             addPath(curve)
             lineTo(w, y(0.0, h)); lineTo(0f, y(0.0, h)); close()
         }
-        drawPath(fill, scheme.primary.copy(alpha = 0.14f))
-        drawPath(curve, scheme.primary, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(fill, StudioDesign.accent.copy(alpha = 0.14f))
+        drawPath(curve, StudioDesign.accent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 
         if (editable) {
             val r = 13.dp.toPx()
@@ -173,7 +173,7 @@ fun EQGraph(
                 val sel = i == selected
                 // A switched-off band stays where it is, faded: it adds nothing to the curve.
                 val a = if (b.enabled) 1f else 0.45f
-                drawCircle(if (sel) scheme.primary else scheme.surfaceContainerHighest, r, c, alpha = a)
+                drawCircle(if (sel) StudioDesign.accent else scheme.surfaceContainerHighest, r, c, alpha = a)
                 drawCircle(if (sel) scheme.onPrimary.copy(alpha = 0.3f) else scheme.outline, r, c, style = Stroke(1.dp.toPx()), alpha = a)
                 val m = measurer.measure("${i + 1}", TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     color = (if (sel) scheme.onPrimary else scheme.onSurface).copy(alpha = a)))
@@ -227,11 +227,11 @@ private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onF
             val zero = size.height / 2
             val y = zero - (gain / GraphicEQ.MAX).toFloat() * (size.height / 2)
             val top = minOf(zero, y); val bottom = max(zero, y)
-            drawRoundRect(scheme.primary, Offset(left, top - trackW / 2), Size(trackW, bottom - top + trackW), CornerRadius(trackW / 2))
+            drawRoundRect(StudioDesign.accent, Offset(left, top - trackW / 2), Size(trackW, bottom - top + trackW), CornerRadius(trackW / 2))
             drawLine(scheme.outline, Offset(left - 4.dp.toPx(), zero), Offset(left + trackW + 4.dp.toPx(), zero), 1.dp.toPx())
             // Handle: a wide pill that grows while dragged (Expressive slider handle).
             val hw = (if (active) 30 else 26).dp.toPx(); val hh = (if (active) 8 else 6).dp.toPx()
-            drawRoundRect(scheme.primary, Offset(size.width / 2 - hw / 2, y - hh / 2), Size(hw, hh), CornerRadius(hh / 2))
+            drawRoundRect(StudioDesign.accent, Offset(size.width / 2 - hw / 2, y - hh / 2), Size(hw, hh), CornerRadius(hh / 2))
         }
         Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
     }

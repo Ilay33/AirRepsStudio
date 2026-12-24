@@ -485,11 +485,23 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
                 val value = current(BudsOption.HEAD_TRACKING)
-                StudioCycleOption("Head tracking", when (value) { 1 -> "Off"; 2 -> "Dynamic"; 3 -> "Fixed"; else -> "Not reported" },
-                    value != null && model.optionWritable(BudsOption.HEAD_TRACKING, buds), value ?: -1) {
-                    val choices = BudsOption.HEAD_TRACKING.values
-                    val index = choices.indexOf(value)
-                    if (index >= 0) model.setOption(BudsOption.HEAD_TRACKING, choices[(index + 1) % choices.size])
+                Text("Head tracking", color = StudioDesign.text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(StudioDesign.glassFill.copy(alpha = .35f)).padding(4.dp)) {
+                    listOf(1 to "Off", 3 to "Fixed", 2 to "Head Tracked").forEach { (v, label) ->
+                        val selected = value == v
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) StudioDesign.glassFill.copy(alpha = .55f) else Color.Transparent)
+                            .clickable(enabled = value != null && model.optionWritable(BudsOption.HEAD_TRACKING, buds), role = Role.Button, onClick = { model.setOption(BudsOption.HEAD_TRACKING, v) })
+                            .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(painterResource(when (v) { 1 -> R.drawable.head_off; 3 -> R.drawable.head_fixed; else -> R.drawable.head_tracked }), label, Modifier.size(30.dp), tint = if (selected) StudioDesign.accent else StudioDesign.secondary)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    listOf(1 to "Off", 3 to "Fixed", 2 to "Head Tracked").forEach { (v, label) ->
+                        Text(label, Modifier.weight(1f), color = if (value == v) StudioDesign.text else StudioDesign.secondary,
+                            fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
+                    }
                 }
                 Text("Hearing assistance uses the Personal Tuning EQ in Sound.", color = StudioDesign.secondary,
                     fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
@@ -606,10 +618,10 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             .padding(horizontal = 18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Text("Identity", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(13.dp))
-        Text("Read-only details reported by this device.", color = StudioDesign.secondary, fontSize = 14.sp)
-        Spacer(Modifier.height(13.dp))
+        Column {
+            Text("Identity", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("Read-only details reported by this device.", color = StudioDesign.secondary, fontSize = 14.sp)
+        }
         StudioIdentityPanel("Device") {
             StudioIdentityValue("Connection", if (buds.isReady) "Connected" else "Not connected")
             StudioIdentityValue("Device name", connectedName ?: "Unavailable")
@@ -681,10 +693,10 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
             .padding(horizontal = 18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Text("Firmware", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(13.dp))
-        Text("Firmware & iOS Popup", color = StudioDesign.secondary, fontSize = 14.sp)
-        Spacer(Modifier.height(13.dp))
+        Column {
+            Text("Firmware", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("Firmware & iOS Popup", color = StudioDesign.secondary, fontSize = 14.sp)
+        }
         StudioIdentityPanel("Installed") {
             StudioIdentityValue("Connection", if (buds.isReady) "Connected" else "Not connected")
             StudioIdentityValue("Model", model.detectedModel()?.name ?: "Not identified")
