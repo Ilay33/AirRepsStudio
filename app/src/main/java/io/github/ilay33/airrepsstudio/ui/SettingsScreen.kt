@@ -168,6 +168,7 @@ fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Uni
             // Not an EQ: the result is worked into every EQ automatically, so it lives here.
             item { HearingSection(model, buds, onHearing, onFindSound) }
             item { LabSection(model, buds.isReady, onShowLog) }
+            item { ReportSection(model) }
             // Extra readings are scattered to where the site shows them (Controls/Firmware), not dumped in a Lab here.
             item {
                 Section(stringResource(R.string.section_app)) {

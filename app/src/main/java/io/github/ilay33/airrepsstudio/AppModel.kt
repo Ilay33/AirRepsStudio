@@ -1883,9 +1883,10 @@ class AppModel(private val app: Application) {
         dspLoadJob?.cancel()
         dspLoadJob = viewModelScope.launch {
             if (force || _ancGain.value == null) {
-                try { _ancGain.value = session.readAncGain() }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) { _ancGain.value = null }
+                // Keep last value on failure (never blank the section); one retry for a flaky read.
+                var read = runCatching { session.readAncGain() }.getOrNull()
+                if (read == null) { delay(600); read = runCatching { session.readAncGain() }.getOrNull() }
+                if (read != null) _ancGain.value = read
             }
             if (force || _a2dpLatency.value == null) {
                 try { _a2dpLatency.value = session.readA2dpLatency() }
@@ -1914,7 +1915,7 @@ class AppModel(private val app: Application) {
     fun setAncGain(ancCentiDb: Int, passthruCentiDb: Int) {
         viewModelScope.launch {
             try { _ancGain.value = session.setAncGain(ancCentiDb, passthruCentiDb); _error.value = null }
-            catch (e: Exception) { report(e); _ancGain.value = runCatching { session.readAncGain() }.getOrNull() }
+            catch (e: Exception) { report(e); runCatching { session.readAncGain() }.getOrNull()?.let { _ancGain.value = it } }
         }
     }
     fun setA2dpLatency(normalMs: Int, gameMs: Int) {

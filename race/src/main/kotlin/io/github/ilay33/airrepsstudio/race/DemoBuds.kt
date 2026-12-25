@@ -129,6 +129,23 @@ class DemoBuds(
                 val (id, payload) = slotAnswer(p, 0) ?: return
                 return reply(payload, id)
             }
+            // Lab packet console / custom dump (additive): deterministic demo answers.
+            0x0403 -> {
+                // Flash page read: [0][1][addr LE32] -> status header + 256 pattern bytes.
+                val addr = if (p.payload.size == 6) PEQSlots.u32(p.payload, 2) else 0L
+                val out = ByteArray(8 + 256)
+                out[1] = 1
+                le32(addr).copyInto(out, 2)
+                for (i in 0 until 256) out[8 + i] = ((addr shr 8) + i).toInt().toByte()
+                return reply(out, p.id)
+            }
+            RaceID.MMI_CONFIG_GET -> return reply(bytesOf(0) + p.payload + bytesOf(0, 0), p.id)
+            DspControls.LEAKAGE_ID -> return reply(bytesOf(0, p.payload.u8(1)), p.id)
+            DspControls.ENV_ID -> return if (p.payload.u8(0) == 3) {
+                reply(ByteArray(11).also { it[1] = 3; it[6] = 2 }, p.id)
+            } else {
+                reply(bytesOf(0, 2, 0, 0), p.id)
+            }
         }
         if (p.id == RaceID.NVKEY_READ && p.payload.size == 4) {
             val key = p.payload.u16(0)

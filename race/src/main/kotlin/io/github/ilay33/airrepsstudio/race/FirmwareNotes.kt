@@ -71,6 +71,10 @@ object FirmwareNotes {
         "huilian_a6pro_stock.up" to "Unmodified official StarFun A6 Pro firmware (1MB SL6801) kept for one-click return to stock.",
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin" to "Tester ULTRA v1.7T1 Pro 2 V5.3 TB: Conversation Awareness stays in step between app and iPhone; rollback to v1.7.0.",
         "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin" to "Tester ULTRA v1.8T1 Pro 3 V7 TB: Conversation Awareness sync, heart-rate and iPhone-identity work; testers only.",
+        "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin" to "Tester ULTRA v1.8.0 Test 4 Pro 2 V5.3 TB: Apple TV volume + Voice Memos/Messages recording fixes on Test 2; untested, v1.7.0 stays recommended.",
+        "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin" to "Tester ULTRA v1.8.0 Test 2 Pro 2 V5.3 TB (retained): Apple TV volume, faster head movement; runs on two owners' buds, new parts unproven.",
+        "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin" to "Tester ULTRA v1.8.0 Test 5 Pro 3 V7 TB: Apple TV volume, recording, Apple-mode self-repair, iPhone+Mac, CA sync; untested, v1.7.0 stays recommended.",
+        "H23_V152.6.23.50_ios27_tester_fota.bin" to "H23 Max .50 iOS 27 pairing fix, confirmed on five real headsets; only from .41/.43/.44/.50. A Max can't be recovered from a failed flash.",
     )
     fun note(file: String): String? = byFile[file]
 }

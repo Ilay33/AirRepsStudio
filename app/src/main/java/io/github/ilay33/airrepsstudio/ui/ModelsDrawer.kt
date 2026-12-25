@@ -96,7 +96,7 @@ private val groupProjects = mapOf(
 )
 
 private fun packageCount(group: String?, catalogNames: List<String>): Int {
-    val visible = catalogNames.filter { !FirmwareCatalog.isWithheld(it) }
+    val visible = catalogNames.filter { !FirmwareCatalog.isWithheld(it) && !FirmwareCatalog.isSuperseded(it) }
     return when {
         group == null -> 0
         group == "Pro 2 HR" -> visible.count { it.startsWith("HR") }

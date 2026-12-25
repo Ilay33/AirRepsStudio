@@ -21,7 +21,7 @@ object MaxPreflight {
 
     enum class Refusal {
         NOT_CONFIRMED, UNKNOWN_DEVICE, UNKNOWN_PACKAGE, MISMATCH, DUAL_CUP_NEEDS_PAIR,
-        SIDE_SPECIFIC, WITHHELD, TESTER_OTHER_VERSION, CHIP_MISMATCH, BATTERY,
+        SIDE_SPECIFIC, WITHHELD, TESTER_OTHER_VERSION, CHIP_MISMATCH, BATTERY, SOUND_WIPING,
     }
 
     sealed interface Plan {
@@ -71,6 +71,9 @@ object MaxPreflight {
         val device = deviceProject?.uppercase()
         val pack = pkg.targetProject?.uppercase()
             ?: FirmwareFileVerify.extractProjectCode(fileName)?.uppercase()
+        if (FirmwareCatalog.updateWipesSounds(pack) || FirmwareCatalog.updateWipesSounds(device))
+            return Plan.Refused(Refusal.SOUND_WIPING,
+                FirmwareCatalog.soundWipingReason(pack ?: device))
         if (device == null) return refused(Refusal.UNKNOWN_DEVICE,
             "Headset project unknown — connect the Max first so the package can be checked against it.")
         if (pack == null) return refused(Refusal.UNKNOWN_PACKAGE,

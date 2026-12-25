@@ -37,7 +37,7 @@ object IdentityCheck {
         0xFB02 -> 5; 0xFB07 -> 10; 0xFB19 -> 8; else -> 2
     }
 
-    val S705_ULTRA_V17 = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.7(\.0|T\d+)\b""", RegexOption.IGNORE_CASE)
+    val S705_ULTRA_V17 = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.[78](\.\d+|T\d+)\b""", RegexOption.IGNORE_CASE)
     val S865_ULTRA = Regex("""^V?310\.1\.865\.10\.ULTRA\b""", RegexOption.IGNORE_CASE)
 
     /** Repair gate: S865 ULTRA (v1.5+) or S705 ULTRA v1.7/v1.7T1 only. Never stock. */

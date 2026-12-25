@@ -170,6 +170,10 @@ object PEQSlots {
                 if (key == 0xFB00) {
                     return if (data.contentEquals(byteArrayOf(1))) null else "invalid apple mode"
                 }
+                // Lab identity write (experimental, Advanced Lab only): exact shapes only.
+                // Factory calibration / private / pairing / unknown keys stay refused below.
+                if (key in IDENTITY_WRITE_KEYS) return checkIdentityWrite(key, data)
+                if (key == 0xFC06 || key == 0x1002) return "identity/chip key not writable"
                 // Chime/prompt volume (Studio dspControls.ts): NVKEY 0xE084, only byte[1] level
                 // changes; record must keep the AB157x layout (levels, level<levels, percent curve).
                 // Factory ANC acoustic calibration: never written.
@@ -205,6 +209,32 @@ object PEQSlots {
                 return "NVKEY 0x%04X not allowed".format(key)
             }
             else -> return "unknown"
+        }
+    }
+
+    /** Identity records the Lab may write (FB00 Apple mode is handled separately, [0x01] only). */
+    val IDENTITY_WRITE_KEYS: Set<Int> = setOf(0xFB01, 0xFB17, 0xFB18, 0xFB02, 0xFB07, 0xFB19, 0xFB24)
+
+    /**
+     * Exact-shape check for a Lab identity write. Null = allowed at guard level;
+     * [BudsSession.labWriteIdentity] additionally enforces the per-project length
+     * (S705 L/R serial <= 12, S865 <= 18, unknown project refuses L/R serials).
+     * Printable ASCII means 0x21..0x7E: no spaces, no NUL, no controls.
+     */
+    internal fun checkIdentityWrite(key: Int, data: ByteArray): String? {
+        fun printable(range: IntRange): Boolean =
+            data.size in range && data.all { (it.toInt() and 0xFF) in 0x21..0x7E }
+        return when (key) {
+            0xFB01 -> if (printable(10..12)) null else "invalid serial"
+            0xFB17, 0xFB18 -> if (printable(10..18)) null else "invalid serial"
+            0xFB02 -> {
+                val text = String(data, Charsets.US_ASCII)
+                if (data.size == 5 && text.matches(Regex("A[0-9]{4}"))) null else "invalid model number"
+            }
+            0xFB07 -> if (printable(1..10)) null else "invalid maker"
+            0xFB19 -> if (printable(1..8)) null else "invalid build"
+            0xFB24 -> if (data.size in 1..2) null else "invalid extra"
+            else -> "NVKEY 0x%04X not allowed".format(key)
         }
     }
 

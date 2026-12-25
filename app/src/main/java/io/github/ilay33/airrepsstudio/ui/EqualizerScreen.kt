@@ -226,6 +226,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                                     pending = pending == preset,
                                     enabled = enabled,
                                     onClick = { model.setEQ(preset) },
+                                    matchChip = { CurrentEqMatchChipForPreset(model, preset) },
                                 )
                             }
                         }
@@ -271,6 +272,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                             },
                             budsButton = { BudsButton(model, eq, buds) },
                             budsAction = budsMenuAction(model, eq, buds),
+                            matchChip = { CurrentEqMatchChipForCustom(model, eq) },
                         )
                     }
                 }
@@ -399,6 +401,7 @@ private fun SlotRow(model: AppModel, entry: AppModel.SlotEntry, buds: BudsState,
                 } else IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, null) }
             },
             absolute = true,
+            matchChip = bands?.let { b -> val chip: @Composable () -> Unit = { CurrentEqMatchChipForBands(model, b) }; chip },
         )
         Box(Modifier.align(Alignment.TopEnd)) {
             ExpressiveMenu(menu, { menu = false }, listOf(
@@ -422,6 +425,7 @@ private fun CustomRow(
     eq: CustomEQ, selected: Boolean, pending: Boolean, enabled: Boolean, modifier: Modifier = Modifier,
     onClick: () -> Unit, onEdit: () -> Unit, onDuplicate: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit,
     budsButton: @Composable () -> Unit = {}, budsAction: MenuAction? = null,
+    matchChip: (@Composable () -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val dismiss = rememberSwipeToDismissBoxState()
@@ -463,6 +467,7 @@ private fun CustomRow(
                     IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(R.string.edit)) }
                 },
                 absolute = true,
+                matchChip = matchChip,
             )
             Box(Modifier.align(Alignment.TopEnd)) {
                 ExpressiveMenu(menu, { menu = false }, listOf(
@@ -486,6 +491,8 @@ private fun PresetRow(
     onLongClick: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, absolute: Boolean = false,
     /** An EQ from "Find my sound": tinted badge and a line under the name. */
     found: Boolean = false,
+    /** Additive match-% chip under the name (see EqMatchChip.kt); null keeps the row exactly as before. */
+    matchChip: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
@@ -496,12 +503,13 @@ private fun PresetRow(
         motion.defaultEffectsSpec(), label = "badgeContent")
     ListItem(
         // Own EQs carry more buttons: their curve goes under the name, so the name keeps its room.
-        supportingContent = if (absolute && curve != null) {
+        supportingContent = if ((absolute && curve != null) || matchChip != null) {
             {
                 Column {
                     if (found) Text(stringResource(R.string.found_subtitle), color = scheme.primary,
                         style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    MiniCurve(curve, if (selected) scheme.primary else scheme.outline, centered = false, width = 88.dp, height = 20.dp)
+                    if (absolute && curve != null) MiniCurve(curve, if (selected) scheme.primary else scheme.outline, centered = false, width = 88.dp, height = 20.dp)
+                    matchChip?.let { chip -> Box(Modifier.padding(top = 4.dp)) { chip() } }
                 }
             }
         } else null,

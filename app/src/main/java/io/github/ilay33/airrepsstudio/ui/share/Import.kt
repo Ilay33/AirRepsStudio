@@ -65,6 +65,7 @@ import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.race.PresetLibrary
 import io.github.ilay33.airrepsstudio.race.displayBands
 import io.github.ilay33.airrepsstudio.ui.AppColor
+import io.github.ilay33.airrepsstudio.ui.CurrentEqMatchChipForShared
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -180,6 +181,7 @@ fun IncomingSheets(model: AppModel, onOpenEQ: (String) -> Unit = {}) {
                     Text(listOfNotNull(stringResource(R.string.share_base, p.posterBaseTitle), p.author).joinToString(" · "),
                         color = secondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Canvas(Modifier.fillMaxWidth().height(70.dp).padding(vertical = 4.dp)) { drawPresetCurve(p.displayBands, theme, secondary.copy(alpha = 0.4f)) }
+                    CurrentEqMatchChipForShared(model, p) // additive: match % vs the EQ playing now
                     Text(stringResource(R.string.import_note), color = secondary, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     val textNote by model.incomingNote.collectAsStateWithLifecycle()
                     if (textNote != null) {

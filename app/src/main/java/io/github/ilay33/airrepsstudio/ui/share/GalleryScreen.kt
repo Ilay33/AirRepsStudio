@@ -85,6 +85,7 @@ import io.github.ilay33.airrepsstudio.race.PresetGallery
 import io.github.ilay33.airrepsstudio.race.SharedPreset
 import io.github.ilay33.airrepsstudio.race.displayBands
 import io.github.ilay33.airrepsstudio.ui.BackTopBar
+import io.github.ilay33.airrepsstudio.ui.CurrentEqMatchChipForShared
 import io.github.ilay33.airrepsstudio.ui.MiniCurve
 import io.github.ilay33.airrepsstudio.ui.miniFreqs
 import io.github.ilay33.airrepsstudio.ui.transparentItem
@@ -241,7 +242,8 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
                     items(entries, key = { it.id }) { e ->
                         GalleryTile(e, matches = (distances[e.id] ?: Double.MAX_VALUE) <= SoundMatch.CLOSE,
                             mine = e.preset.isMadeFor(myModel, stock),
-                            modifier = Modifier.animateItem()) { model.showIncoming(e.preset) }
+                            modifier = Modifier.animateItem(),
+                            matchChip = { CurrentEqMatchChipForShared(model, e.preset) }) { model.showIncoming(e.preset) }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.gallery_footer) + "\n\n" + stringResource(R.string.gallery_share_hint),
@@ -256,7 +258,8 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
 
 /** A tile: badge (community or studio), the curve, name, what it is for, and who shared it. */
 @Composable
-private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Boolean, enabled: Boolean = true, modifier: Modifier, onClick: () -> Unit) {
+private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Boolean, enabled: Boolean = true, modifier: Modifier,
+                        matchChip: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val preset = entry.preset
     val db = remember(preset) { AirohaPEQ.responseDB(preset.displayBands, miniFreqs).toList() }
     val dark = io.github.ilay33.airrepsstudio.ui.LocalAppLook.current.dark
@@ -307,6 +310,7 @@ private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Bool
             Text(preset.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(entry.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            matchChip?.invoke() // additive: match % vs the EQ playing now
             entry.preset.origin?.device?.let { device ->
                 // Where it was made: on other earbuds the same curve keeps its character but sounds a little different.
                 val color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant

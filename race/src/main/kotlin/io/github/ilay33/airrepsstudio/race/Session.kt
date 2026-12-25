@@ -1126,6 +1126,186 @@ class BudsSession(
         return after
     }
 
+    /** Previous identity values (hex) from both buds, captured before a Lab write. */
+    data class LabIdentityBackup(val key: Int, val agentHex: String, val partnerHex: String)
+
+    /** Result of a verified Lab identity write; [backup] holds the values it replaced. */
+    data class LabIdentityResult(val key: Int, val backup: LabIdentityBackup, val verified: Boolean)
+
+    /**
+     * Current identity record on both buds (agent, partner) for the Lab's masked
+     * display. Partner is required; unreadable/empty on either bud throws.
+     * Callers must never show or log the full serial.
+     */
+    suspend fun labReadIdentity(key: Int): Pair<ByteArray, ByteArray> {
+        if (key !in PEQSlots.IDENTITY_WRITE_KEYS)
+            throw BudsError.Blocked("NVKEY 0x%04X is not a Lab identity key".format(key))
+        val partner = partnerAddress()
+            ?: throw BudsError.VerificationFailed("Both earbuds must be connected and readable")
+        val agent = readNVKey(key)
+        val other = readNVKeyVia(key, partner)
+        if (agent.isEmpty() || other.isEmpty())
+            throw BudsError.VerificationFailed("Identity record unreadable on a bud — nothing was changed")
+        return agent to other
+    }
+
+    /**
+     * Gated serial/NVKEY write (Advanced Lab only, experimental). Same value is
+     * relayed to the partner first, then written to the agent (like the site),
+     * including for FB17/FB18 — both buds end up holding the same L/R serial
+     * value. Read-before-write on BOTH buds (partner required), mismatch between
+     * buds stops before writing (except FB17/FB18, which legitimately differ),
+     * [onBackup] runs with the previous values before any write (the UI saves
+     * them to a file there; throwing aborts), then read-back on both buds must
+     * be byte-equal to [data] or this throws — no partial success is claimed.
+     * Verified chip only ([checkSlotsWritable]); per-project lengths enforced:
+     * main serial <= 12 everywhere, L/R serial <= 12 on S705, <= 18 on S865,
+     * unknown/other project refuses L/R serial writes.
+     */
+    suspend fun labWriteIdentity(
+        key: Int,
+        data: ByteArray,
+        onBackup: (LabIdentityBackup) -> Unit = {},
+    ): LabIdentityResult {
+        checkWritable(); checkSlotsWritable()
+        PEQSlots.checkIdentityWrite(key, data)?.let { throw BudsError.Blocked(it) }
+        val project = FirmwareFileVerify.extractProjectCode(_state.value.chip?.firmware)
+        if (key == 0xFB17 || key == 0xFB18) {
+            val max = when (project) {
+                "S705" -> 12
+                "S865" -> 18
+                else -> throw BudsError.Blocked(
+                    "L/R serial write needs a known project (S705/S865); firmware project is ${project ?: "unknown"}")
+            }
+            if (data.size > max)
+                throw BudsError.Blocked("Serial too long for $project (max $max)")
+        }
+        val partner = partnerAddress()
+            ?: throw BudsError.VerificationFailed("Both earbuds must be connected and readable")
+        if (key == 0xFB17 || key == 0xFB18) {
+            val partnerProject = runCatching {
+                FirmwareFileVerify.extractProjectCode(ChipInfo.text(readNVKeyVia(ChipInfo.FIRMWARE_KEY, partner)))
+            }.getOrNull()
+            if (partnerProject != project)
+                throw BudsError.VerificationFailed(
+                    "Partner project not confirmed as $project — nothing was changed")
+        }
+        val (agentBefore, partnerBefore) = labReadIdentity(key)
+        if (key != 0xFB17 && key != 0xFB18 && !agentBefore.contentEquals(partnerBefore))
+            throw BudsError.VerificationFailed(
+                "Identity record differs between buds — nothing was changed")
+        val backup = LabIdentityBackup(key, agentBefore.hexCompact(), partnerBefore.hexCompact())
+        onBackup(backup)
+        writeNVKey(key, data, partner)
+        val agentAfter = readNVKey(key)
+        val partnerAfter = readNVKeyVia(key, partner)
+        if (!agentAfter.contentEquals(data) || !partnerAfter.contentEquals(data))
+            throw BudsError.VerificationFailed(
+                "Identity write not verified on both buds (agent ${agentAfter.size} bytes, " +
+                    "partner ${partnerAfter.size} bytes) — check both buds before retrying")
+        return LabIdentityResult(key, backup, verified = true)
+    }
+
+    /** Result of one Lab packet-console frame; hex/describe are already masked for private NVKEYs. */
+    data class LabPacketResult(
+        val describe: String,
+        val requestHex: String,
+        val responseDescribe: String?,
+        val responseHex: String?,
+        val guardReason: String,
+        val readOnly: Boolean,
+        /** Frame was sent but nothing answered in time (a write may still have applied). */
+        val timedOut: Boolean,
+    )
+
+    /**
+     * Lab packet console (additive): sends one user-entered frame ONLY when
+     * [OutgoingGuard]/[PEQSlots] already allow that exact frame — the guard
+     * is re-checked here and again in [send], so the UI cannot widen it.
+     * Read-only frames ([LabPacketConsole.Kind.READ_ONLY]) go as-is; writes
+     * need the same gates as [labWriteIdentity]: [writeConfirmed] (the
+     * experimental confirm dialog) + the typed [LabPacketConsole.Parsed.ackText]
+     * acknowledgement, then [checkWritable] + [checkSlotsWritable] (verified
+     * chip only). Private NVKEY values are masked in the session log (TX via
+     * [redactedForLog], RX via [maskNVKeyReply]) and in the returned result.
+     */
+    suspend fun labSendPacket(
+        frame: ByteArray,
+        writeConfirmed: Boolean = false,
+        typedAck: String? = null,
+    ): LabPacketResult {
+        val parsed = LabPacketConsole.parseFrame(frame)
+            ?: throw BudsError.Blocked("not a valid RACE command frame")
+        if (!parsed.allowed) throw BudsError.Blocked(parsed.guardReason)
+        val readOnly = parsed.kind == LabPacketConsole.Kind.READ_ONLY
+        if (!readOnly) {
+            if (!writeConfirmed || typedAck?.trim() != parsed.ackText)
+                throw BudsError.Blocked("experimental write confirmation required")
+            checkWritable(); checkSlotsWritable()
+        }
+        suspend fun exchange(): LabPacketResult {
+            maskNVKeyReply = parsed.privateKey != null
+            try {
+                val msg = request(frame, 4_000) { labResponseMatches(parsed.packet, it) }
+                val response = labResponsePacket(parsed.packet, msg)
+                return LabPacketResult(
+                    describe = parsed.describe,
+                    requestHex = parsed.maskedHex,
+                    responseDescribe = response?.let { describe(it) },
+                    responseHex = response?.let { LabPacketConsole.maskedResponseHex(parsed.packet, it) },
+                    guardReason = parsed.guardReason,
+                    readOnly = readOnly,
+                    timedOut = false,
+                )
+            } catch (_: BudsError.Timeout) {
+                return LabPacketResult(parsed.describe, parsed.maskedHex, null, null,
+                    parsed.guardReason, readOnly, timedOut = true)
+            } finally {
+                maskNVKeyReply = false
+            }
+        }
+        // NVKEY answers name no key: never overlap another NVKEY read/write exchange.
+        val nvkey = parsed.packet.id in setOf(RaceID.NVKEY_READ, RaceID.NVKEY_WRITE,
+            RaceID.NVKEY_PREPARE, RaceID.RELAY)
+        return if (nvkey) nvkeyLock.withLock { exchange() } else exchange()
+    }
+
+    /** Whether [msg] plausibly answers a console frame (parsed answers included). */
+    private fun labResponseMatches(req: RacePacket, msg: FlyccMessage): Boolean = when (msg) {
+        is FlyccMessage.Other -> {
+            val p = msg.packet
+            if (req.id == RaceID.RELAY) {
+                p.id == RaceID.RELAY && p.type == RaceType.INDICATION &&
+                    p.payload.size > 2 && RaceFrame.decodeOrNullAt(p.payload, 2) != null
+            } else {
+                p.id == req.id && p.type != RaceType.COMMAND && p.type != RaceType.COMMAND_NO_RESPONSE
+            }
+        }
+        is FlyccMessage.NvkeyValue -> req.id == RaceID.NVKEY_READ
+        is FlyccMessage.Info -> req.id == RaceID.VENDOR && req.payload.isNotEmpty() &&
+            req.payload.u8(0) == VendorSub.INFO
+        is FlyccMessage.Settings -> req.id == RaceID.VENDOR && req.payload.isNotEmpty() &&
+            req.payload.u8(0) == VendorSub.SETTINGS
+        is FlyccMessage.SetAck -> req.id == RaceID.VENDOR && req.payload.size >= 5 &&
+            req.payload.u8(0) == VendorSub.SET
+        is FlyccMessage.PeqAck -> req.id == RaceID.PEQ_REALTIME
+        else -> false
+    }
+
+    /** The answering packet (rebuilt for parsed answers), for describe/masked hex. */
+    private fun labResponsePacket(req: RacePacket, msg: FlyccMessage): RacePacket? = when (msg) {
+        is FlyccMessage.Other -> msg.packet
+        is FlyccMessage.NvkeyValue -> RacePacket(RaceType.RESPONSE, RaceID.NVKEY_READ,
+            le16(msg.value.size) + msg.value)
+        is FlyccMessage.Info -> RacePacket(RaceType.RESPONSE, RaceID.VENDOR, msg.data)
+        is FlyccMessage.Settings -> RacePacket(RaceType.RESPONSE, RaceID.VENDOR, msg.settings.raw)
+        is FlyccMessage.SetAck -> RacePacket(RaceType.RESPONSE, RaceID.VENDOR,
+            bytesOf(VendorSub.SET, msg.setting, if (msg.ok) 1 else 0, 0, 0))
+        is FlyccMessage.PeqAck -> RacePacket(RaceType.RESPONSE, RaceID.PEQ_REALTIME,
+            bytesOf(if (msg.ok) 0 else 1))
+        else -> null
+    }
+
     /** Partner bud address from `0x0D00` (null when only one bud is connected). */
     private suspend fun partnerAddress(): ByteArray? {
         val msg = request(RaceFrame.encode(RaceType.COMMAND, RaceID.TARGETS, ByteArray(0))) {
@@ -1155,10 +1335,15 @@ class BudsSession(
     }
 
     private suspend fun readNVKeyVia(key: Int, partner: ByteArray): ByteArray = nvkeyLock.withLock {
-        val d = relay(FlyccCommand.requestNVKey(key), partner)
-        if (d.size < 2) throw BudsError.Rejected
-        val n = d.u16(0)
-        if (d.size >= 2 + n && n >= 1) d.copyOfRange(2, 2 + n) else ByteArray(0)
+        maskNVKeyReply = key in PRIVATE_NVKEYS
+        try {
+            val d = relay(FlyccCommand.requestNVKey(key), partner)
+            if (d.size < 2) throw BudsError.Rejected
+            val n = d.u16(0)
+            if (d.size >= 2 + n && n >= 1) d.copyOfRange(2, 2 + n) else ByteArray(0)
+        } finally {
+            maskNVKeyReply = false
+        }
     }
 
     private fun expect(got: ByteArray, wanted: ByteArray) {
@@ -1464,7 +1649,7 @@ class BudsSession(
         } catch (_: Exception) {
             throw BudsError.NotConnected
         }
-        append(LogEntry.Direction.TX, RaceFrame.decodeOrNull(frame)?.let(::describe) ?: "?", frame)
+        append(LogEntry.Direction.TX, RaceFrame.decodeOrNull(frame)?.let(::describe) ?: "?", redactedForLog(frame))
     }
 
     private fun receive(chunk: ByteArray) {
@@ -1483,12 +1668,14 @@ class BudsSession(
                     val p = item.packet
                     val msg = FlyccMessage.of(p)
                     val frameBytes = p.bytes
-                    if (maskNVKeyReply && msg is FlyccMessage.NvkeyValue) {
-                        // The user's own name: keep the header and length, not the text.
-                        append(LogEntry.Direction.RX, "${describe(p, msg)}, content hidden (${msg.value.size} bytes)",
-                            frameBytes.copyOf(minOf(8, frameBytes.size)))
+                    if (maskNVKeyReply && (msg is FlyccMessage.NvkeyValue || p.id == RaceID.RELAY)) {
+                        // Private NVKEY (name/serial/identity): keep header and length, not the content.
+                        val size = (msg as? FlyccMessage.NvkeyValue)?.value?.size
+                        append(LogEntry.Direction.RX,
+                            describe(p, msg) + ", content hidden" + (size?.let { " ($it bytes)" } ?: ""),
+                            redactedForLog(frameBytes, maskReply = true))
                     } else {
-                        append(LogEntry.Direction.RX, describe(p, msg), frameBytes)
+                        append(LogEntry.Direction.RX, describe(p, msg), redactedForLog(frameBytes))
                     }
                     apply(msg)
                     val w = waiters.firstOrNull { it.match(msg) }
@@ -1576,6 +1763,29 @@ class BudsSession(
         append(LogEntry.Direction.INFO, "Disconnected")
         for (w in waiters.toList()) w.result.completeExceptionally(BudsError.NotConnected)
         waiters.clear()
+    }
+
+    /**
+     * Frame bytes safe for the session log / packet export: a private NVKEY
+     * write (TX, incl. relayed to the partner) keeps only header + key, never
+     * the value — so a serial being written is not logged in full. A masked
+     * NVKEY reply (RX, [maskReply]) keeps only its header. Everything else is
+     * logged unchanged.
+     */
+    internal fun redactedForLog(frame: ByteArray, maskReply: Boolean = false): ByteArray {
+        val p = RaceFrame.decodeOrNull(frame) ?: return frame
+        if (maskReply && p.id == RaceID.NVKEY_READ) return frame.copyOf(minOf(8, frame.size))
+        if (p.id == RaceID.NVKEY_WRITE && p.payload.size >= 2 && p.payload.u16(0) in PRIVATE_NVKEYS)
+            return frame.copyOf(minOf(8, frame.size)) // header + key only
+        if (p.id == RaceID.RELAY && p.payload.size > 2) {
+            val inner = RaceFrame.decodeOrNullAt(p.payload, 2) ?: return frame
+            if (maskReply && inner.id == RaceID.NVKEY_READ)
+                return frame.copyOf(minOf(16, frame.size)) // outer header + addr + inner header + length
+            if (inner.id == RaceID.NVKEY_WRITE && inner.payload.size >= 2 &&
+                inner.payload.u16(0) in PRIVATE_NVKEYS)
+                return frame.copyOf(minOf(16, frame.size)) // outer header + addr + inner header + key
+        }
+        return frame
     }
 
     private fun append(dir: LogEntry.Direction, text: String, bytes: ByteArray? = null) {

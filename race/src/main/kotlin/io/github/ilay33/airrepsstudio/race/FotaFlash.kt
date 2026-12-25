@@ -166,6 +166,11 @@ class FotaFlash(
                     "Your earbuds run ${deviceFirmware ?: "unknown"}, so this build is not confirmed for them. Nothing was written."
             }
         }
+        require(!FirmwareCatalog.updateWipesSounds(pkg.targetProject) &&
+            !FirmwareCatalog.updateWipesSounds(FirmwareFileVerify.extractProjectCode(deviceFirmware))) {
+            FirmwareCatalog.soundWipingReason(pkg.targetProject
+                ?: FirmwareFileVerify.extractProjectCode(deviceFirmware))
+        }
         require(pkg.isAB1571Compatible) {
             "Target chip mismatch: package is for \"${pkg.targetChip ?: "unknown"}\", expected AB1571*."
         }

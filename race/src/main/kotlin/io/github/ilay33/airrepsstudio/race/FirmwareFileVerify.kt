@@ -50,9 +50,11 @@ object FirmwareFileVerify {
             val major = dotted.groupValues[1]
             val projNum = dotted.groupValues[3]
             if (projNum == "1") return "F01"
-            if (major == "152" || projNum == "20" || projNum == "22" || projNum == "230" ||
-                (projNum == "25" && (major == "31" || major == "310"))
-            ) return "H$projNum"
+            // Number alone does not tell (Studio v1.21.2): 152.6.230.x is a Max
+            // (H230), 130.6.230.x are small earbuds (S230); a Max package would
+            // destroy them. Same for 20/22/23: only 152.x is a Max.
+            if (major == "152" || (projNum == "25" && (major == "31" || major == "310"))
+            ) return "H$projNum" 
             return "S$projNum"
         }
         return null

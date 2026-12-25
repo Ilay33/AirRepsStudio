@@ -644,7 +644,11 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
             Spacer(Modifier.height(10.dp))
             Text(stringResource(R.string.panel_dsp_gain_title), color = StudioDesign.text, fontSize = 14.sp)
             Text(stringResource(R.string.panel_dsp_gain_desc), color = StudioDesign.secondary, fontSize = 12.sp)
-            ancGain?.let { g ->
+            run {
+                // Always show sliders: a failed/slow gain read must not hide the section.
+                val g = ancGain ?: io.github.ilay33.airrepsstudio.race.DspControls.AncGain(0, 0)
+                if (ancGain == null) Text(stringResource(R.string.panel_dsp_gain_loading),
+                    color = StudioDesign.secondary, fontSize = 12.sp)
                 var anc by remember(g) { mutableStateOf(g.ancCentiDb / 50) }
                 var pt by remember(g) { mutableStateOf(g.passthruCentiDb / 50) }
                 DspStepSlider(stringResource(R.string.panel_dsp_trans_gain), pt, -12..12,
@@ -973,6 +977,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue("Build", it) }
             StudioIdentityValue("Serial number", "Unavailable from verified Android driver")
         }
+        SetupGuidePanel(model, connection)
         StudioIdentityPanel(stringResource(R.string.panel_bt_name)) {
             var newName by remember(connectedName) { mutableStateOf(connectedName ?: "") }
             var renameBusy by remember { mutableStateOf(false) }
@@ -1215,7 +1220,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     val activeModel = selectedModel ?: if (deviceProject != null) "My earbuds" else "All"
     val activeProjects = models.firstOrNull { it.first == activeModel }?.second.orEmpty()
     val names = remember(catalogNames, activeModel, activeProjects) {
-        catalogNames.filter { !FirmwareCatalog.isWithheld(it) }.filter { name ->
+        catalogNames.filter { !FirmwareCatalog.isWithheld(it) && !FirmwareCatalog.isSuperseded(it) }.filter { name ->
             when {
                 activeModel == "All" -> true
                 activeModel == "Pro 2 HR" -> name.startsWith("HR")
@@ -1368,8 +1373,21 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         Text(stringResource(R.string.panel_max_dual_cup), color = Color(0xFFF2555A),
             fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
     }
+    val soundWiping = report?.takeIf {
+        FirmwareCatalog.updateWipesSounds(it.packageProject) ||
+            FirmwareCatalog.updateWipesSounds(it.deviceProject)
+    }
+    if (soundWiping != null) {
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.panel_sound_wiping_blocked,
+            soundWiping.packageProject ?: soundWiping.deviceProject ?: ""),
+            color = Color(0xFFF2555A), fontSize = 13.sp, lineHeight = 18.sp,
+            fontWeight = FontWeight.SemiBold)
+    }
     val installable = report?.takeIf {
-        it.verdict == FirmwareFileVerify.Verdict.MATCH &&
+        !FirmwareCatalog.updateWipesSounds(it.packageProject) &&
+            !FirmwareCatalog.updateWipesSounds(it.deviceProject) &&
+            it.verdict == FirmwareFileVerify.Verdict.MATCH &&
             it.packageProject != MaxPreflight.DUAL_CUP_PROJECT &&
             it.deviceProject != MaxPreflight.DUAL_CUP_PROJECT &&
             (!FirmwareCatalog.isTester(it.fileName) || FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware))

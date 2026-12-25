@@ -56,6 +56,9 @@ object FirmwareCatalog {
         "V310.1.605.27_ultra_chimes_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
         "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin",
+        "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin",
+        "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin",
+        "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
         "huilian_a10_stock.up",
         "huilian_a10_ultra_chimes.up",
         "huilian_a6pro_stock.up",
@@ -86,6 +89,29 @@ object FirmwareCatalog {
         "3bd6bce5eddcb6494722b7fadd6fdedf0e4d78af27cede6b9d5538d6fd2e3850",
     )
     fun isWithheld(name: String): Boolean = name in withheldFiles
+
+    /** Tester builds a newer test build replaced (Studio supersededBy, v1.22.0):
+     * not listed, still tester-gated by header SHA as a local file. S705 v1.8T2
+     * is retained; v1.7.0 stays recommended for S705 and S865. */
+    val supersededFiles: Set<String> = setOf(
+        "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
+        "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin",
+        "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin",
+        "V310.1.865.10_ultra_v1.8T2_TEST2_fota.bin",
+        "V310.1.865.10_ultra_v1.8T3_TEST3_fota.bin",
+    )
+    fun isSuperseded(name: String): Boolean = name in supersededFiles
+
+    /** 2 MB AB1562F/U/A projects (Studio updateWipesSounds, v1.21.1): installing
+     * erases chimes for good; install refused, update check still shows. */
+    val soundWipingProjects: Set<String> = setOf(
+        "S25", "S30", "S32", "S52", "S230", "S400", "S410")
+    fun updateWipesSounds(project: String?): Boolean =
+        project?.trim()?.uppercase() in soundWipingProjects
+    fun soundWipingReason(project: String?): String =
+        "Installing a " + (project?.uppercase() ?: "") +
+            " package erases the sounds on these earbuds, and the app cannot " +
+            "put them back yet. Nothing was written."
     fun isWithheldHeaderSha(sha256: String?): Boolean =
         sha256 != null && withheldHeaderShas.any { it.equals(sha256, ignoreCase = true) }
 
@@ -98,7 +124,7 @@ object FirmwareCatalog {
     /** [names] without withheld builds, memoized by list identity. */
     fun visiblePackages(names: List<String>): List<String> {
         visibleCache?.let { (input, output) -> if (input === names) return output }
-        val output = names.filter { !isWithheld(it) }
+        val output = names.filter { !isWithheld(it) && !isSuperseded(it) }
         visibleCache = names to output
         return output
     }
@@ -121,6 +147,13 @@ object FirmwareCatalog {
     val testerFromVersions: Map<String, List<String>> = mapOf(
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin" to listOf("310.1.705.59"),
         "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin" to listOf("310.1.865.10"),
+        "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.865.10_ultra_v1.8T2_TEST2_fota.bin" to listOf("310.1.865.10"),
+        "V310.1.865.10_ultra_v1.8T3_TEST3_fota.bin" to listOf("310.1.865.10"),
+        "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin" to listOf("310.1.865.10"),
+        "H23_V152.6.23.50_ios27_tester_fota.bin" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "V310.1.605.27_ultra_chimes_TEST1_fota.bin" to listOf("310.1.605.27"),
         "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin" to listOf("152.6.20.126"),
         "H20_V152.6.20.125_ultra_name_ios27_TEST1_fota.bin" to listOf("152.6.20.125"),
@@ -139,6 +172,13 @@ object FirmwareCatalog {
     val testerHeaderShas: Map<String, List<String>> = mapOf(
         "024bcc9d01ffc6c06d8424b3b3bd31a81b1615c3190000b96c100240bc983a44" to listOf("310.1.705.59"),
         "788f82d29a00b65fb585c2f7f0fade5b8bc1e2a96d990b59c88fbc7d5173b926" to listOf("310.1.865.10"),
+        "ffee981ea4ca5f32196e9d5ba049a6d7c116f67c3f16e52d0eafb731728b25c8" to listOf("310.1.705.59"),
+        "a05d9d6027802330bb74b77ac5c634fedff375f10ebeab7cd889eb88f9c5ea90" to listOf("310.1.705.59"),
+        "fe1ad86cd0f80b024c882ba10ab523166d7b990e516406d5b414642ad48eb9ca" to listOf("310.1.705.59"),
+        "9272d64f6100280ea36b8e7a2388e3bac035fb641ab146a8cef4349a2fa475c1" to listOf("310.1.865.10"),
+        "06051d7419b27533b9c6c20092104f5cce02073b36ede348df4c167ff714f89d" to listOf("310.1.865.10"),
+        "780a6ffc18caa71ad6ecb4ae6a436c24434750ec19edcc1da46292e762edd372" to listOf("310.1.865.10"),
+        "52235baa816f14d0df83137d6d2266169d079c6c71d1712eb0d70b99eeb005cd" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "632a20df730c561174b6da8e17eacabbf2bf4254ab5efcb00f8f6eb68df0d682" to listOf("310.1.605.27"),
         "9e088ab175442829ee215a0baaf5a19da0afe83033af2f4e9cc707ba2343caf4" to listOf("152.6.20.126"),
         "b636333389bbe572702c452fad3d33bdeda4a3edcd53da0b29ff6bf04285cc1a" to listOf("152.6.20.125"),
@@ -161,7 +201,8 @@ object FirmwareCatalog {
     val maxUnrecoverableFiles: Set<String> = setOf(
         "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin",
         "H20_V152.6.20.125_ultra_name_ios27_TEST1_fota.bin",
-        "H22_V152.6.22.131_ios27_TEST1_fota.bin")
+        "H22_V152.6.22.131_ios27_TEST1_fota.bin",
+        "H23_V152.6.23.50_ios27_tester_fota.bin")
     fun maxWarning(name: String): String? = if (name in maxUnrecoverableFiles)
         "⚠ Experimental Max tester build. A Max can't be recovered from a failed flash — only test it if you can accept that." else null
 
@@ -170,7 +211,8 @@ object FirmwareCatalog {
         FirmwareFileVerify.extractProjectCode(name) in setOf("H20", "H230", "H23", "H25") ||
             name.startsWith("H20_") || name.startsWith("H230_") || name.startsWith("H23_") || name.startsWith("H25_")
     fun isTester(name: String): Boolean = name !in confirmedTestFiles &&
-        (name in testerFromVersions || "TEST1" in name || name.contains("tester", ignoreCase = true))
+        (name in testerFromVersions || Regex("TEST\\d").containsMatchIn(name) ||
+            name.contains("tester", ignoreCase = true))
 
     /** True when [deviceFirmware] already runs a base version this tester build is confirmed from. */
     fun testerAllowed(name: String, deviceFirmware: String?): Boolean {

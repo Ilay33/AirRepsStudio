@@ -58,7 +58,13 @@ class FirmwareFileVerifyTest {
         val visible = FirmwareCatalog.visiblePackages(names)
         assertSame(visible, FirmwareCatalog.visiblePackages(names))
         assertTrue(visible.none { FirmwareCatalog.isWithheld(it) })
-        assertEquals(names.size - FirmwareCatalog.withheldFiles.count { it in names }, visible.size)
+        assertTrue(visible.none { FirmwareCatalog.isSuperseded(it) })
+        assertEquals(
+            names.size -
+                FirmwareCatalog.withheldFiles.count { it in names } -
+                FirmwareCatalog.supersededFiles.count { it in names },
+            visible.size,
+        )
         assertSame(FirmwareCatalog.visibleByProject(names), FirmwareCatalog.visibleByProject(names))
     }
 

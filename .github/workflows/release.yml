@@ -33,25 +33,45 @@ jobs:
           body: |
             Built by Ilay33.
 
-            - Studio v1.19.0 sync: tester builds, Conversation Awareness event, iPhone identity for Pro 2 V5.3 TB
-            - Controls parity: Pro DSP gain/latency/ear-fit, chime volume, Auto-switch L/R, multipoint setup
-            - SoundCheck, QC card + PNG share, earbud settings backup/restore, interrupted firmware update resume
-            - Experimental Huilian/HR/Bluetrum controls and Max flashing, Hebrew for new panels, optimization
-            - Find My Buds in Controls (Ring / Stop, exact verified frame)
-            - Models drawer in Firmware (all models by chipset, capabilities, package counts)
-            - Settings backup export/import in Advanced
-            - EQ editor full glass pass, Controls scroll clearance
-            - Better head-tracking icons (Off / Fixed / Head Tracked), labels under the bubble like Listening Mode
-            - Share EQ: AirReps Studio branding and icon, outlined icons, teal/glass buttons
-            - Tab subtitle spacing, New EQ glass style
-            - Updater checksum file included in releases
-            - Kyant0 Liquid Glass tab bar, toggles and sliders
-            - Bluetooth name change in Identity (both buds, read-back verified)
-            - Controls / EQ / Identity / Firmware / Advanced, iOS Liquid Glass style
-            - Separate L / R / Case battery, Listening Mode, gestures, Game mode
-            - Single EQ area with presets, editor and Sound Check Lab
-            - Firmware tab: live Studio catalog, model picker, download-on-demand + verify, safeguarded flashing (held/tester builds follow Studio's target checks)
+            **Synced with AirReps Studio v1.22.0, plus new Lab tools and a DSP fix.**
 
-            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is implemented with safeguards but not yet hardware-verified.
+            The Firmware tab now lists the new ULTRA v1.8.0 test builds: **Test 4 for Pro 2 V5.3 TB** (Test 2 stays listed as a rollback option) and **Test 5 for Pro 3 V7 TB**. They bring the Apple TV volume and Voice Memos / Messages recording fixes from upstream. They are test builds, checked in an emulator upstream and not yet run on real earbuds there, so they stay gated to confirmed base versions. **ULTRA v1.7.0 is still the recommended version** for both models.
+
+            ### Firmware safety
+
+            - **2 MB models are protected.** Installing is now blocked on S25, S30, S32, S52, S230, S400 and S410, where an update would erase the stored chimes and sounds. The catalog and update check still show what is available, and the app says why it will not install.
+            - **S230 and H230 can no longer be mixed up.** Small earbuds (`130.6.230.x`) are no longer identified as AirPods Max (`152.6.230.x`), so a Max file cannot pass the wrong-file check for them.
+            - **AirPods Max H23 iOS 27 build** is gated to confirmed base versions, like the other tester builds.
+
+            ### New in this release
+
+            - **Identity write in Lab (experimental).** Serial, model and related records can be written from Advanced → Lab, behind a typed acknowledgement, a backup of the current values, read-before-write and read-back verification on both buds. Factory calibration and private keys stay refused, and serials are masked in the packet log.
+            - **Report a problem.** Advanced → Report builds a summary (model, chip, firmware, battery, listening mode, QC — no serial, MAC or device name), shows the exact payload, and sends only after you confirm.
+            - **EQ match chips.** Presets, custom EQs, slots, Gallery tiles and Share import previews show how close their curve is to the current one, as a percentage.
+            - **Lab packet console and custom dump.** The console only sends frames the existing guard already allows; writes need the same typed acknowledgement as identity write. Custom dump is read-only.
+            - **SetupGuide in Identity.** A capability checklist and setup steps for the connected model, collapsed by default.
+
+            ### Fixed
+
+            - **Pro DSP gain sliders no longer vanish.** A transient read failure used to hide the ANC & Transparency Gain Trim section until Refresh succeeded. The sliders now always show, keep their last values, and the read retries once.
+
+            ### Also included
+
+            - Studio v1.19.0 sync: tester builds, Conversation Awareness event, iPhone identity check and Apple-mode repair for Pro 2 V5.3 TB
+            - Controls parity with the site: Pro DSP gain trim, A2DP latency tuner, ear tip fit test, ambient/wind read, chime volume, Auto-switch L/R, multipoint setup, press and in-ear sensitivity sliders
+            - SoundCheck, QC card with PNG share, earbud settings backup/restore with post-flash restore, interrupted firmware update resume
+            - Experimental Huilian / HR / Bluetrum controls and Max flashing, each behind confirmation and model checks
+            - Find My Buds in Controls (Ring / Stop), Models drawer in Firmware, Settings backup export/import in Advanced
+            - EQ editor full glass pass, Share EQ branding and outlined icons
+            - Better head-tracking icons (Off / Fixed / Head Tracked), labels under the bubble like Listening Mode
+            - Kyant0 Liquid Glass tab bar, toggles and sliders; Controls / EQ / Identity / Firmware / Advanced in iOS Liquid Glass style
+            - Separate L / R / Case battery, Listening Mode, gestures, Game mode, Bluetooth name change in Identity (both buds, read-back verified)
+            - Single EQ area with presets, editor and Sound Check Lab
+            - Firmware tab: live Studio catalog, model picker, download-on-demand with verification, safeguarded flashing — held and tester builds follow Studio's target checks
+            - Updater checksum file (`SHA256SUMS.txt`) included in releases
+
+            ### Please note
+
+            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is implemented with safeguards but not yet hardware-verified, and the experimental family controls and identity write have not been verified on real Huilian, HR or Max hardware. Test firmware builds reset the earbuds' name and settings to defaults; pairing stays. To go back, flash ULTRA v1.7.0.
 
             Credits: AirReps Studio (MIT), FlyEQ (GPL-3.0), AirReps-iOS (GPL-3.0). Licensed GPL-3.0.
