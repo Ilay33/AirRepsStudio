@@ -39,7 +39,7 @@ object LabPacketConsole {
         val privateKey: Int?,
     ) {
         /** Typed acknowledgement a write needs, mirroring the identity write's `WRITE FB01`. */
-        val ackText: String get() = "WRITE %04X".format(packet.id)
+        val ackText: String get() = "WRITE " + hexUpper(packet.id, 4)
         val maskedHex: String get() = maskedHex(frame)
         val describe: String get() = BudsSession.describe(packet)
     }
@@ -52,15 +52,48 @@ object LabPacketConsole {
     fun parse(input: String): ParseResult {
         val trimmed = input.trim()
         if (trimmed.isEmpty()) return ParseResult.Err(ParseError.EMPTY)
-        val withoutPrefix = trimmed.replace(Regex("(?i)0x"), "")
-        if (withoutPrefix.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' &&
-                it != ' ' && it != ',' && it != ':' && it != '\t' && it != '\n' && it != '\r' }
-        ) return ParseResult.Err(ParseError.INVALID_CHARACTERS)
-        val digits = withoutPrefix.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
-        if (digits.isEmpty()) return ParseResult.Err(ParseError.EMPTY)
-        if (digits.length % 2 != 0) return ParseResult.Err(ParseError.ODD_HEX)
-        if (digits.length / 2 > MAX_FRAME_BYTES) return ParseResult.Err(ParseError.TOO_LARGE)
-        val frame = hexBytes(digits) ?: return ParseResult.Err(ParseError.INVALID_CHARACTERS)
+        // One pass instead of Regex replace + filter + hexBytes re-scan.
+        // Skipping "0x"/"0X" left-to-right is exactly what the old
+        // replace(Regex("(?i)0x"), "") did (no re-scan of joined text), and
+        // the error precedence is unchanged: invalid characters anywhere
+        // beat empty/odd/too-large, so the scan always runs to the end.
+        var nibbles = 0
+        var invalid = false
+        val out = ByteArray(minOf(trimmed.length / 2, MAX_FRAME_BYTES))
+        var at = 0
+        var high = -1
+        var i = 0
+        while (i < trimmed.length) {
+            val c = trimmed[i]
+            if (c == '0' && i + 1 < trimmed.length && (trimmed[i + 1] == 'x' || trimmed[i + 1] == 'X')) {
+                i += 2
+                continue
+            }
+            val v = when (c) {
+                in '0'..'9' -> c - '0'
+                in 'a'..'f' -> c - 'a' + 10
+                in 'A'..'F' -> c - 'A' + 10
+                ' ', ',', ':', '\t', '\n', '\r' -> -2
+                else -> -1
+            }
+            when {
+                v >= 0 -> {
+                    nibbles++
+                    if (high < 0) high = v else {
+                        if (at < out.size) out[at] = ((high shl 4) or v).toByte()
+                        at++
+                        high = -1
+                    }
+                }
+                v == -1 -> invalid = true
+            }
+            i++
+        }
+        if (invalid) return ParseResult.Err(ParseError.INVALID_CHARACTERS)
+        if (nibbles == 0) return ParseResult.Err(ParseError.EMPTY)
+        if (nibbles % 2 != 0) return ParseResult.Err(ParseError.ODD_HEX)
+        if (nibbles / 2 > MAX_FRAME_BYTES) return ParseResult.Err(ParseError.TOO_LARGE)
+        val frame = if (at == out.size) out else out.copyOf(at)
         val packet = RaceFrame.decodeOrNull(frame) ?: return ParseResult.Err(ParseError.NOT_A_FRAME)
         if (packet.type != RaceType.COMMAND) return ParseResult.Err(ParseError.NOT_COMMAND)
         return ParseResult.Ok(parsed(frame, packet))
@@ -92,20 +125,20 @@ object LabPacketConsole {
         val read = when (p.id) {
             RaceID.TARGETS, RaceID.AUDIO_LINK, RaceID.BUILD_INFO -> d.isEmpty()
             RaceID.NVKEY_READ -> d.size == 4
-            RaceID.MMI_CONFIG_GET -> d.size == 2 && d.u16(0) in setOf(0, 1, 2, 12)
+            RaceID.MMI_CONFIG_GET -> d.size == 2 && (d.u16(0) <= 2 || d.u16(0) == 12)
             RaceID.EQ_CURRENT -> TransparencyGain.isReadPayload(d) ||
                 (d.size == 2 && d.u8(0) == 0 && d.u8(1) == 0)
             RaceID.VENDOR -> d.isNotEmpty() &&
                 ((d.u8(0) == VendorSub.SETTINGS && d.size == 1) ||
                     (d.u8(0) == VendorSub.INFO && d.size == 7))
-            DspControls.ENV_ID -> d.size == 1 && d.u8(0) in setOf(2, 3)
+            DspControls.ENV_ID -> d.size == 1 && (d.u8(0) == 2 || d.u8(0) == 3)
             0x0403 -> d.size == 6 && d.u8(0) == 0 && d.u8(1) == 1 // Lab flash page read
-            0x0431, 0x0433 -> d.size == 10 && d.u8(1) in setOf(0, 1) // partition hash/status read
-            0x1C14 -> d.contentEquals(bytesOf(0)) // FOTA query partition
-            0x1C00 -> d.contentEquals(bytesOf(1, 0xFF, 0)) // Max FOTA query partition
+            0x0431, 0x0433 -> d.size == 10 && d.u8(1) <= 1 // partition hash/status read
+            0x1C14 -> d.size == 1 && d.u8(0) == 0 // FOTA query partition
+            0x1C00 -> d.size == 3 && d.u8(0) == 1 && d.u8(1) == 0xFF && d.u8(2) == 0 // Max FOTA query partition
             RaceID.RELAY -> {
-                val inner = if (d.size > 2) RaceFrame.decodeOrNullAt(d, 2) else null
-                inner != null && inner.id == RaceID.NVKEY_READ && inner.payload.size == 4
+                // Inner frame header only; its payload would be d.size - 8.
+                d.size > 2 && RaceFrame.completeFrameIdAt(d, 2) == RaceID.NVKEY_READ && d.size - 8 == 4
             }
             else -> false
         }
@@ -113,13 +146,38 @@ object LabPacketConsole {
     }
 
     /** Private NVKEY read/written by [p] (relayed frames included), else null. */
-    fun privateKey(p: RacePacket): Int? {
-        val d = p.payload
-        return when (p.id) {
-            RaceID.NVKEY_READ, RaceID.NVKEY_WRITE ->
-                if (d.size >= 2 && d.u16(0) in BudsSession.PRIVATE_NVKEYS) d.u16(0) else null
-            RaceID.RELAY -> if (d.size > 2) RaceFrame.decodeOrNullAt(d, 2)?.let { privateKey(it) } else null
-            else -> null
+    fun privateKey(p: RacePacket): Int? = privateKeyAt(p.id, p.payload, 0, p.payload.size)
+
+    /**
+     * [privateKey] over a payload window `[start, start + size)` of [d],
+     * walking relay layers by offset instead of decoding (copying) each
+     * inner frame.
+     */
+    private fun privateKeyAt(id: Int, d: ByteArray, start: Int, size: Int): Int? {
+        var packetId = id
+        var at = start
+        var payloadSize = size
+        while (true) {
+            when (packetId) {
+                RaceID.NVKEY_READ, RaceID.NVKEY_WRITE ->
+                    return if (payloadSize >= 2 && d.u16(at) in BudsSession.PRIVATE_NVKEYS) d.u16(at) else null
+                RaceID.RELAY -> {
+                    if (payloadSize <= 2) return null
+                    // Inner frame occupies [at + 2, at + payloadSize); validate
+                    // it in place exactly like decodeOrNullAt on that window.
+                    val innerAt = at + 2
+                    val innerSize = payloadSize - 2
+                    if (innerSize < RaceFrame.HEADER_SIZE) return null
+                    if (d.u8(innerAt) != RaceFrame.START && d.u8(innerAt) != RaceFrame.START_FOTA) return null
+                    if (RaceType.of(d.u8(innerAt + 1)) == null) return null
+                    val len = d.u16(innerAt + 2)
+                    if (len < 2 || innerSize != 4 + len) return null
+                    packetId = d.u16(innerAt + 4)
+                    at = innerAt + RaceFrame.HEADER_SIZE
+                    payloadSize = innerSize - RaceFrame.HEADER_SIZE
+                }
+                else -> return null
+            }
         }
     }
 
@@ -127,28 +185,33 @@ object LabPacketConsole {
         if (privateKey(p) == null) return false
         if (p.id == RaceID.NVKEY_READ) return true
         if (p.id == RaceID.RELAY && p.payload.size > 2) {
-            return RaceFrame.decodeOrNullAt(p.payload, 2)?.id == RaceID.NVKEY_READ
+            return RaceFrame.completeFrameIdAt(p.payload, 2) == RaceID.NVKEY_READ
         }
         return false
     }
 
     /** Frame hex safe to show/log: a private NVKEY write keeps header + key only. */
     fun maskedHex(frame: ByteArray): String {
-        val p = RaceFrame.decodeOrNull(frame) ?: return "…"
-        if (privateKey(p) == null) return frame.hex()
-        return when (p.id) {
-            RaceID.NVKEY_WRITE -> frame.copyOf(minOf(8, frame.size)).hex() +
-                " … (${maxOf(0, p.payload.size - 2)} bytes hidden)"
-            RaceID.RELAY -> frame.copyOf(minOf(16, frame.size)).hex() + " … (value hidden)"
+        // Header-only parse: decodeOrNull would copy the whole payload just
+        // to decide how much of it to hide.
+        val id = RaceFrame.completeFrameIdAt(frame, 0) ?: return "…"
+        if (privateKeyAt(id, frame, RaceFrame.HEADER_SIZE, frame.size - RaceFrame.HEADER_SIZE) == null) {
+            return frame.hex()
+        }
+        return when (id) {
+            RaceID.NVKEY_WRITE -> frame.hexFirst(minOf(8, frame.size)) +
+                " … (${maxOf(0, frame.size - RaceFrame.HEADER_SIZE - 2)} bytes hidden)"
+            RaceID.RELAY -> frame.hexFirst(minOf(16, frame.size)) + " … (value hidden)"
             else -> frame.hex() // a private read request carries only the key
         }
     }
 
     /** Response hex safe to show: a private NVKEY read answer keeps its header only. */
     fun maskedResponseHex(request: RacePacket, response: RacePacket): String {
-        if (!isPrivateRead(request)) return response.bytes.hex()
+        val bytes = response.bytes // encode once, not once per use
+        if (!isPrivateRead(request)) return bytes.hex()
         val keep = if (request.id == RaceID.RELAY) 16 else 8
-        return response.bytes.copyOf(minOf(keep, response.bytes.size)).hex() +
+        return bytes.hexFirst(minOf(keep, bytes.size)) +
             " … (${response.payload.size} bytes hidden)"
     }
 }
@@ -176,11 +239,27 @@ object LabCustomDump {
 
     /** Hex address/length (`0x…` or plain hex, up to 8 digits), null when invalid. */
     fun parseHex(text: String): Long? {
-        val clean = text.trim().removePrefix("0x").removePrefix("0X")
-            .replace("_", "").replace(" ", "")
-        if (clean.isEmpty() || clean.length > 8) return null
-        if (clean.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) return null
-        return clean.toLongOrNull(16)
+        // Same acceptance as trim + strip "0x" then "0X" + drop '_'/' ' +
+        // 1..8 hex digits, in one pass with no intermediate strings.
+        val trimmed = text.trim()
+        var i = 0
+        if (trimmed.startsWith("0x")) i = 2
+        if (trimmed.startsWith("0X", i)) i += 2
+        var digits = 0
+        var value = 0L
+        while (i < trimmed.length) {
+            val c = trimmed[i++]
+            if (c == '_' || c == ' ') continue
+            val v = when (c) {
+                in '0'..'9' -> c - '0'
+                in 'a'..'f' -> c - 'a' + 10
+                in 'A'..'F' -> c - 'A' + 10
+                else -> return null
+            }
+            if (++digits > 8) return null
+            value = (value shl 4) or v.toLong()
+        }
+        return if (digits == 0) null else value
     }
 
     /** Null when [start]/[length] may be dumped, else why not. */

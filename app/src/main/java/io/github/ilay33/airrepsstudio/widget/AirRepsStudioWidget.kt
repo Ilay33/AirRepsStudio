@@ -6,7 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -247,7 +247,7 @@ private fun window(state: WidgetSnapshot): List<Pair<String, String>> {
 /** A tap that runs a [BudsActionService] action (a distinct URI per button, so the system keeps them apart). */
 private fun service(context: Context, action: String, key: String, extras: Intent.() -> Unit): Action =
     actionStartService(
-        BudsActionService.intent(context, action).setData(Uri.parse("studio-widget://$action/$key")).apply(extras),
+        BudsActionService.intent(context, action).setData("studio-widget://$action/$key".toUri()).apply(extras),
         isForegroundService = true,
     )
 

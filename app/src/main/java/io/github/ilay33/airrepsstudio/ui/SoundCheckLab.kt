@@ -35,7 +35,7 @@ import androidx.compose.material.icons.rounded.NoiseControlOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -271,7 +271,7 @@ fun SoundCheckLabScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { setVolume(if (muted) lastAudible else 0f) }) {
                             Icon(
-                                if (muted) Icons.Rounded.NoiseControlOff else Icons.Rounded.VolumeUp,
+                                if (muted) Icons.Rounded.NoiseControlOff else Icons.AutoMirrored.Rounded.VolumeUp,
                                 stringResource(
                                     if (muted) R.string.panel_sound_unmute else R.string.panel_sound_mute,
                                 ),

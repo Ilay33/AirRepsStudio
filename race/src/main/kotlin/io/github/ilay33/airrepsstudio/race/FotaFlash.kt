@@ -161,7 +161,7 @@ class FotaFlash(
             "This build is held back by AirReps Studio pending hardware confirmation and is not flashable. Nothing was written."
         }
         FirmwareCatalog.testerHeaderShas[pkg.headerSha256.lowercase()]?.let { from ->
-            require(deviceFirmware != null && from.any { deviceFirmware.contains(it) }) {
+            require(FirmwareCatalog.testerBaseMatches(from, deviceFirmware)) {
                 "Tester build: only for earbuds already running ${from.joinToString(" / ")}. " +
                     "Your earbuds run ${deviceFirmware ?: "unknown"}, so this build is not confirmed for them. Nothing was written."
             }

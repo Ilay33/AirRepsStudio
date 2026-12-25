@@ -24,9 +24,12 @@ import androidx.core.graphics.drawable.toBitmap
 /** A music app installed on this phone, for Find my sound: it needs music playing, so it offers a way there. */
 class MusicApp(val name: String, val packageName: String, val icon: ImageBitmap?) {
     fun open(context: Context) {
-        context.packageManager.getLaunchIntentForPackage(packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ?.let(context::startActivity)
+        // The app may have been uninstalled since the list was built.
+        runCatching {
+            context.packageManager.getLaunchIntentForPackage(packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ?.let(context::startActivity)
+        }
     }
 
     companion object {

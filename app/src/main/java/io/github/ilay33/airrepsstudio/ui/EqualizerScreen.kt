@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.Earbuds
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
@@ -55,11 +54,6 @@ import io.github.ilay33.airrepsstudio.race.AirohaPEQ
 import io.github.ilay33.airrepsstudio.race.CustomEQ
 import io.github.ilay33.airrepsstudio.race.CustomSlotContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +83,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -106,7 +99,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -212,7 +204,9 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                         }
                     }
                 }
-                item {
+                // Keyed like its neighbours: unkeyed items are identified by index, so the
+                // conditional old-tuning item above would shift this section's row state.
+                item(key = "stock") {
                     Section(stringResource(R.string.section_stock_eq)) {
                         Column(Modifier.padding(vertical = 4.dp)) {
                             AppModel.availablePresets(buds).forEach { preset ->
@@ -232,7 +226,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                         }
                     }
                 }
-                item {
+                item(key = "stock-footer") {
                     Text(stringResource(R.string.stock_eq_footer), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                 }
@@ -335,7 +329,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                 item(key = "gallery") {
                     Section(null) { io.github.ilay33.airrepsstudio.ui.share.GalleryEntryRow(onGallery) }
                 }
-                if (appOnly.isNotEmpty()) item {
+                if (appOnly.isNotEmpty()) item(key = "custom-footer") {
                     Text(stringResource(R.string.custom_footer), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                 }
@@ -574,6 +568,11 @@ internal fun MiniCurve(response: List<Double>, color: Color, centered: Boolean, 
         response.map { (it - mean).coerceIn(-10.0, 10.0) }
     }
     Canvas(modifier.width(width).height(height)) {
+        // db.lastIndex is 0 for a single point, which would put NaN into the path.
+        if (db.size < 2) {
+            drawLine(color.copy(alpha = 0.25f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.dp.toPx())
+            return@Canvas
+        }
         val path = Path()
         db.forEachIndexed { i, v ->
             val p = Offset(size.width * i / db.lastIndex, (size.height / 2 - v / 10 * size.height / 2).toFloat())

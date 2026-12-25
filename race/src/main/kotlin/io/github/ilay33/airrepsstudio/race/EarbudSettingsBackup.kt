@@ -43,7 +43,9 @@ data class EarbudSettingsBackup(
     val a2dpLatency: DspControls.A2dpLatency? = null,
 ) {
     val itemCount: Int
-        get() = options.size + listOfNotNull(noiseControl, eqPreset, chimeLevel, ancGain, a2dpLatency).size
+        get() = options.size + (if (noiseControl != null) 1 else 0) + (if (eqPreset != null) 1 else 0) +
+            (if (chimeLevel != null) 1 else 0) + (if (ancGain != null) 1 else 0) +
+            (if (a2dpLatency != null) 1 else 0)
 
     fun toJson(): String = buildJsonObject {
         put("kind", KIND)
@@ -162,6 +164,16 @@ data class EarbudSettingsBackup(
             it != BudsOption.DIGITAL_CROWN && it != BudsOption.ANC_BUTTON && it != BudsOption.MAX_COLOR
         }
 
+        // Parse tables, built once instead of per file: allowed keys per
+        // object, option lookup by backup key, the createdAt shape.
+        private val ROOT_KEYS = setOf("kind", "version", "createdAt", "device", "settings", "dsp")
+        private val DEVICE_KEYS = setOf("model", "project", "chip", "firmware")
+        private val DSP_KEYS = setOf(
+            "chimeLevel", "ancGainCentiDb", "passthruGainCentiDb", "a2dpNormalMs", "a2dpGameMs")
+        private val OPTIONS_BY_KEY: Map<String, BudsOption> = BACKED_UP_OPTIONS.associateBy { it.key }
+        private val CREATED_AT = Regex(
+            """\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?""")
+
         private fun noiseName(mode: NoiseControl): String = when (mode) {
             NoiseControl.OFF -> "off"
             NoiseControl.ANC -> "anc"
@@ -217,21 +229,21 @@ data class EarbudSettingsBackup(
             } catch (e: Exception) {
                 throw IllegalArgumentException("not a JSON object", e)
             }
-            require(root.keys.all { it in setOf("kind", "version", "createdAt", "device", "settings", "dsp") }) {
+            require(root.keys.all { it in ROOT_KEYS }) {
                 "unknown field in backup"
             }
             require(root.string("kind") == KIND) { "not an earbud settings backup" }
             require(root.int("version") == VERSION) { "unsupported backup version" }
             val createdAt = root.string("createdAt")
             require(createdAt != null && createdAt.length <= 40 &&
-                createdAt.matches(Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?"""))) {
+                createdAt.matches(CREATED_AT)) {
                 "invalid createdAt"
             }
 
             val device = root["device"]?.takeIf { it !is JsonNull }?.let {
                 try { it.jsonObject } catch (e: Exception) { throw IllegalArgumentException("invalid device", e) }
             }
-            require(device == null || device.keys.all { it in setOf("model", "project", "chip", "firmware") }) {
+            require(device == null || device.keys.all { it in DEVICE_KEYS }) {
                 "unknown device field in backup"
             }
             fun deviceString(key: String): String? {
@@ -245,7 +257,7 @@ data class EarbudSettingsBackup(
             val settings = root["settings"]?.let {
                 try { it.jsonObject } catch (e: Exception) { throw IllegalArgumentException("invalid settings", e) }
             } ?: throw IllegalArgumentException("missing settings")
-            val byKey = BACKED_UP_OPTIONS.associateBy { it.key }
+            val byKey = OPTIONS_BY_KEY
             require(settings.keys.all { it in byKey || it == "noiseControl" || it == "eqPreset" }) {
                 "unknown setting in backup"
             }
@@ -265,9 +277,7 @@ data class EarbudSettingsBackup(
             val dsp = root["dsp"]?.takeIf { it !is JsonNull }?.let {
                 try { it.jsonObject } catch (e: Exception) { throw IllegalArgumentException("invalid dsp", e) }
             }
-            require(dsp == null || dsp.keys.all {
-                it in setOf("chimeLevel", "ancGainCentiDb", "passthruGainCentiDb", "a2dpNormalMs", "a2dpGameMs")
-            }) { "unknown dsp field in backup" }
+            require(dsp == null || dsp.keys.all { it in DSP_KEYS }) { "unknown dsp field in backup" }
             val chimeLevel = dsp?.int("chimeLevel")?.also {
                 require(it in 0..MAX_CHIME_LEVEL) { "chimeLevel out of range" }
             }
@@ -310,7 +320,15 @@ data class EarbudSettingsBackup(
             val element = this[key] ?: return null
             if (element is JsonNull) throw IllegalArgumentException("invalid $key")
             val primitive = element as? JsonPrimitive ?: throw IllegalArgumentException("invalid $key")
-            require(!primitive.isString && primitive.content.matches(Regex("-?\\d+"))) { "invalid $key" }
+            // -?\d+ by hand: a Regex compile per int field bought nothing.
+            val content = primitive.content
+            var digitsAt = if (content.startsWith("-")) 1 else 0
+            var isInt = digitsAt < content.length
+            while (isInt && digitsAt < content.length) {
+                if (content[digitsAt] !in '0'..'9') isInt = false
+                digitsAt++
+            }
+            require(!primitive.isString && isInt) { "invalid $key" }
             return primitive.intOrNull ?: throw IllegalArgumentException("invalid $key")
         }
     }

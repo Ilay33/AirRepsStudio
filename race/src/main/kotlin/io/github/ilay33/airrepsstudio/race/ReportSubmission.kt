@@ -71,6 +71,8 @@ object ReportSubmission {
         Regex("""(?i)\b[0-9a-f]{2}(?:[:\-_][0-9a-f]{2}){5}\b""")
     private val serialPattern =
         Regex("""\b(?=[A-Za-z0-9]*[0-9])(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{10,18}\b""")
+    private val whitespaceRun = Regex("""\s+""")
+    private val okTrue = Regex(""""ok"\s*:\s*true""")
 
     /** Redact MAC/serial-like tokens; returns the text and how many were masked. */
     fun redact(text: String): Pair<String, Int> {
@@ -89,7 +91,7 @@ object ReportSubmission {
     ): JsonObject {
         require(validate(category, description, contact) == null) { "invalid report" }
         val (cleanDescription, masked) = redact(description.trim())
-        val cleanContact = redact(contact.replace(Regex("""\s+"""), " ").trim()).first
+        val cleanContact = redact(contact.replace(whitespaceRun, " ").trim()).first
         val hasDevice = summary.chip != null || summary.model != null || summary.firmware != null
         return buildJsonObject {
             put("schema", SCHEMA)
@@ -215,7 +217,7 @@ object ReportSubmission {
             }.getOrDefault("")
             val id = REPORT_ID.find(text)?.value
             when {
-                status in 200..299 && id != null && Regex("""\"ok\"\s*:\s*true""").containsMatchIn(text) -> Result.Sent(id)
+                status in 200..299 && id != null && okTrue.containsMatchIn(text) -> Result.Sent(id)
                 status == 429 -> Result.Failed(Failure.RATE_LIMITED, status)
                 status == 413 -> Result.Failed(Failure.TOO_LARGE, status)
                 status >= 500 || status in 200..299 -> Result.Failed(Failure.SERVER, status)

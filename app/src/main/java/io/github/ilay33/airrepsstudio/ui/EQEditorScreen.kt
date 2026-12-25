@@ -68,7 +68,6 @@ import io.github.ilay33.airrepsstudio.race.AirohaPEQ
 import io.github.ilay33.airrepsstudio.race.BandText
 import io.github.ilay33.airrepsstudio.race.CustomEQ
 import io.github.ilay33.airrepsstudio.race.EQMode
-import io.github.ilay33.airrepsstudio.race.EQPreset
 import io.github.ilay33.airrepsstudio.race.GraphicEQ
 import io.github.ilay33.airrepsstudio.race.PEQBand
 import androidx.compose.ui.semantics.contentDescription
@@ -364,7 +363,7 @@ private fun BasicEditor(model: AppModel, eq: CustomEQ) {
                 }
             }
         }
-        Explanation(focused?.let { "${names[it]} · ${toneRanges[it]}: ${stringResource(toneDetails[it])}" }
+        Explanation(focused?.takeIf { it in names.indices }?.let { "${names[it]} · ${toneRanges[it]}: ${stringResource(toneDetails[it])}" }
             ?: if (shape) stringResource(R.string.shape_hint) else null)
         GlassSegmented(listOf(stringResource(R.string.view_shape), stringResource(R.string.view_sliders)),
             selected = if (shape) 0 else 1,
@@ -408,19 +407,20 @@ private fun GraphicEditor(model: AppModel, eq: CustomEQ) {
         EditorCard {
             Box(Modifier.padding(vertical = 14.dp, horizontal = 4.dp)) {
                 GraphicSliders(eq.bands.map { it.gain }, onChange = { i, g ->
-                    model.updateCustom(eq.copy(bands = eq.bands.toMutableList().also { it[i] = it[i].copy(gain = g) }))
+                    // The sliders are the 10 graphic bands; an EQ with fewer bands must not index past them.
+                    if (i in eq.bands.indices) model.updateCustom(eq.copy(bands = eq.bands.toMutableList().also { it[i] = it[i].copy(gain = g) }))
                 }, onFocus = { focused = it })
             }
         }
-        val region = focused?.let { regions[it] }
-        Explanation(focused?.let { "${GraphicEQ.labels[it]} Hz · ${stringResource(region!!)}: ${stringResource(regionDetails.getValue(region))}" })
+        val region = focused?.let { regions.getOrNull(it) }
+        Explanation(focused?.takeIf { it in GraphicEQ.labels.indices && region != null }?.let { "${GraphicEQ.labels[it]} Hz · ${stringResource(region!!)}: ${stringResource(regionDetails.getValue(region))}" })
     }
 }
 
 @Composable
 private fun ParametricEditor(model: AppModel, eq: CustomEQ) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    if (selected >= eq.bands.size) selected = eq.bands.lastIndex
+    if (selected !in eq.bands.indices) selected = eq.bands.lastIndex.coerceAtLeast(0)
     fun update(i: Int, b: PEQBand) = model.updateCustom(eq.copy(bands = eq.bands.toMutableList().also { it[i] = b.clamped }))
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

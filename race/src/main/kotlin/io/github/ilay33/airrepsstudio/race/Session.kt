@@ -74,10 +74,17 @@ sealed class BudsError(message: String) : Exception(message) {
 /** What the buds report about themselves (NVKEY `0x1002` chip name, `0xFC06` firmware, read only). */
 data class ChipInfo(val name: String, val firmware: String? = null) {
     /** Writes are allowed only for a verified family. */
-    val isVerified: Boolean get() = VERIFIED_FAMILIES.any { name.uppercase().startsWith(it) }
+    val isVerified: Boolean
+        get() = if (name.all { it.code <= 0x7F }) {
+            // ASCII fast path: case-insensitive prefix == uppercase() prefix,
+            // without allocating the uppercased name on every access.
+            VERIFIED_FAMILIES.any { name.startsWith(it, ignoreCase = true) }
+        } else {
+            VERIFIED_FAMILIES.any { name.uppercase().startsWith(it) }
+        }
 
     /** Short form for the UI, e.g. "AB1571AM" from "AB1571AM_Earbuds". */
-    val shortName: String get() = name.split("_").first()
+    val shortName: String get() = name.substringBefore('_')
 
     companion object {
         const val NAME_KEY = 0x1002
@@ -185,6 +192,15 @@ class BudsSession(
     private val logLock = Any()
     var logLimit = 500
 
+    /**
+     * Additive opt-out for the packet log: while false, entries are dropped
+     * and their text/bytes are not even built (describe/redaction skipped).
+     * Default true = today's behavior; the UI may set it false while no log
+     * surface is visible, accepting a gap in the diagnostics log for that
+     * span. Nothing in the session depends on the log being complete.
+     */
+    @Volatile var logEnabled: Boolean = true
+
     /** Called each time the link is ready and the first refresh finished (also after reconnects). */
     var onConnected: (() -> Unit)? = null
 
@@ -270,10 +286,10 @@ class BudsSession(
         val raw = java.io.ByteArrayOutputStream()
         var payload: ByteArray? = null
         var deadline = System.nanoTime() + Huilian.TIMEOUT_MS * 1_000_000
-        while (System.nanoTime() < deadline) {
+        while (System.nanoTime() < deadline && raw.size() < 8192) {
             val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
             val bytes = channel.read(left) ?: break
-            raw.write(bytes)
+            raw.write(bytes, 0, minOf(bytes.size, 8192 - raw.size()))
             if (payload == null) {
                 payload = reader.feed(bytes, cmd)
                 if (payload != null) deadline = System.nanoTime() + 200_000_000
@@ -452,12 +468,20 @@ class BudsSession(
         }
         channel.write(frame)
         val raw = java.io.ByteArrayOutputStream()
+        // Absolute cap: the 150 ms trailing grace starts once, when the reply
+        // first looks complete. Resetting it on every complete-looking chunk
+        // let a streaming device hold the exchange (and grow raw) forever.
+        val hardDeadline = System.nanoTime() + (Bluetrum.TIMEOUT_MS + 150) * 1_000_000
         var deadline = System.nanoTime() + Bluetrum.TIMEOUT_MS * 1_000_000
-        while (System.nanoTime() < deadline) {
+        var graceStarted = false
+        while (System.nanoTime() < deadline && raw.size() < 8192) {
             val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
             val bytes = channel.read(left) ?: break
-            raw.write(bytes)
-            if (complete(raw.toByteArray())) deadline = System.nanoTime() + 150_000_000
+            raw.write(bytes, 0, minOf(bytes.size, 8192 - raw.size()))
+            if (!graceStarted && complete(raw.toByteArray())) {
+                graceStarted = true
+                deadline = minOf(hardDeadline, System.nanoTime() + 150_000_000)
+            }
         }
         return raw.toByteArray().takeIf { it.isNotEmpty() }
     }
@@ -1052,6 +1076,9 @@ class BudsSession(
      * settings EQ byte can point past the announced presets and the layout check would block the undo.
      */
     suspend fun undoOldLayoutTrial(trial: OldLayoutTrial) {
+        // Layout check stays bypassed (see above), but the app's profile gate
+        // does not: never write one profile's backup to other earbuds.
+        if (!writesAllowed()) throw BudsError.Blocked("earbuds not recognised yet")
         ensureChip()
         if (_state.value.chip == null) throw BudsError.NotConnected
         val count = _state.value.settings?.eqPresetCount ?: 0
@@ -1261,6 +1288,7 @@ class BudsSession(
                 return LabPacketResult(parsed.describe, parsed.maskedHex, null, null,
                     parsed.guardReason, readOnly, timedOut = true)
             } finally {
+                if (maskNVKeyReply) keepMaskingPrivateReply()
                 maskNVKeyReply = false
             }
         }
@@ -1342,6 +1370,7 @@ class BudsSession(
             val n = d.u16(0)
             if (d.size >= 2 + n && n >= 1) d.copyOfRange(2, 2 + n) else ByteArray(0)
         } finally {
+            if (maskNVKeyReply) keepMaskingPrivateReply()
             maskNVKeyReply = false
         }
     }
@@ -1363,7 +1392,7 @@ class BudsSession(
         fun innerOf(m: FlyccMessage): RacePacket? {
             val p = (m as? FlyccMessage.Other)?.packet ?: return null
             if (p.id != RaceID.RELAY || p.type != RaceType.INDICATION || p.payload.size < 8) return null
-            return RaceFrame.decodeOrNull(p.payload.copyOfRange(2, p.payload.size))
+            return RaceFrame.decodeOrNullAt(p.payload, 2)
         }
         val msg = request(RaceFrame.encode(RaceType.COMMAND, RaceID.RELAY, partner + inner), 4_000) { innerOf(it)?.id == id }
         return innerOf(msg)?.payload ?: throw BudsError.Rejected
@@ -1420,8 +1449,12 @@ class BudsSession(
             }
         }
         val s = _state.value
-        val log = _log.value.takeLast(200).map { e ->
-            "${java.time.Instant.ofEpochMilli(e.time)} ${e.direction.name} ${e.text}" + if (e.bytes.isEmpty()) "" else " | " + e.bytes.hex()
+        val entries = _log.value
+        val log = ArrayList<String>(minOf(200, entries.size))
+        for (i in maxOf(0, entries.size - 200) until entries.size) {
+            val e = entries[i]
+            log += "${java.time.Instant.ofEpochMilli(e.time)} ${e.direction.name} ${e.text}" +
+                if (e.bytes.isEmpty()) "" else " | " + e.bytes.hex()
         }
         return Diagnostics(
             created = java.time.Instant.now(), chip = s.chip?.name, firmware = s.chip?.firmware,
@@ -1448,12 +1481,27 @@ class BudsSession(
             nvkeyQuietUntil = System.nanoTime() / 1_000_000 + NVKEY_LATE_GRACE_MILLIS
             throw e
         } finally {
+            if (maskNVKeyReply) keepMaskingPrivateReply()
             maskNVKeyReply = false
         }
     }
 
     /** Set while a private NVKEY is being read: its answer is logged without content. */
     private var maskNVKeyReply = false
+
+    /**
+     * Masking stays on this long after a private exchange ends: a late answer
+     * (after a timeout, or a duplicate) lands unsolicited and must not be
+     * logged in full just because the exchange already returned.
+     */
+    private var maskNVKeyReplyUntilMillis = 0L
+
+    private fun keepMaskingPrivateReply() {
+        maskNVKeyReplyUntilMillis = System.nanoTime() / 1_000_000 + NVKEY_LATE_GRACE_MILLIS
+    }
+
+    private fun maskingPrivateReply(): Boolean =
+        maskNVKeyReply || System.nanoTime() / 1_000_000 < maskNVKeyReplyUntilMillis
     /** No NVKEY read before this (after a timeout, see [NVKEY_LATE_GRACE_MILLIS]). */
     private var nvkeyQuietUntil: Long? = null
 
@@ -1548,6 +1596,10 @@ class BudsSession(
         keepAlive?.cancel(); keepAlive = null
         try {
             return requestLock.withLock {
+                // Only rejections arriving during THIS flash count: an old
+                // 0x1C11 rejection still in the unsolicited deque (from an
+                // earlier attempt) must not fail a commit that succeeded.
+                val rejectionBaseline = unsolicited.lastOrNull()
                 val channel = object : FotaChannel {
                     override val connected: Boolean get() = _state.value.isReady
                     override suspend fun request(
@@ -1559,10 +1611,18 @@ class BudsSession(
                         return (msg as FlyccMessage.Other).packet
                     }
                     override fun send(frame: ByteArray) = this@BudsSession.send(frame)
-                    override fun commitRejection(): Int? = unsolicited
-                        .map { it.message }.filterIsInstance<FlyccMessage.Other>()
-                        .lastOrNull { it.packet.id == 0x1C11 && it.packet.payload.isNotEmpty() && it.packet.payload.u8(0) != 0 }
-                        ?.packet?.payload?.u8(0)
+                    override fun commitRejection(): Int? {
+                        // Newest matching unsolicited packet, scanned in place
+                        // (was map + filterIsInstance + lastOrNull: two lists).
+                        for (i in unsolicited.indices.reversed()) {
+                            if (unsolicited[i] === rejectionBaseline) break
+                            val p = (unsolicited[i].message as? FlyccMessage.Other)?.packet ?: continue
+                            if (p.id == 0x1C11 && p.payload.isNotEmpty() && p.payload.u8(0) != 0) {
+                                return p.payload.u8(0)
+                            }
+                        }
+                        return null
+                    }
                 }
                 FotaFlash(channel, onProgress).flash(
                     data, chip.firmware,
@@ -1604,6 +1664,8 @@ class BudsSession(
         keepAlive?.cancel(); keepAlive = null
         try {
             return requestLock.withLock {
+                // See flashFirmware: ignore rejections from before this flash.
+                val rejectionBaseline = unsolicited.lastOrNull()
                 val channel = object : FotaChannel {
                     override val connected: Boolean get() = _state.value.isReady
                     override suspend fun request(
@@ -1615,13 +1677,17 @@ class BudsSession(
                         return (msg as FlyccMessage.Other).packet
                     }
                     override fun send(frame: ByteArray) = this@BudsSession.send(frame)
-                    override fun commitRejection(): Int? = unsolicited
-                        .map { it.message }.filterIsInstance<FlyccMessage.Other>()
-                        .lastOrNull {
-                            (it.packet.id == 0x1C11 || it.packet.id == 0x1C02) &&
-                                it.packet.payload.isNotEmpty() && it.packet.payload.u8(0) != 0 &&
-                                it.packet.payload.u8(0) != 0xD0 && it.packet.payload.u8(0) != 0xD1
-                        }?.packet?.payload?.u8(0)
+                    override fun commitRejection(): Int? {
+                        for (i in unsolicited.indices.reversed()) {
+                            if (unsolicited[i] === rejectionBaseline) break
+                            val p = (unsolicited[i].message as? FlyccMessage.Other)?.packet ?: continue
+                            if ((p.id == 0x1C11 || p.id == 0x1C02) &&
+                                p.payload.isNotEmpty() && p.payload.u8(0) != 0 &&
+                                p.payload.u8(0) != 0xD0 && p.payload.u8(0) != 0xD1
+                            ) return p.payload.u8(0)
+                        }
+                        return null
+                    }
                 }
                 MaxFlash(channel, onProgress).flashSingle(
                     data, deviceProject, chip.name, chip.firmware, fileName, battery, confirmation)
@@ -1649,7 +1715,9 @@ class BudsSession(
         } catch (_: Exception) {
             throw BudsError.NotConnected
         }
-        append(LogEntry.Direction.TX, RaceFrame.decodeOrNull(frame)?.let(::describe) ?: "?", redactedForLog(frame))
+        appendLazy(LogEntry.Direction.TX,
+            { RaceFrame.decodeOrNull(frame)?.let(::describe) ?: "?" },
+            { redactedForLog(frame) })
     }
 
     private fun receive(chunk: ByteArray) {
@@ -1667,15 +1735,19 @@ class BudsSession(
                     }
                     val p = item.packet
                     val msg = FlyccMessage.of(p)
-                    val frameBytes = p.bytes
-                    if (maskNVKeyReply && (msg is FlyccMessage.NvkeyValue || p.id == RaceID.RELAY)) {
+                    // Encoded once for log + unsolicited; skipped entirely
+                    // while the log is off and a waiter takes the packet.
+                    val frameBytes = if (logEnabled) p.bytes else null
+                    if (maskingPrivateReply() && (msg is FlyccMessage.NvkeyValue || p.id == RaceID.RELAY)) {
                         // Private NVKEY (name/serial/identity): keep header and length, not the content.
                         val size = (msg as? FlyccMessage.NvkeyValue)?.value?.size
-                        append(LogEntry.Direction.RX,
-                            describe(p, msg) + ", content hidden" + (size?.let { " ($it bytes)" } ?: ""),
-                            redactedForLog(frameBytes, maskReply = true))
+                        appendLazy(LogEntry.Direction.RX,
+                            { describe(p, msg) + ", content hidden" + (size?.let { " ($it bytes)" } ?: "") },
+                            { redactedForLog(frameBytes ?: p.bytes, maskReply = true) })
                     } else {
-                        append(LogEntry.Direction.RX, describe(p, msg), redactedForLog(frameBytes))
+                        appendLazy(LogEntry.Direction.RX,
+                            { describe(p, msg) },
+                            { redactedForLog(frameBytes ?: p.bytes) })
                     }
                     apply(msg)
                     val w = waiters.firstOrNull { it.match(msg) }
@@ -1683,12 +1755,16 @@ class BudsSession(
                         waiters.remove(w)
                         w.result.complete(msg)
                     } else {
-                        unsolicited.addLast(Unsolicited(System.currentTimeMillis(), msg, frameBytes))
+                        unsolicited.addLast(Unsolicited(System.currentTimeMillis(), msg, frameBytes ?: p.bytes))
                         while (unsolicited.size > 50) unsolicited.removeFirst()
                     }
                 }
-                is StreamItem.Junk -> append(LogEntry.Direction.RX, "No complete RACE frame", item.bytes)
-                is StreamItem.Incomplete -> append(LogEntry.Direction.RX, "No complete RACE frame", item.bytes)
+                // While a private answer may still be arriving, a split/junk
+                // chunk can carry its bytes: log the fact, not the content.
+                is StreamItem.Junk -> append(LogEntry.Direction.RX, "No complete RACE frame",
+                    if (maskingPrivateReply()) null else item.bytes)
+                is StreamItem.Incomplete -> append(LogEntry.Direction.RX, "No complete RACE frame",
+                    if (maskingPrivateReply()) null else item.bytes)
             }
         }
     }
@@ -1773,22 +1849,50 @@ class BudsSession(
      * logged unchanged.
      */
     internal fun redactedForLog(frame: ByteArray, maskReply: Boolean = false): ByteArray {
-        val p = RaceFrame.decodeOrNull(frame) ?: return frame
-        if (maskReply && p.id == RaceID.NVKEY_READ) return frame.copyOf(minOf(8, frame.size))
-        if (p.id == RaceID.NVKEY_WRITE && p.payload.size >= 2 && p.payload.u16(0) in PRIVATE_NVKEYS)
+        // Header-only parse in place: decodeOrNull copied the payload of
+        // every TX/RX frame just to read its id and first payload bytes.
+        // Payload of the outer frame starts at HEADER_SIZE; a relayed inner
+        // frame starts 2 bytes into that payload (frame offset 8), its
+        // payload at frame offset 14.
+        val id = RaceFrame.completeFrameIdAt(frame, 0) ?: return frame
+        val payloadSize = frame.size - RaceFrame.HEADER_SIZE
+        if (maskReply && id == RaceID.NVKEY_READ) return frame.copyOf(minOf(8, frame.size))
+        if (id == RaceID.NVKEY_WRITE && payloadSize >= 2 &&
+            frame.u16(RaceFrame.HEADER_SIZE) in PRIVATE_NVKEYS)
             return frame.copyOf(minOf(8, frame.size)) // header + key only
-        if (p.id == RaceID.RELAY && p.payload.size > 2) {
-            val inner = RaceFrame.decodeOrNullAt(p.payload, 2) ?: return frame
-            if (maskReply && inner.id == RaceID.NVKEY_READ)
+        if (id == RaceID.RELAY && payloadSize > 2) {
+            val innerId = relayInnerId(frame) ?: return frame
+            if (maskReply && innerId == RaceID.NVKEY_READ)
                 return frame.copyOf(minOf(16, frame.size)) // outer header + addr + inner header + length
-            if (inner.id == RaceID.NVKEY_WRITE && inner.payload.size >= 2 &&
-                inner.payload.u16(0) in PRIVATE_NVKEYS)
+            val innerPayloadSize = payloadSize - 2 - RaceFrame.HEADER_SIZE
+            if (innerId == RaceID.NVKEY_WRITE && innerPayloadSize >= 2 &&
+                frame.u16(14) in PRIVATE_NVKEYS)
                 return frame.copyOf(minOf(16, frame.size)) // outer header + addr + inner header + key
         }
         return frame
     }
 
+    /** Id of the frame relayed inside [frame] (at frame offset 8), else null. No copies. */
+    private fun relayInnerId(frame: ByteArray): Int? {
+        val at = RaceFrame.HEADER_SIZE + 2
+        if (frame.size - at < RaceFrame.HEADER_SIZE) return null
+        if (frame.u8(at) != RaceFrame.START && frame.u8(at) != RaceFrame.START_FOTA) return null
+        if (RaceType.of(frame.u8(at + 1)) == null) return null
+        val len = frame.u16(at + 2)
+        if (len < 2 || frame.size - at != 4 + len) return null
+        return frame.u16(at + 4)
+    }
+
+    /** [append] building text/bytes only when the log is on (packet path). */
+    private inline fun appendLazy(
+        dir: LogEntry.Direction, text: () -> String, bytes: () -> ByteArray,
+    ) {
+        if (!logEnabled) return
+        append(dir, text(), bytes())
+    }
+
     private fun append(dir: LogEntry.Direction, text: String, bytes: ByteArray? = null) {
+        if (!logEnabled) return
         val entry = LogEntry(System.currentTimeMillis(), dir, text, bytes ?: EMPTY_BYTES)
         // One list copy per entry (was two once full), and no StateFlow CAS
         // retry copies when TX/RX append from different threads.

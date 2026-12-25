@@ -4,7 +4,6 @@ import androidx.compose.foundation.selection.toggleable
 import io.github.ilay33.airrepsstudio.race.CloneModels
 import io.github.ilay33.airrepsstudio.studioUpdater
 import io.github.ilay33.airrepsstudio.cloneModelKey
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -14,12 +13,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +45,6 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -72,8 +66,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,7 +76,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -106,9 +97,11 @@ import io.github.ilay33.airrepsstudio.race.BudsState
 import io.github.ilay33.airrepsstudio.race.Level
 import io.github.ilay33.airrepsstudio.race.NoiseControl
 import io.github.ilay33.airrepsstudio.race.WriteAccess
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Quick settings: connection, battery, noise control and the most used switches (as the iPhone "Overview"). */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OverviewScreen(model: AppModel, padding: PaddingValues, onRequestPermission: () -> Unit, onShowLog: () -> Unit, onBattery: () -> Unit) {
     val buds by model.buds.collectAsStateWithLifecycle()
@@ -126,7 +119,7 @@ fun OverviewScreen(model: AppModel, padding: PaddingValues, onRequestPermission:
     LaunchedEffect(refreshing) {
         if (refreshing) {
             model.refresh()
-            kotlinx.coroutines.delay(700)
+            delay(700.milliseconds)
             refreshing = false
         }
     }
@@ -155,11 +148,11 @@ fun OverviewScreen(model: AppModel, padding: PaddingValues, onRequestPermission:
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (showsUpdate(update, skipped, includeDismissed = false)) item { UpdateCard(updater) }
-                item { StatusCard(model, connection, buds, onRequestPermission) }
-                if (newEarbuds != null) item { NewEarbudsCard(model) }
-                if (otherShown && newEarbuds == null) item { OtherProfileCard(model) }
-                if (!otherShown) item {
+                if (showsUpdate(update, skipped, includeDismissed = false)) item(key = "update", contentType = "update") { UpdateCard(updater) }
+                item(key = "status", contentType = "status") { StatusCard(model, connection, buds, onRequestPermission) }
+                if (newEarbuds != null) item(key = "new-earbuds", contentType = "new-earbuds") { NewEarbudsCard(model) }
+                if (otherShown && newEarbuds == null) item(key = "other-profile", contentType = "other-profile") { OtherProfileCard(model) }
+                if (!otherShown) item(key = "battery", contentType = "section") {
                     Section(stringResource(R.string.section_battery)) {
                         Column {
                             BatteryRow(buds.battery, model.isHeadphones())
@@ -168,8 +161,8 @@ fun OverviewScreen(model: AppModel, padding: PaddingValues, onRequestPermission:
                         }
                     }
                 }
-                if (!otherShown) item { NoiseSection(model, buds) }
-                if (!otherShown) item {
+                if (!otherShown) item(key = "noise", contentType = "section") { NoiseSection(model, buds) }
+                if (!otherShown) item(key = "game-mode", contentType = "section") {
                     Section(null) {
                         OptionSwitch(model, buds, BudsOption.GAME_MODE, R.string.option_game_mode, R.string.option_game_mode_detail)
                     }
@@ -213,16 +206,20 @@ private fun StatusCard(model: AppModel, c: Connection, buds: BudsState, onReques
     val offline = c is Connection.Ready && !shows && (newEarbuds != null || profileName != null)
     val status = if (offline || (profileName != null && c !is Connection.Ready && c !is Connection.Connecting)) offlineStatus(model) else statusText(c, buds)
     val spin = rememberInfiniteTransition(label = "spin")
-    val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "angle")
-    val settle by animateFloatAsState(if (ready) 0f else 1f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "settle")
+    // States (not delegates) read only in graphicsLayer below, so the infinite
+    // spin redraws the shape without recomposing the whole status card per frame.
+    val angle = spin.animateFloat(0f, 360f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "angle")
+    val settle = animateFloatAsState(if (ready) 0f else 1f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "settle")
+    // toShape() is @Composable (reads LocalDensity), so it cannot sit inside remember { }.
+    val cookieShape = MaterialShapes.Cookie9Sided.toShape()
 
     Card(colors = CardDefaults.cardColors(containerColor = paneColor())) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.size(52.dp).rotate(angle * settle)
-                            .clip(MaterialShapes.Cookie9Sided.toShape())
+                        Modifier.size(52.dp).graphicsLayer { rotationZ = angle.value * settle.value }
+                            .clip(cookieShape)
                             .background(if (ready) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest),
                     )
                     Icon(Icons.Rounded.Earbuds, null, Modifier.size(26.dp),
@@ -243,7 +240,7 @@ private fun StatusCard(model: AppModel, c: Connection, buds: BudsState, onReques
                     }
                     Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                AnimatedVisibility(c is Connection.Connecting || c is Connection.Searching || c is Connection.Reconnecting || c == Connection.Starting,
+                androidx.compose.animation.AnimatedVisibility(c is Connection.Connecting || c is Connection.Searching || c is Connection.Reconnecting || c == Connection.Starting,
                     enter = popIn(), exit = popOut()) {
                     LoadingIndicator(Modifier.size(40.dp))
                 }
@@ -256,16 +253,16 @@ private fun StatusCard(model: AppModel, c: Connection, buds: BudsState, onReques
 @Composable
 private fun Hint(model: AppModel, c: Connection, buds: BudsState, onRequestPermission: () -> Unit) {
     val chip = buds.chip
-    val (icon, text) = when {
-        c is Connection.Ready && buds.isSilent -> null to stringResource(R.string.hint_no_answer)
-        c is Connection.Ready && buds.chipUnknown -> Icons.Rounded.Lock to stringResource(R.string.notice_read_only_unknown)
-        c is Connection.Ready && chip != null && buds.writeAccess == WriteAccess.READ_ONLY ->
+    val (icon, text) = when (c) {
+        is Connection.Ready if buds.isSilent -> null to stringResource(R.string.hint_no_answer)
+        is Connection.Ready if buds.chipUnknown -> Icons.Rounded.Lock to stringResource(R.string.notice_read_only_unknown)
+        is Connection.Ready if chip != null && buds.writeAccess == WriteAccess.READ_ONLY ->
             Icons.Rounded.Lock to stringResource(R.string.notice_read_only, chip.shortName)
-        c is Connection.Ready && chip != null && buds.writeAccess == WriteAccess.EXPERIMENTAL ->
+        is Connection.Ready if chip != null && buds.writeAccess == WriteAccess.EXPERIMENTAL ->
             Icons.Rounded.Science to stringResource(R.string.notice_experimental, chip.shortName)
-        c == Connection.NoPermission -> null to stringResource(R.string.hint_permission)
-        c == Connection.BluetoothOff -> null to stringResource(R.string.hint_bluetooth_off)
-        c == Connection.Searching || c is Connection.Reconnecting -> null to stringResource(R.string.hint_searching)
+        Connection.NoPermission -> null to stringResource(R.string.hint_permission)
+        Connection.BluetoothOff -> null to stringResource(R.string.hint_bluetooth_off)
+        Connection.Searching, is Connection.Reconnecting -> null to stringResource(R.string.hint_searching)
         else -> return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,7 +296,7 @@ fun Section(title: String?, content: @Composable () -> Unit) {
             Text(title, color = StudioDesign.text, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 4.dp))
         }
-        StudioGlassSurface(Modifier.fillMaxWidth(), androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+        StudioGlassSurface(Modifier.fillMaxWidth(), StudioGlassShape) {
             Column { content() }
         }
     }
@@ -361,7 +358,7 @@ private fun BatteryGauge(label: String, level: Level?, detail: String?) {
                 enter = popIn(), exit = popOut()) {
                 // The bolt breathes gently while charging (still with "Remove animations").
                 val still = animationsOff()
-                val breath = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "bolt")
+                val breath = if (still) null else rememberInfiniteTransition(label = "bolt")
                     .animateFloat(1f, 0.55f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "breath")
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
                     Icon(Icons.Rounded.Bolt, null, Modifier.padding(2.dp).size(14.dp)
@@ -440,7 +437,7 @@ private fun NoiseSection(model: AppModel, buds: BudsState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
             )
-            AnimatedVisibility(current == NoiseControl.ANC, enter = expandIn(), exit = collapseOut()) {
+            androidx.compose.animation.AnimatedVisibility(current == NoiseControl.ANC, enter = expandIn(), exit = collapseOut()) {
                 Column(Modifier.padding(top = 8.dp)) {
                     Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp)) {
                         ProvideTextStyle(MaterialTheme.typography.titleSmall) {
@@ -456,7 +453,7 @@ private fun NoiseSection(model: AppModel, buds: BudsState) {
                         ANCFilter.entries.forEachIndexed { i, f ->
                             FilledTonalToggleButton(
                                 checked = filter == f,
-                                onCheckedChange = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); model.setOption(BudsOption.ANC_FILTER, f.raw) },
+                                onCheckedChange = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); model.setOption(BudsOption.ANC_FILTER, f.raw) },
                                 enabled = canFilter,
                                 shapes = when (i) {
                                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -485,7 +482,7 @@ fun OptionSwitch(model: AppModel, buds: BudsState, option: BudsOption, title: In
     if (buds.isReady && buds.settings?.value(option)?.let { it in option.values } != true) return
     if (!model.optionShown(option)) return // not on this model (e.g. conversation awareness on the Max V3 TB)
     val enabled = model.optionWritable(option, buds) && on != null
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptics = LocalHapticFeedback.current
     ListItem(
         supportingContent = { Text(stringResource(detail)) },
         trailingContent = {
@@ -494,7 +491,7 @@ fun OptionSwitch(model: AppModel, buds: BudsState, option: BudsOption, title: In
         },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.toggleable(value = on == true, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch) { v ->
-            haptics.performHapticFeedback(if (v) androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff)
+            haptics.performHapticFeedback(if (v) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
             model.setOption(option, if (v) option.onValue!! else option.offValue!!)
         },
     ) { OptionTitle(option, title, isSaved(model, option)) }

@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.Bluetrum
 import io.github.ilay33.airrepsstudio.race.BluetrumControls
 import io.github.ilay33.airrepsstudio.race.CloneNoiseMode
 import io.github.ilay33.airrepsstudio.race.ExperimentalConfirmation

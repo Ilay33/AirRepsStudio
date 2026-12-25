@@ -106,14 +106,31 @@ object FirmwareCatalog {
      * erases chimes for good; install refused, update check still shows. */
     val soundWipingProjects: Set<String> = setOf(
         "S25", "S30", "S32", "S52", "S230", "S400", "S410")
-    fun updateWipesSounds(project: String?): Boolean =
-        project?.trim()?.uppercase() in soundWipingProjects
+    fun updateWipesSounds(project: String?): Boolean {
+        if (project == null) return false
+        // Allocation-free trim + ASCII case fold (the codes are S+digits);
+        // anything non-ASCII keeps the exact trim().uppercase() path.
+        var from = 0
+        var to = project.length
+        while (from < to && project[from].isWhitespace()) from++
+        while (to > from && project[to - 1].isWhitespace()) to--
+        for (i in from until to) {
+            if (project[i].code > 0x7F) return project.trim().uppercase() in soundWipingProjects
+        }
+        return soundWipingProjects.any { code ->
+            code.length == to - from && code.indices.all { j ->
+                val c = project[from + j]
+                (if (c in 'a'..'z') c - 32 else c) == code[j]
+            }
+        }
+    }
     fun soundWipingReason(project: String?): String =
         "Installing a " + (project?.uppercase() ?: "") +
             " package erases the sounds on these earbuds, and the app cannot " +
             "put them back yet. Nothing was written."
     fun isWithheldHeaderSha(sha256: String?): Boolean =
-        sha256 != null && withheldHeaderShas.any { it.equals(sha256, ignoreCase = true) }
+        sha256 != null && (sha256 in withheldHeaderShas ||
+            withheldHeaderShas.any { it.equals(sha256, ignoreCase = true) })
 
     // Last-input memo for the catalog panel, which re-filters on every
     // recomposition: same list instance in, same filtered list out. Callers
@@ -206,18 +223,43 @@ object FirmwareCatalog {
     fun maxWarning(name: String): String? = if (name in maxUnrecoverableFiles)
         "⚠ Experimental Max tester build. A Max can't be recovered from a failed flash — only test it if you can accept that." else null
 
+    private val maxProjects = setOf("H20", "H230", "H23", "H25")
+    private val testBuild = Regex("TEST\\d", RegexOption.IGNORE_CASE)
+
     /** Max packages (H20/H230/H23 single-unit, H25 dual-cup): red unrecoverable-flash warning in the UI. */
     fun isMaxPackage(name: String): Boolean =
-        FirmwareFileVerify.extractProjectCode(name) in setOf("H20", "H230", "H23", "H25") ||
+        FirmwareFileVerify.extractProjectCode(name) in maxProjects ||
             name.startsWith("H20_") || name.startsWith("H230_") || name.startsWith("H23_") || name.startsWith("H25_")
     fun isTester(name: String): Boolean = name !in confirmedTestFiles &&
-        (name in testerFromVersions || Regex("TEST\\d").containsMatchIn(name) ||
+        (name in testerFromVersions || testBuild.containsMatchIn(name) ||
             name.contains("tester", ignoreCase = true))
+
+    /**
+     * True when [deviceFirmware] runs exactly a confirmed base version: the
+     * version token must not be glued to more digits/dots on either side, so
+     * base `310.1.705.59` does not match firmware `310.1.705.590` or
+     * `1310.1.705.59`, while `V310.1.705.59.ULTRA.v1.7.0` still counts.
+     */
+    fun testerBaseMatches(from: List<String>, deviceFirmware: String?): Boolean {
+        val fw = deviceFirmware ?: return false
+        return from.any { base ->
+            var at = fw.indexOf(base)
+            var matched = false
+            while (at >= 0 && !matched) {
+                val beforeOk = at == 0 || (fw[at - 1] !in '0'..'9' && fw[at - 1] != '.')
+                val end = at + base.length
+                val afterOk = end == fw.length || (fw[end] !in '0'..'9' &&
+                    !(fw[end] == '.' && end + 1 < fw.length && fw[end + 1] in '0'..'9'))
+                matched = beforeOk && afterOk
+                at = if (matched) -1 else fw.indexOf(base, at + 1)
+            }
+            matched
+        }
+    }
 
     /** True when [deviceFirmware] already runs a base version this tester build is confirmed from. */
     fun testerAllowed(name: String, deviceFirmware: String?): Boolean {
         val from = testerFromVersions[name] ?: return false
-        val fw = deviceFirmware ?: return false
-        return from.any { fw.contains(it) }
+        return testerBaseMatches(from, deviceFirmware)
     }
 }

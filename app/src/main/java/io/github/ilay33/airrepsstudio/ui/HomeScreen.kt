@@ -1,37 +1,23 @@
 package io.github.ilay33.airrepsstudio.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Earbuds
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Badge
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -51,11 +37,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarDuration
@@ -69,12 +50,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import io.github.ilay33.airrepsstudio.studioUpdater
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
@@ -91,8 +69,8 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
     val undoHost = remember { SnackbarHostState() }
     val error by model.error.collectAsStateWithLifecycle()
     val undo by model.undoOffer.collectAsStateWithLifecycle()
-    val buds by model.buds.collectAsStateWithLifecycle()
-    val connection by model.connection.collectAsStateWithLifecycle()
+    // buds/connection are collected inside HomeBanners only: reading them here
+    // recomposed the whole NavDisplay on every battery/ANC update.
     val undoLabel = stringResource(R.string.undo)
 
     LaunchedEffect(error) {
@@ -191,22 +169,29 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
         // Site-parity banners over the home tabs (also while disconnected, so the
         // tester reminder survives the post-flash reboot). Glass, dismissible.
         if (stack.size == 1) {
-            Column(
-                Modifier.align(Alignment.TopCenter).statusBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TesterResultReminderBanner(refreshKey = buds.isReady)
-                if (buds.isReady && connection is Connection.Ready) {
-                    AppleModeHintBanner(model, buds) { tab = Tab.IDENTITY.ordinal }
-                }
-            }
+            HomeBanners(model, Modifier.align(Alignment.TopCenter)) { tab = Tab.IDENTITY.ordinal }
         }
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (stack.size == 1) 72.dp else 8.dp),
         ) {
             SnackbarHost(undoHost)
             SnackbarHost(snackbar)
+        }
+    }
+}
+
+/** Site-parity banners; collects buds/connection here so their updates recompose only this column. */
+@Composable
+private fun HomeBanners(model: AppModel, modifier: Modifier, onIdentity: () -> Unit) {
+    val buds by model.buds.collectAsStateWithLifecycle()
+    val connection by model.connection.collectAsStateWithLifecycle()
+    Column(
+        modifier.statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TesterResultReminderBanner(refreshKey = buds.isReady)
+        if (buds.isReady && connection is Connection.Ready) {
+            AppleModeHintBanner(model, buds, onIdentity)
         }
     }
 }
@@ -235,7 +220,11 @@ private fun Page(
         page == "battery" -> StudioPalette { BatteryScreen(model, onBack = close) }
         page == "gallery" -> StudioPalette { io.github.ilay33.airrepsstudio.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") }) }
         page.startsWith("settings:") -> StudioPalette {
-            SettingsPageScreen(model, SettingsPage.valueOf(page.removePrefix("settings:")), onBack = close,
+            // The stack is saveable, so a page restored after an update that renamed a
+            // SettingsPage must not crash valueOf; fall back to the first page instead.
+            val settingsPage = SettingsPage.entries.firstOrNull { it.name == page.removePrefix("settings:") }
+                ?: SettingsPage.entries.first()
+            SettingsPageScreen(model, settingsPage, onBack = close,
                 onShowLog = { open("log") }, onScanTransfer = { open("scan:transfer") })
         }
         page.startsWith("eq:") || page.startsWith("new:") -> StudioPalette {
@@ -268,7 +257,8 @@ private fun Page(
             val controlBackdrop = rememberLayerBackdrop()
             Box(Modifier.fillMaxSize().layerBackdrop(controlBackdrop).background(StudioDesign.background))
             CompositionLocalProvider(LocalControlBackdrop provides controlBackdrop) {
-            Box(Modifier.layerBackdrop(backdrop)) { val current = tab
+            // tab is saveable; clamp a restored index from a build with more tabs.
+            Box(Modifier.layerBackdrop(backdrop)) { val current = tab.coerceIn(Tab.entries.indices)
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
                     Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onSettings = { open("studio-settings") },
                         onIdentity = { onTab(Tab.IDENTITY.ordinal) }, padding = padding)

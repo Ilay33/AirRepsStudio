@@ -1,7 +1,7 @@
 package io.github.ilay33.airrepsstudio.ui
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -60,9 +61,10 @@ fun ReportSection(model: AppModel) {
         "app" to R.string.panel_report_cat_app,
         "other" to R.string.panel_report_cat_other,
     )
-    var category by remember { mutableStateOf("other") }
-    var description by remember { mutableStateOf("") }
-    var contact by remember { mutableStateOf("") }
+    // Saveable: switching tabs or rotating must not throw away a typed report.
+    var category by rememberSaveable { mutableStateOf("other") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var contact by rememberSaveable { mutableStateOf("") }
     var qcVerdict by remember { mutableStateOf<String?>(null) }
     var qcBusy by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
@@ -195,7 +197,7 @@ fun ReportSection(model: AppModel) {
                     ActionPill(stringResource(R.string.panel_report_open_site), {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW,
-                                Uri.parse("https://studio.airpodsreplicas.com/?report")))
+                                "https://studio.airpodsreplicas.com/?report".toUri()))
                         }
                     }, primary = false, enabled = true, compact = true)
                 }

@@ -87,7 +87,7 @@ object MaxPreflight {
         ) return refused(Refusal.WITHHELD,
             "This build is held back by AirReps Studio pending hardware confirmation and is not flashable.")
         FirmwareCatalog.testerHeaderShas[pkg.headerSha256.lowercase()]?.let { from ->
-            if (deviceFirmware == null || from.none { deviceFirmware.contains(it) }) {
+            if (!FirmwareCatalog.testerBaseMatches(from, deviceFirmware)) {
                 return refused(Refusal.TESTER_OTHER_VERSION,
                     "Tester build: only for a headset already running ${from.joinToString(" / ")}. " +
                         "This headset runs ${deviceFirmware ?: "unknown"}.")

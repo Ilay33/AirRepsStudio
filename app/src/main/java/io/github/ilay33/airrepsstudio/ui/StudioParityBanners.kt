@@ -1,6 +1,7 @@
 package io.github.ilay33.airrepsstudio.ui
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,16 +62,16 @@ internal object StudioParityPrefs {
         prefs(context).getBoolean(KEY_APPLE_DISMISSED, false)
 
     fun dismissAppleHint(context: Context) {
-        prefs(context).edit().putBoolean(KEY_APPLE_DISMISSED, true).apply()
+        prefs(context).edit { putBoolean(KEY_APPLE_DISMISSED, true) }
     }
 
     /** Call once a tester build flashed successfully. A newer one replaces the older question. */
     fun rememberTesterInstall(context: Context, build: String, now: Long = System.currentTimeMillis()) {
-        prefs(context).edit().putString(KEY_TESTER_BUILD, build).putLong(KEY_TESTER_AT, now).apply()
+        prefs(context).edit { putString(KEY_TESTER_BUILD, build); putLong(KEY_TESTER_AT, now) }
     }
 
     fun clearTesterResult(context: Context) {
-        prefs(context).edit().remove(KEY_TESTER_BUILD).remove(KEY_TESTER_AT).apply()
+        prefs(context).edit { remove(KEY_TESTER_BUILD); remove(KEY_TESTER_AT) }
     }
 
     /** The tester build to ask about, or null when none, dismissed, stale or no longer a tester build. */

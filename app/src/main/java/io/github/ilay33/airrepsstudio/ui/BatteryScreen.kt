@@ -170,7 +170,7 @@ fun BatteryScreen(model: AppModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item {
+            item(key = "time-left", contentType = "section") {
                 Section(stringResource(R.string.battery_time_left)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val remaining = summary?.remaining
@@ -192,7 +192,7 @@ fun BatteryScreen(model: AppModel, onBack: () -> Unit) {
                     }
                 }
             }
-            item {
+            item(key = "history", contentType = "section") {
                 Section(stringResource(R.string.battery_history_section)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -202,24 +202,32 @@ fun BatteryScreen(model: AppModel, onBack: () -> Unit) {
                                 }
                             }
                         }
-                        val now = System.currentTimeMillis() / 1000.0
-                        val since = now - ChartRange.entries[range].seconds
+                        // Remembered clock: a fresh now on every recomposition redrew the chart.
+                        val now = remember(history, range) { System.currentTimeMillis() / 1000.0 }
+                        // range is saveable; clamp a restored index from a build with more ranges.
+                        val since = now - ChartRange.entries[range.coerceIn(ChartRange.entries.indices)].seconds
                         val points = remember(history, range) { history.chartSamples(since) }
                         if (points.isEmpty()) {
                             Text(stringResource(R.string.battery_no_readings), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 40.dp).align(Alignment.CenterHorizontally))
                         } else {
                             LevelChart(points, since, now)
-                            Legend(listOf(stringResource(R.string.battery_left) to MaterialTheme.colorScheme.primary,
-                                stringResource(R.string.battery_right) to rightColor,
-                                stringResource(R.string.battery_case) to MaterialTheme.colorScheme.outline))
+                            val leftLabel = stringResource(R.string.battery_left)
+                            val rightLabel = stringResource(R.string.battery_right)
+                            val caseLabel = stringResource(R.string.battery_case)
+                            val primary = MaterialTheme.colorScheme.primary
+                            val outline = MaterialTheme.colorScheme.outline
+                            val legend = remember(leftLabel, rightLabel, caseLabel, primary, outline) {
+                                listOf(leftLabel to primary, rightLabel to rightColor, caseLabel to outline)
+                            }
+                            Legend(legend)
                         }
                     }
                 }
                 Text(stringResource(R.string.battery_history_footer), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp))
             }
-            item {
+            item(key = "full-charge", contentType = "section") {
                 Section(stringResource(R.string.battery_full_charge)) {
                     Column {
                         for (side in listOf(BatteryHistory.Side.LEFT, BatteryHistory.Side.RIGHT)) {
@@ -264,7 +272,7 @@ fun BatteryScreen(model: AppModel, onBack: () -> Unit) {
                 Text(stringResource(R.string.battery_full_charge_footer), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp))
             }
-            item {
+            item(key = "cycles", contentType = "section") {
                 Section(stringResource(R.string.battery_cycles)) {
                     Column {
                         for (side in BatteryHistory.Side.entries) {
@@ -285,7 +293,7 @@ fun BatteryScreen(model: AppModel, onBack: () -> Unit) {
                         modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp))
                 }
             }
-            if (history.samples.isNotEmpty()) item {
+            if (history.samples.isNotEmpty()) item(key = "clear", contentType = "section") {
                 Section(null) {
                     ListItem(onClick = { confirmClear = true }, colors = transparentItem()) {
                         Text(stringResource(R.string.battery_delete), color = MaterialTheme.colorScheme.error)

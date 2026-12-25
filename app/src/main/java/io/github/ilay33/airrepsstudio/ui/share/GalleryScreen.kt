@@ -2,7 +2,8 @@ package io.github.ilay33.airrepsstudio.ui.share
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import io.github.ilay33.airrepsstudio.race.from
@@ -210,7 +211,7 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
                             listOf(R.string.gallery_newest, R.string.gallery_best_match).forEachIndexed { i, title ->
                                 SegmentedButton(bestMatch == (i == 1), {
                                     bestMatch = i == 1
-                                    ui.edit().putBoolean("gallery.bestMatch", bestMatch).apply()
+                                    ui.edit { putBoolean("gallery.bestMatch", bestMatch) }
                                 }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(title)) }
                             }
                         }
@@ -218,7 +219,7 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(contentAlignment = Alignment.CenterStart) { FilterChip(mineOnly, {
                             mineOnly = !mineOnly
-                            ui.edit().putBoolean("gallery.mine", mineOnly).apply()
+                            ui.edit { putBoolean("gallery.mine", mineOnly) }
                         }, { Text(stringResource(R.string.gallery_my_earbuds)) },
                             leadingIcon = { Icon(if (mineOnly) Icons.Rounded.Check else Icons.Rounded.Earbuds, null, Modifier.size(18.dp)) }) }
                     }
@@ -239,11 +240,16 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
                         Text(stringResource(if (mineOnly && query.isEmpty()) R.string.gallery_none_mine else R.string.gallery_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 32.dp), textAlign = TextAlign.Center)
                     }
-                    items(entries, key = { it.id }) { e ->
+                    items(entries, key = { it.id }, contentType = { "tile" }) { e ->
+                        // Stable lambdas so unchanged tiles can skip when the grid recomposes (typing, filters).
+                        val matchChip: @Composable () -> Unit = remember(e.id, e.preset) {
+                            { CurrentEqMatchChipForShared(model, e.preset) }
+                        }
+                        val onTileClick = remember(e.id, e.preset) { { model.showIncoming(e.preset) } }
                         GalleryTile(e, matches = (distances[e.id] ?: Double.MAX_VALUE) <= SoundMatch.CLOSE,
                             mine = e.preset.isMadeFor(myModel, stock),
                             modifier = Modifier.animateItem(),
-                            matchChip = { CurrentEqMatchChipForShared(model, e.preset) }) { model.showIncoming(e.preset) }
+                            matchChip = matchChip, onClick = onTileClick)
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.gallery_footer) + "\n\n" + stringResource(R.string.gallery_share_hint),
@@ -256,6 +262,8 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
     }
 }
 
+private val GalleryTileShape = RoundedCornerShape(22.dp)
+
 /** A tile: badge (community or studio), the curve, name, what it is for, and who shared it. */
 @Composable
 private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Boolean, enabled: Boolean = true, modifier: Modifier,
@@ -265,11 +273,18 @@ private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Bool
     val dark = io.github.ilay33.airrepsstudio.ui.LocalAppLook.current.dark
     // Same light as the simple EQ's blob: a soft cyan–violet–pink glow, turned a little differently per tile.
     val turn = remember(entry.id) { (entry.id.fold(0) { h, c -> (h * 31 + c.code) and 0xFFFF } % 360).toFloat() }
-    Card(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+    val curveBrush = remember {
+        Brush.horizontalGradient(listOf(io.github.ilay33.airrepsstudio.ui.GLOW[0], io.github.ilay33.airrepsstudio.ui.GLOW[2], io.github.ilay33.airrepsstudio.ui.GLOW[3]))
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val glowBlur = remember(density) {
+        with(density) { androidx.compose.ui.graphics.BlurEffect(26.dp.toPx(), 26.dp.toPx(), androidx.compose.ui.graphics.TileMode.Decal) }
+    }
+    Card(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(), shape = GalleryTileShape,
         colors = CardDefaults.cardColors(containerColor = baseColor(dark).copy(alpha = if (dark) 0.7f else 0.8f))) {
         Box {
         androidx.compose.foundation.Canvas(Modifier.matchParentSize().graphicsLayer {
-            renderEffect = androidx.compose.ui.graphics.BlurEffect(26.dp.toPx(), 26.dp.toPx(), androidx.compose.ui.graphics.TileMode.Decal)
+            renderEffect = glowBlur
             alpha = if (dark) 0.42f else 0.5f
         }) {
             val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * 0.4f)
@@ -306,7 +321,7 @@ private fun GalleryTile(entry: PresetGallery.Entry, matches: Boolean, mine: Bool
                 }
             }
             MiniCurve(db, MaterialTheme.colorScheme.primary, centered = false, height = 40.dp, modifier = Modifier.fillMaxWidth(),
-                brush = Brush.horizontalGradient(listOf(io.github.ilay33.airrepsstudio.ui.GLOW[0], io.github.ilay33.airrepsstudio.ui.GLOW[2], io.github.ilay33.airrepsstudio.ui.GLOW[3])))
+                brush = curveBrush)
             Text(preset.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(entry.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -389,7 +404,7 @@ fun GallerySubmitDialog(preset: SharedPreset, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(enabled = PresetGallery.cleanDescription(text).isNotEmpty(), onClick = {
                 runCatching { PresetGallery.submission(preset, text) }.getOrNull()?.let {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url))) }
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, it.url.toUri())) }
                 }
                 onDismiss()
             }) { Text(stringResource(R.string.gallery_submit_continue)) }

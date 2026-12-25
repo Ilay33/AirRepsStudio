@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.animation.AnimatedVisibility
@@ -19,9 +18,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -50,7 +46,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Earbuds
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Translate
@@ -100,6 +96,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
@@ -113,8 +111,7 @@ import io.github.ilay33.airrepsstudio.ui.share.PresetTheme
 /** First launch, as on iOS (SetupView): welcome, look (Standard or Aura), then connect the earbuds and show what works. */
 object Setup {
     private const val KEY = "setup.done"
-    fun isDone(context: Context) = context.getSharedPreferences("ui", 0).getBoolean(KEY, false)
-    fun finish(context: Context) = context.getSharedPreferences("ui", 0).edit().putBoolean(KEY, true).apply()
+    fun finish(context: Context) = context.getSharedPreferences("ui", 0).edit { putBoolean(KEY, true) }
 }
 
 private enum class Step { WELCOME, LOOK, EARBUDS, PERSONALIZE }
@@ -414,7 +411,7 @@ private fun Unsupported(model: AppModel, chip: ChipInfo?) {
 private fun Contribute(model: AppModel) {
     val context = LocalContext.current
     val export = rememberDiagnosticsExport(model)
-    fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(paneColor()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -431,7 +428,7 @@ private fun Contribute(model: AppModel) {
                 Text(stringResource(R.string.setup_open_issue), maxLines = 1)
             }
             OutlinedButton(onClick = { open(GUIDE_URL) }, Modifier.weight(1f)) {
-                Icon(Icons.Rounded.MenuBook, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                Icon(Icons.AutoMirrored.Rounded.MenuBook, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.setup_guide), maxLines = 1)
             }
         }

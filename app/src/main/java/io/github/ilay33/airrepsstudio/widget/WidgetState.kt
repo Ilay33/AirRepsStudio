@@ -3,6 +3,7 @@ package io.github.ilay33.airrepsstudio.widget
 import android.content.ComponentName
 import android.content.Context
 import android.service.quicksettings.TileService
+import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.race.AirohaPEQ
@@ -129,7 +130,7 @@ object WidgetState {
         val now = of(model)
         // Keep last-known readings while disconnected; the UI marks the connection separately.
         val shown = now.withLastKnownBattery(load(context))
-        context.getSharedPreferences(PREFS, 0).edit().putString(KEY, shown.json()).apply()
+        context.getSharedPreferences(PREFS, 0).edit { putString(KEY, shown.json()) }
         (flow(context) as MutableStateFlow).value = shown
         runCatching { AirRepsStudioWidget().updateAll(context) }
         TileService.requestListeningState(context, ComponentName(context, NoiseTileService::class.java))

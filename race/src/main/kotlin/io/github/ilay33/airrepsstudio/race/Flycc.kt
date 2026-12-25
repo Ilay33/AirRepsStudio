@@ -256,7 +256,7 @@ class DeviceSettings(val raw: ByteArray) {
         return out ?: emptyList()
     }
 
-    fun byte(i: Int): Int? = if (i < raw.size) raw.u8(i) else null
+    fun byte(i: Int): Int? = if (i in raw.indices) raw.u8(i) else null
 
     /** A copy with one byte changed (demo buds, tests). */
     fun with(index: Int, value: Int): DeviceSettings =
@@ -300,7 +300,11 @@ sealed class FlyccMessage {
             val d = p.payload
             if (p.type == RaceType.COMMAND || p.type == RaceType.COMMAND_NO_RESPONSE) return Other(p)
             if (p.id == RaceID.PEQ_REALTIME) return PeqAck(d.isNotEmpty() && d.u8(0) == 0)
-            if (p.id == RaceID.NVKEY_READ) return NvkeyValue(if (d.size > 2) d.copyOfRange(2, d.size) else ByteArray(0))
+            if (p.id == RaceID.NVKEY_READ) return NvkeyValue(
+                // Payload is le16(value size) + value; never let trailing bytes
+                // past the declared size into the value (identity read-back
+                // compares byte-equal, and the partner path truncates too).
+                if (d.size > 2) d.copyOfRange(2, minOf(d.size, 2 + d.u16(0))) else ByteArray(0))
             if (p.id != RaceID.VENDOR || d.isEmpty()) return Other(p)
             return when (d.u8(0)) {
                 VendorSub.STATUS -> when {

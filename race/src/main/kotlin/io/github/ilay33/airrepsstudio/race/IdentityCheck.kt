@@ -44,7 +44,9 @@ object IdentityCheck {
     fun repairFirmwareOk(project: String?, firmware: String?, partnerFirmware: String? = null): Boolean {
         val re = when (project) { "S705" -> S705_ULTRA_V17; "S865" -> S865_ULTRA; else -> return false }
         if (firmware == null || !re.containsMatchIn(firmware.trim())) return false
-        return partnerFirmware.isNullOrBlank() || re.containsMatchIn(partnerFirmware.trim())
+        // Null = partner not asked (agent-only display check). A blank string
+        // was asked and read back empty: not confirmed, never a pass.
+        return partnerFirmware == null || re.containsMatchIn(partnerFirmware.trim())
     }
 
     suspend fun run(session: BudsSession): Result {

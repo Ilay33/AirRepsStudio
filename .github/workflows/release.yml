@@ -9,6 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Verify tag matches app version
+        run: |
+          version=$(sed -n 's/.*val appVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match appVersionName $version in app/build.gradle.kts."
+            exit 1
+          fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -16,7 +23,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Install Android SDK platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" || true
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are not all set; refusing to publish a debug-signed release."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/airreps-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/airreps-release.jks" >> "$GITHUB_ENV"
+          echo "REQUIRE_RELEASE_SIGNING=1" >> "$GITHUB_ENV"
+          echo "Release keystore decoded."
       - name: Test and build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
           ./gradlew :race:test :app:assembleRelease
@@ -26,16 +52,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: AirReps Studio for Android ${{ github.ref_name }}
-          prerelease: true
+          prerelease: false
+          fail_on_unmatched_files: true
           files: |
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
             Built by Ilay33.
 
-            **Synced with AirReps Studio v1.22.0, plus new Lab tools and a DSP fix.**
+            **Version 1.0.0 — all AirReps Studio site features are in.**
 
-            The Firmware tab now lists the new ULTRA v1.8.0 test builds: **Test 4 for Pro 2 V5.3 TB** (Test 2 stays listed as a rollback option) and **Test 5 for Pro 3 V7 TB**. They bring the Apple TV volume and Voice Memos / Messages recording fixes from upstream. They are test builds, checked in an emulator upstream and not yet run on real earbuds there, so they stay gated to confirmed base versions. **ULTRA v1.7.0 is still the recommended version** for both models.
+            This is the first full release. The app is synced with **AirReps Studio v1.22.0**, so everything the site can do is here on Android: Controls, EQ, Identity, Firmware and Advanced, with the same safeguards for held and tester firmware. Releases are now signed with a dedicated keystore, and this build includes a round of optimization and an expanded Baseline Profile for faster startup.
+
+            The Firmware tab lists the new ULTRA v1.8.0 test builds: **Test 4 for Pro 2 V5.3 TB** (Test 2 stays listed as a rollback option) and **Test 5 for Pro 3 V7 TB**. They bring the Apple TV volume and Voice Memos / Messages recording fixes from upstream. They are test builds, checked in an emulator upstream and not yet run on real earbuds there, so they stay gated to confirmed base versions. **ULTRA v1.7.0 is still the recommended version** for both models.
 
             ### Firmware safety
 
@@ -45,6 +74,8 @@ jobs:
 
             ### New in this release
 
+            - **Signed releases.** Release APKs are signed with a dedicated keystore instead of the debug key, so updates can be trusted to come from here. If you installed an earlier debug-signed release, uninstall it once before installing 1.0.0; updates after that install normally.
+            - **Faster and lighter.** Optimization pass across the UI and packet handling, plus an expanded Baseline Profile covering startup, Controls and EQ, so the app opens and scrolls more smoothly.
             - **Identity write in Lab (experimental).** Serial, model and related records can be written from Advanced → Lab, behind a typed acknowledgement, a backup of the current values, read-before-write and read-back verification on both buds. Factory calibration and private keys stay refused, and serials are masked in the packet log.
             - **Report a problem.** Advanced → Report builds a summary (model, chip, firmware, battery, listening mode, QC — no serial, MAC or device name), shows the exact payload, and sends only after you confirm.
             - **EQ match chips.** Presets, custom EQs, slots, Gallery tiles and Share import previews show how close their curve is to the current one, as a percentage.

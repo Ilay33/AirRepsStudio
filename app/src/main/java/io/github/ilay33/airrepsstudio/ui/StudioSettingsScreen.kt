@@ -23,7 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +55,7 @@ internal enum class StudioLanguage(val tag: String, val title: String) {
 
         fun apply(context: Context, language: StudioLanguage) {
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY, language.name).apply()
+                .edit { putString(KEY, language.name) }
             if (Build.VERSION.SDK_INT >= 33) {
                 context.getSystemService(android.app.LocaleManager::class.java).applicationLocales =
                     LocaleList.forLanguageTags(language.tag)
@@ -111,7 +113,7 @@ internal fun StudioSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            SettingsSection("About & licenses", Icons.Rounded.OpenInNew) {
+            SettingsSection("About & licenses", Icons.AutoMirrored.Rounded.OpenInNew) {
                 Text("AirReps Studio for Android is an independent community app. It is not an official release of the AirReps Studio web project.",
                     color = StudioDesign.secondary, fontSize = 14.sp)
                 Spacer(Modifier.height(4.dp))
@@ -157,7 +159,7 @@ private fun SettingsOption(label: String, selected: Boolean, description: String
 private fun LicenseRow(title: String, license: String, url: String, context: Context) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri())) }
         }.padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -165,6 +167,6 @@ private fun LicenseRow(title: String, license: String, url: String, context: Con
             Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(license, color = StudioDesign.secondary, fontSize = 12.sp)
         }
-        Icon(Icons.Rounded.OpenInNew, "Open $title repository", tint = StudioDesign.accent)
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open $title repository", tint = StudioDesign.accent)
     }
 }

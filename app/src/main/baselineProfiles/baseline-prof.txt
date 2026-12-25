@@ -1,5 +1,32 @@
-HSPLio/github/ilay33/airrepsstudio/MainActivity;-><init>()V
-HSPLio/github/ilay33/airrepsstudio/MainActivity;->onCreate(Landroid/os/Bundle;)V
-HSPLio/github/ilay33/airrepsstudio/AirRepsStudioApp;-><init>()V
-HSPLio/github/ilay33/airrepsstudio/AirRepsStudioApp;->onCreate()V
-HSPLio/github/ilay33/airrepsstudio/AppModel;-><init>(Landroid/content/Context;)V
+# Hand-written Baseline Profile (no Macrobenchmark module in this project yet).
+# Replace with a generated profile when a :baselineprofile module is added:
+#   .\gradlew.bat :app:generateReleaseBaselineProfile
+# Rule format: H = hot, S = startup, P = post-startup; ** matches anything.
+# A wildcard class suffix takes no ';' before '->' (the ** covers it and any
+# inner-class suffix), as in AndroidX's own baseline-prof.txt files.
+# Scoped to the startup path + first screens (Controls/EQ) + session core,
+# not the whole app, to keep install-time compilation and size in check.
+#
+# App entry
+HSPLio/github/ilay33/airrepsstudio/AirRepsStudioApp**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/MainActivity**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/AppModel**->**(**)**
+Lio/github/ilay33/airrepsstudio/AirRepsStudioApp;
+Lio/github/ilay33/airrepsstudio/MainActivity;
+Lio/github/ilay33/airrepsstudio/AppModel;
+# Theme / design system (first frame)
+HSPLio/github/ilay33/airrepsstudio/ui/StudioDesignKt**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/ui/AppearanceKt**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/ui/ThemeKt**->**(**)**
+# Shell + first screens: Controls (StudioScreens), EQ, disconnected/setup
+HSPLio/github/ilay33/airrepsstudio/ui/HomeScreenKt**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/ui/StudioScreensKt**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/ui/EqualizerScreenKt**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/ui/SetupScreenKt**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/ui/OverviewScreenKt**->**(**)**
+# Session / protocol core used right after launch (connect, battery, modes)
+HSPLio/github/ilay33/airrepsstudio/race/BudsSession**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/race/SessionKt**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/race/Flycc**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/race/Frame**->**(**)**
+HSPLio/github/ilay33/airrepsstudio/race/OutgoingGuard**->**(**)**

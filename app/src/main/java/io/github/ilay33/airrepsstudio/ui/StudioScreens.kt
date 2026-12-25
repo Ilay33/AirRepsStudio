@@ -33,37 +33,24 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.PersonOutline
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoiseAware
-import androidx.compose.material.icons.rounded.NoiseControlOff
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.WifiTethering
-import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,7 +88,6 @@ import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.race.BudsState
 import io.github.ilay33.airrepsstudio.race.BatteryIndicators
-import io.github.ilay33.airrepsstudio.race.EQPreset
 import io.github.ilay33.airrepsstudio.race.NoiseControl
 import io.github.ilay33.airrepsstudio.race.BudsOption
 import io.github.ilay33.airrepsstudio.race.ANCFilter
@@ -813,7 +799,7 @@ private fun RowIcon(title: String) {
         "ear" in title.lowercase() -> Icons.Rounded.Hearing
         "tap" in title.lowercase() || "Touch" in title || "Press" in title -> Icons.Rounded.TouchApp
         "Siri" in title -> Icons.Rounded.Mic
-        "Case" in title -> Icons.Rounded.VolumeUp
+        "Case" in title -> Icons.AutoMirrored.Rounded.VolumeUp
         "Multipoint" in title -> Icons.Rounded.Devices
         "Head" in title -> Icons.Rounded.Headphones
         "Adaptive" in title || "Vivid" in title -> Icons.Rounded.AutoAwesome

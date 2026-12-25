@@ -1,7 +1,6 @@
 package io.github.ilay33.airrepsstudio.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -9,7 +8,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -30,7 +28,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,17 +43,12 @@ import androidx.compose.ui.unit.sp
 import io.github.ilay33.airrepsstudio.race.AirohaPEQ
 import io.github.ilay33.airrepsstudio.race.GraphicEQ
 import io.github.ilay33.airrepsstudio.race.PEQBand
-import io.github.ilay33.airrepsstudio.race.ToneEQ
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 private const val F_MIN = AirohaPEQ.FREQUENCY_MIN
 private const val F_MAX = AirohaPEQ.FREQUENCY_MAX
@@ -96,6 +88,10 @@ fun EQGraph(
     }
     val latestBands by rememberUpdatedState(bands)
     val latestSelected by rememberUpdatedState(selected)
+    // pointerInput(Unit) below never restarts, so its callbacks must be the current ones:
+    // callers capture the EQ being edited, and a stale capture would revert newer edits.
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestOnChange by rememberUpdatedState(onChange)
     val pad = 12f
 
     fun x(f: Double, w: Float) = (log10(f / F_MIN) / log10(F_MAX / F_MIN)).toFloat() * w
@@ -112,7 +108,7 @@ fun EQGraph(
                     val b = latestBands[i]
                     hypot(x(b.frequency, w) - p.x, y(b.gain, h) - p.y)
                 } ?: -1
-                if (dragging >= 0) { onSelect(dragging); draggingPoint = true }
+                if (dragging >= 0) { latestOnSelect(dragging); draggingPoint = true }
             },
             onDragEnd = { dragging = -1; draggingPoint = false },
             onDragCancel = { dragging = -1; draggingPoint = false },
@@ -123,14 +119,14 @@ fun EQGraph(
             val f = freq(change.position.x, w)
             val snapped = if (f >= 1000) (f / 10).roundToInt() * 10.0 else f.roundToInt().toDouble()
             val g = (gain(change.position.y, h) * 10).roundToInt() / 10.0
-            onChange(i, latestBands[i].copy(frequency = snapped, gain = g).clamped)
+            latestOnChange(i, latestBands[i].copy(frequency = snapped, gain = g).clamped)
         }
     }.pointerInput(Unit) {
         detectTapGestures { p ->
             val w = size.width.toFloat(); val h = size.height.toFloat()
             latestBands.indices.minByOrNull { i ->
                 val b = latestBands[i]; hypot(x(b.frequency, w) - p.x, y(b.gain, h) - p.y)
-            }?.let { if (it != latestSelected) onSelect(it) }
+            }?.let { if (it != latestSelected) latestOnSelect(it) }
         }
     }
 
@@ -196,6 +192,8 @@ fun GraphicSliders(gains: List<Double>, onChange: (Int, Double) -> Unit, onFocus
 private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onFocus: () -> Unit, modifier: Modifier) {
         val haptics = LocalHapticFeedback.current
     val latest by rememberUpdatedState(gain)
+    val latestOnChange by rememberUpdatedState(onChange)
+    val latestOnFocus by rememberUpdatedState(onFocus)
     var active by remember { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val g = gain.roundToInt()
@@ -206,17 +204,17 @@ private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onF
                 fun set(y: Float) {
                     val v = ((0.5f - y / size.height) * 2 * GraphicEQ.MAX).roundToInt().toDouble().coerceIn(GraphicEQ.MIN, GraphicEQ.MAX)
                     if (v != latest) {
-                        onChange(v)
+                        latestOnChange(v)
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                     }
                 }
                 detectDragGestures(
-                    onDragStart = { active = true; onFocus(); set(it.y) },
+                    onDragStart = { active = true; latestOnFocus(); set(it.y) },
                     onDragEnd = { active = false },
                     onDragCancel = { active = false },
                 ) { change, _ -> change.consume(); set(change.position.y) }
             }.pointerInput(Unit) {
-                detectTapGestures { onFocus() }
+                detectTapGestures { latestOnFocus() }
             },
         ) {
             val trackW = 14.dp.toPx()

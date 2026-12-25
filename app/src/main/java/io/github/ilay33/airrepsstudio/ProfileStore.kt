@@ -1,6 +1,7 @@
 package io.github.ilay33.airrepsstudio
 
 import android.content.Context
+import androidx.core.content.edit
 import io.github.ilay33.airrepsstudio.race.DeviceProfile
 
 /**
@@ -14,12 +15,12 @@ class ProfileStore(private val context: Context, private val demo: Boolean) {
     fun load(): List<DeviceProfile> = DeviceProfile.listFromJson(prefs.getString("list.v1", null))
 
     fun save(list: List<DeviceProfile>) {
-        prefs.edit().putString("list.v1", DeviceProfile.listToJson(list)).apply()
+        prefs.edit { putString("list.v1", DeviceProfile.listToJson(list)) }
     }
 
     var currentID: String?
         get() = prefs.getString("current.v1", null)
-        set(v) = prefs.edit().putString("current.v1", v).apply()
+        set(v) = prefs.edit { putString("current.v1", v) }
 
     /** The factory tunings of a profile (null: the preferences of app versions without profiles). */
     fun stockPrefs(profile: String?) =
@@ -33,7 +34,7 @@ class ProfileStore(private val context: Context, private val demo: Boolean) {
     fun migrateIfNeeded(name: String): List<DeviceProfile> {
         val list = load()
         val done = prefs.getBoolean("migrated", false)
-        prefs.edit().putBoolean("migrated", true).apply()
+        prefs.edit { putBoolean("migrated", true) }
         if (list.isNotEmpty() || done || demo) return list
         val old = CustomEQStore(context, demo)
         if (!old.hasData()) return emptyList()
@@ -42,14 +43,14 @@ class ProfileStore(private val context: Context, private val demo: Boolean) {
         val chip = oldStock.getString("owner", null)?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
         val profile = DeviceProfile(name = name, chip = chip)
         old.copy(CustomEQStore(context, demo, profile.id))
-        stockPrefs(profile.id).edit().apply { oldStock.all.forEach { (k, v) -> if (v is String) putString(k, v) } }.apply()
+        stockPrefs(profile.id).edit { oldStock.all.forEach { (k, v) -> if (v is String) putString(k, v) } }
         // The model picked per chip goes to this profile.
         val ui = context.getSharedPreferences("ui", 0)
-        ui.edit().apply {
+        ui.edit {
             ui.all.forEach { (k, v) ->
                 if (k.startsWith("cloneModel.") && '@' !in k && k != "cloneModel.huilian" && v is String) putString("$k@${profile.id}", v)
             }
-        }.apply()
+        }
         save(listOf(profile))
         currentID = profile.id
         return listOf(profile)
@@ -58,8 +59,8 @@ class ProfileStore(private val context: Context, private val demo: Boolean) {
     /** Removes everything a profile kept here (its battery log goes with [BatteryLog.remove]). */
     fun removeData(id: String) {
         CustomEQStore(context, demo, id).clear()
-        stockPrefs(id).edit().clear().apply()
+        stockPrefs(id).edit { clear() }
         val ui = context.getSharedPreferences("ui", 0)
-        ui.edit().apply { ui.all.keys.filter { it.startsWith("cloneModel.") && it.endsWith("@$id") }.forEach(::remove) }.apply()
+        ui.edit { ui.all.keys.filter { it.startsWith("cloneModel.") && it.endsWith("@$id") }.forEach(::remove) }
     }
 }

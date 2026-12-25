@@ -13,6 +13,7 @@ import android.media.AudioPlaybackConfiguration
 import android.media.AudioManager
 import android.media.AudioAttributes
 import android.app.Application
+import androidx.core.content.edit
 import io.github.ilay33.airrepsstudio.bt.DemoHuilian
 import io.github.ilay33.airrepsstudio.race.HR
 import io.github.ilay33.airrepsstudio.race.Huilian
@@ -498,7 +499,7 @@ class AppModel(private val app: Application) {
     fun reportedUnknown(): Set<String> = ui.getStringSet("reportedUnknownEarbuds", emptySet()) ?: emptySet()
 
     fun markUnknownReported(keys: List<String>) {
-        ui.edit().putStringSet("reportedUnknownEarbuds", reportedUnknown() + keys).apply()
+        ui.edit { putStringSet("reportedUnknownEarbuds", reportedUnknown() + keys) }
     }
 
     fun makeUnknownDevicesReport(earbuds: String, clone: String? = null): io.github.ilay33.airrepsstudio.race.Diagnostics? {
@@ -943,13 +944,13 @@ class AppModel(private val app: Application) {
     fun chooseCloneModel(key: String, id: String) {
         _cloneModels.value = _cloneModels.value + (key to id)
         val profile = _currentProfileID.value
-        ui.edit().putString(if (key == "huilian" || profile == null) "cloneModel.$key" else "cloneModel.$key@$profile", id).apply()
+        ui.edit { putString(if (key == "huilian" || profile == null) "cloneModel.$key" else "cloneModel.$key@$profile", id) }
     }
     private val _shareAuthor = MutableStateFlow(ui.getString("shareAuthor", "") ?: "")
     val shareAuthor: StateFlow<String> = _shareAuthor.asStateFlow()
     fun setShareAuthor(a: String) {
         _shareAuthor.value = a.take(SharedPreset.MAX_NAME_LENGTH)
-        ui.edit().putString("shareAuthor", _shareAuthor.value).apply()
+        ui.edit { putString("shareAuthor", _shareAuthor.value) }
     }
 
     fun setTheme(id: String, theme: Int) {
@@ -1741,7 +1742,7 @@ class AppModel(private val app: Application) {
         // The cached curves belong to one pair of buds: other buds (or new firmware) may be tuned differently.
         val owner = "${chip.name} ${chip.firmware ?: "?"}"
         if (prefs.getString("owner", null) != owner) {
-            prefs.edit().clear().putString("owner", owner).apply()
+            prefs.edit { clear(); putString("owner", owner) }
             _stockCurves.value = emptyMap()
         }
         for (preset in availablePresets(buds.value)) {
@@ -1750,7 +1751,7 @@ class AppModel(private val app: Application) {
                 val data = runCatching { session.readStockCurveData(preset) }.getOrNull() ?: return@repeat
                 val curve = StockCurve.parse(data) ?: return@repeat
                 _stockCurves.value += preset to curve
-                prefs.edit().putString(preset.name, data.hex()).apply()
+                prefs.edit { putString(preset.name, data.hex()) }
             }
         }
     }
@@ -1944,19 +1945,19 @@ class AppModel(private val app: Application) {
 
     /** Remembers [backup] as the last one, so a later flash can offer to restore it. */
     fun saveStoredEarbudBackup(backup: EarbudSettingsBackup) {
-        earbudBackupPrefs.edit().putString("json", backup.toJson()).apply()
+        earbudBackupPrefs.edit { putString("json", backup.toJson()) }
         _storedEarbudBackup.value = backup
     }
 
     /** Call after a successful flash: with a stored backup, the restore offer appears. */
     fun noteFlashSucceeded() {
         if (_storedEarbudBackup.value == null) return
-        earbudBackupPrefs.edit().putBoolean("postFlashPending", true).apply()
+        earbudBackupPrefs.edit { putBoolean("postFlashPending", true) }
         _postFlashRestorePending.value = true
     }
 
     fun dismissPostFlashRestore() {
-        earbudBackupPrefs.edit().putBoolean("postFlashPending", false).apply()
+        earbudBackupPrefs.edit { putBoolean("postFlashPending", false) }
         _postFlashRestorePending.value = false
     }
 

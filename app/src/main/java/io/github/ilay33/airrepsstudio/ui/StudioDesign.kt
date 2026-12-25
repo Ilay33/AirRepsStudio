@@ -121,7 +121,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Spacer
@@ -175,17 +174,26 @@ internal object StudioDesign {
     )
 }
 
+// Hoisted so glass surfaces/tab bar do not allocate shapes and animation specs on every recomposition.
+internal val StudioGlassShape = RoundedCornerShape(24.dp)
+private val StudioPillShape = RoundedCornerShape(percent = 50)
+private val GlassEdgeSpring = spring<Float>(dampingRatio = .78f, stiffness = 420f)
+private val TabPillSpring = spring<Float>(dampingRatio = .76f, stiffness = 360f)
+private val StudioShapes = androidx.compose.material3.Shapes(
+    small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp))
+
 /** Frosted translucent panel with a soft tint glow and specular edge. */
 @Composable
 internal fun StudioGlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = StudioGlassShape,
     selected: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val edgeProgress = animateFloatAsState(
         if (selected) 1f else 0f,
-        spring(dampingRatio = .78f, stiffness = 420f),
+        GlassEdgeSpring,
         label = "glass-edge",
     )
     // Only the threshold crossing matters, so the spring does not recompose
@@ -213,6 +221,15 @@ internal fun StudioGlassSurface(
             1f to Color.Black.copy(alpha = .10f),
         )
     }
+    // Stronger tint for the backdrop-sampling branch; remembered like [tint].
+    val tintStrong = remember {
+        Brush.linearGradient(listOf(
+            StudioDesign.accent.copy(alpha = .20f), Color.White.copy(alpha = .10f),
+            StudioDesign.coral.copy(alpha = .12f), Color.Transparent,
+        ))
+    }
+    // Reused in the draw phase instead of allocating a Path per draw (scroll frames).
+    val outlinePath = remember { Path() }
     if (backdrop == null) {
         // Lightweight glass for cards in scrolling content: no backdrop
         // sampling and no blur layer. The tint and sheen that used to be
@@ -232,7 +249,7 @@ internal fun StudioGlassSurface(
                     )
                     translate(top = 1.dp.toPx()) {
                         drawPath(
-                            Path().apply { addOutline(outline) },
+                            outlinePath.apply { reset(); addOutline(outline) },
                             Color.White.copy(alpha = .075f),
                             style = Stroke(1.dp.toPx()),
                         )
@@ -261,22 +278,12 @@ internal fun StudioGlassSurface(
         Box(
             Modifier.matchParentSize().graphicsLayer { alpha = .72f }
                 .blur(if (android.os.Build.VERSION.SDK_INT >= 31) 18.dp else 0.dp)
-                .background(Brush.linearGradient(listOf(
-                    StudioDesign.accent.copy(alpha = .20f), Color.White.copy(alpha = .10f),
-                    StudioDesign.coral.copy(alpha = .12f), Color.Transparent,
-                )))
+                .background(tintStrong)
         )
         // A broad, low-contrast sheen catches the upper rim and gives the
         // translucent fill a curved-glass read without obscuring text.
         Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = .105f),
-                    .18f to StudioDesign.glassInnerGlow,
-                    .58f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = .10f),
-                ),
-            ),
+            Modifier.matchParentSize().background(sheen),
         )
         Box(Modifier.matchParentSize().padding(top = 1.dp).border(1.dp, Color.White.copy(alpha = .075f), shape))
         content()
@@ -319,14 +326,15 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
         StudioGlassSurface(Modifier.fillMaxSize(), CircleShape) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
             val itemWidth = maxWidth / tabs.size
-            val animatedIndex by animateFloatAsState(
-                visualIndex.toFloat(), spring(dampingRatio = .76f, stiffness = 360f), label = "tab-glass-pill",
+            val animatedIndex = animateFloatAsState(
+                visualIndex.toFloat(), TabPillSpring, label = "tab-glass-pill",
             )
             Box(
-                Modifier.offset { IntOffset((itemWidth.roundToPx() * animatedIndex).roundToInt(), 0) }
-                    .width(itemWidth).fillMaxSize().clip(RoundedCornerShape(percent = 50))
+                // Read in the layout phase (offset lambda) so pill animation does not recompose the tab bar.
+                Modifier.offset { IntOffset((itemWidth.roundToPx() * animatedIndex.value).roundToInt(), 0) }
+                    .width(itemWidth).fillMaxSize().clip(StudioPillShape)
                     .background(StudioDesign.text.copy(alpha = .14f))
-                    .border(1.dp, StudioDesign.glassHighlight, RoundedCornerShape(percent = 50))
+                    .border(1.dp, StudioDesign.glassHighlight, StudioPillShape)
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEach { (title, icon, index) ->
@@ -359,8 +367,11 @@ private fun Modifier.clickableTab(title: String, isSelected: Boolean, onClick: (
 @Composable
 internal fun StudioPalette(content: @Composable () -> Unit) {
     val base = MaterialTheme.colorScheme
-    MaterialTheme(
-        colorScheme = base.copy(
+    val dark = StudioDesign.dark
+    val background = StudioDesign.background
+    // Remembered: a fresh ColorScheme instance on every recomposition invalidated
+    // every MaterialTheme reader in the wrapped subtree.
+    val scheme = remember(base, dark, background) { base.copy(
             primary = StudioDesign.accent,
             onPrimary = Color.White,
             primaryContainer = StudioDesign.accent.copy(alpha = .24f),
@@ -389,12 +400,8 @@ internal fun StudioPalette(content: @Composable () -> Unit) {
             inverseSurface = StudioDesign.text,
             inverseOnSurface = StudioDesign.background,
             scrim = Color.Black.copy(alpha = .55f),
-        ),
-        shapes = androidx.compose.material3.Shapes(
-            small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(20.dp),
-            large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp)),
-        content = content,
-    )
+    ) }
+    MaterialTheme(colorScheme = scheme, shapes = StudioShapes, content = content)
 }
 
 /** Liquid-glass dialog: translucent surface, specular edge, pill buttons via content. */
@@ -944,6 +951,14 @@ fun LiquidSlider(
         // Write-on-release: fire after the next frame so callers reading their
         // just-updated local value see the released value, not the stale one.
         val finishedState = rememberUpdatedState(onValueChangeFinished)
+        // The drag animation and the snapshotFlow below are remembered once, so they must read the
+        // current value/callback/range through updated state, not the first composition's captures:
+        // otherwise the thumb ignores external value changes and drags call a stale onValueChange.
+        val latestValue by rememberUpdatedState(value)
+        val latestOnValueChange by rememberUpdatedState(onValueChange)
+        val latestRange by rememberUpdatedState(valueRange)
+        val latestTrackWidth by rememberUpdatedState(trackWidth)
+        val latestIsLtr by rememberUpdatedState(isLtr)
         fun notifyFinished() {
             if (finishedState.value != null) animationScope.launch {
                 withFrameNanos { }
@@ -963,7 +978,7 @@ fun LiquidSlider(
                 onDragStopped = {
                     if (didDrag) {
                         didDrag = false
-                        onValueChange(targetValue)
+                        latestOnValueChange(targetValue)
                         notifyFinished()
                     }
                 },
@@ -971,16 +986,17 @@ fun LiquidSlider(
                     if (!didDrag) {
                         didDrag = dragAmount.x != 0f
                     }
-                    val delta = (valueRange.endInclusive - valueRange.start) * (dragAmount.x / trackWidth)
-                    onValueChange(
-                        if (isLtr) (targetValue + delta).coerceIn(valueRange)
-                        else (targetValue - delta).coerceIn(valueRange)
+                    val range = latestRange
+                    val delta = (range.endInclusive - range.start) * (dragAmount.x / latestTrackWidth)
+                    latestOnValueChange(
+                        if (latestIsLtr) (targetValue + delta).coerceIn(range)
+                        else (targetValue - delta).coerceIn(range)
                     )
                 }
             )
         }
         LaunchedEffect(dampedDragAnimation) {
-            snapshotFlow { value() }
+            snapshotFlow { latestValue() }
                 .collectLatest { value ->
                     if (dampedDragAnimation.targetValue != value) {
                         dampedDragAnimation.updateValue(value)
@@ -995,13 +1011,14 @@ fun LiquidSlider(
                     .background(trackColor)
                     .pointerInput(animationScope) {
                         detectTapGestures { position ->
-                            val delta = (valueRange.endInclusive - valueRange.start) * (position.x / trackWidth)
+                            val range = latestRange
+                            val delta = (range.endInclusive - range.start) * (position.x / latestTrackWidth)
                             val targetValue =
-                                (if (isLtr) valueRange.start + delta
-                                else valueRange.endInclusive - delta)
-                                    .coerceIn(valueRange)
+                                (if (latestIsLtr) range.start + delta
+                                else range.endInclusive - delta)
+                                    .coerceIn(range)
                             dampedDragAnimation.animateToValue(targetValue)
-                            onValueChange(targetValue)
+                            latestOnValueChange(targetValue)
                             notifyFinished()
                         }
                     }
@@ -1161,6 +1178,11 @@ fun LiquidToggle(
     val animationScope = rememberCoroutineScope()
     var didDrag by remember { mutableStateOf(false) }
     var fraction by remember { mutableFloatStateOf(if (selected()) 1f else 0f) }
+    // Same stale-capture guard as LiquidSlider: the remembered drag animation must call the
+    // current onSelect/selected (callers capture e.g. the selected band or option in them).
+    val latestSelected by rememberUpdatedState(selected)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestIsLtr by rememberUpdatedState(isLtr)
     val dampedDragAnimation = remember(animationScope) {
         DampedDragAnimation(
             animationScope = animationScope,
@@ -1173,11 +1195,11 @@ fun LiquidToggle(
             onDragStopped = {
                 if (didDrag) {
                     fraction = if (targetValue >= 0.5f) 1f else 0f
-                    onSelect(fraction == 1f)
+                    latestOnSelect(fraction == 1f)
                     didDrag = false
                 } else {
-                    fraction = if (selected()) 0f else 1f
-                    onSelect(fraction == 1f)
+                    fraction = if (latestSelected()) 0f else 1f
+                    latestOnSelect(fraction == 1f)
                 }
             },
             onDrag = { _, dragAmount ->
@@ -1186,7 +1208,7 @@ fun LiquidToggle(
                 }
                 val delta = dragAmount.x / dragWidth
                 fraction =
-                    if (isLtr) (fraction + delta).fastCoerceIn(0f, 1f)
+                    if (latestIsLtr) (fraction + delta).fastCoerceIn(0f, 1f)
                     else (fraction - delta).fastCoerceIn(0f, 1f)
             }
         )
@@ -1198,7 +1220,7 @@ fun LiquidToggle(
             }
     }
     LaunchedEffect(selected) {
-        snapshotFlow { selected() }
+        snapshotFlow { latestSelected() }
             .collectLatest { isSelected ->
                 val target = if (isSelected) 1f else 0f
                 if (target != fraction) {

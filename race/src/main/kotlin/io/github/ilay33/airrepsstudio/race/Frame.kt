@@ -19,10 +19,13 @@ private const val HEX_UPPER = "0123456789ABCDEF"
 private const val HEX_LOWER = "0123456789abcdef"
 
 /** Uppercase hex, space separated (`05 5A …`); empty array is `""`. No per-byte Formatter. */
-fun ByteArray.hex(): String {
-    if (isEmpty()) return ""
-    val out = StringBuilder(size * 3 - 1)
-    for (i in indices) {
+fun ByteArray.hex(): String = hexFirst(size)
+
+/** Like [hex] over only the first [count] bytes (masked log lines); no slice copy first. */
+internal fun ByteArray.hexFirst(count: Int): String {
+    if (count <= 0) return ""
+    val out = StringBuilder(count * 3 - 1)
+    for (i in 0 until count) {
         if (i > 0) out.append(' ')
         val v = this[i].toInt() and 0xFF
         out.append(HEX_UPPER[v shr 4]).append(HEX_UPPER[v and 0xF])
@@ -40,29 +43,43 @@ fun ByteArray.hexCompact(startIndex: Int = 0, endIndex: Int = size): String {
     return out.toString()
 }
 
-/** `0x` + [value] as exactly [width] uppercase hex digits, without Formatter. */
-internal fun hexPrefixed(value: Int, width: Int): String {
-    val out = StringBuilder(2 + width).append("0x")
+/** [value] as exactly [width] uppercase hex digits, without Formatter. */
+internal fun hexUpper(value: Int, width: Int): String {
+    val out = StringBuilder(width)
     for (shift in (width - 1) * 4 downTo 0 step 4) out.append(HEX_UPPER[(value shr shift) and 0xF])
     return out.toString()
 }
 
+/** `0x` + [value] as exactly [width] uppercase hex digits, without Formatter. */
+internal fun hexPrefixed(value: Int, width: Int): String = "0x" + hexUpper(value, width)
+
+/**
+ * Hex digits in [s] as bytes; every other character is ignored. Null on an
+ * odd digit count (or a non-ASCII digit [Char.digitToIntOrNull] rejects).
+ * One pass: ASCII digits take the fast path, anything else keeps the exact
+ * old predicate.
+ */
 fun hexBytes(s: String): ByteArray? {
-    var nibbles = 0
-    for (c in s) if (c.isDigit() || c.lowercaseChar() in 'a'..'f') nibbles++
-    if (nibbles % 2 != 0) return null
-    val out = ByteArray(nibbles / 2)
+    val out = ByteArray(s.length / 2)
     var at = 0
     var high = -1
     for (c in s) {
-        if (!c.isDigit() && c.lowercaseChar() !in 'a'..'f') continue
-        val v = c.digitToIntOrNull(16) ?: return null
+        val v = when (c) {
+            in '0'..'9' -> c - '0'
+            in 'a'..'f' -> c - 'a' + 10
+            in 'A'..'F' -> c - 'A' + 10
+            else -> {
+                if (!c.isDigit() && c.lowercaseChar() !in 'a'..'f') continue
+                c.digitToIntOrNull(16) ?: return null
+            }
+        }
         if (high < 0) high = v else {
             out[at++] = ((high shl 4) or v).toByte()
             high = -1
         }
     }
-    return out
+    if (high >= 0) return null
+    return if (at == out.size) out else out.copyOf(at)
 }
 
 enum class RaceType(val raw: Int, val shortName: String) {
@@ -122,11 +139,27 @@ object RaceFrame {
 
     /** Decodes exactly one complete frame. */
     fun decode(b: ByteArray): RacePacket {
-        if (!looksLikeRace(b)) throw RaceFrameError.NotRace
-        val type = RaceType.of(b.u8(1))!!
+        // looksLikeRace + type/length, read once instead of three times.
+        if (b.size < HEADER_SIZE || (b.u8(0) != START && b.u8(0) != START_FOTA)) throw RaceFrameError.NotRace
+        val type = RaceType.of(b.u8(1)) ?: throw RaceFrameError.NotRace
         val len = length(b)
+        if (len < 2) throw RaceFrameError.NotRace
         if (b.size != 4 + len) throw RaceFrameError.LengthMismatch(len, b.size - 4)
         return RacePacket(type, b.u16(4), b.copyOfRange(6, b.size))
+    }
+
+    /**
+     * Id of the complete frame starting at [offset] and ending exactly at the
+     * array end, else null. Header-only twin of [decodeOrNullAt] for callers
+     * that need just the id/shape: no payload copy.
+     */
+    internal fun completeFrameIdAt(b: ByteArray, offset: Int): Int? {
+        if (b.size - offset < HEADER_SIZE) return null
+        if (b.u8(offset) != START && b.u8(offset) != START_FOTA) return null
+        if (RaceType.of(b.u8(offset + 1)) == null) return null
+        val len = b.u16(offset + 2)
+        if (len < 2 || b.size - offset != 4 + len) return null
+        return b.u16(offset + 4)
     }
 
     fun decodeOrNull(b: ByteArray): RacePacket? = try { decode(b) } catch (_: RaceFrameError) { null }

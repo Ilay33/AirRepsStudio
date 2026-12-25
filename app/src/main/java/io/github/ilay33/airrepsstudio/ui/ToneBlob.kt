@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableFloatStateOf
@@ -40,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
@@ -53,7 +51,6 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotateRad
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -103,6 +100,10 @@ fun ToneBlob(tone: List<Double>, names: List<String>, onChange: (List<Double>) -
     val density = LocalDensity.current
     var drag by remember { mutableStateOf<Pair<Int, Double>?>(null) }
     val latestTone by rememberUpdatedState(tone)
+    // pointerInput(Unit) below never restarts; callers capture the EQ being edited in onChange,
+    // so a stale capture would revert edits made since this blob first composed.
+    val latestOnChange by rememberUpdatedState(onChange)
+    val latestOnFocus by rememberUpdatedState(onFocus)
     fun gain(i: Int) = (latestTone.getOrNull(i) ?: 0.0).roundToInt().toDouble()
 
     // The drop's reach per rail, in dB, on a spring that trails the finger (loose while dragged, bouncy on
@@ -166,7 +167,7 @@ fun ToneBlob(tone: List<Double>, names: List<String>, onChange: (List<Double>) -
             .semantics { contentDescription = names.indices.joinToString { "${names[it]} ${gain(it).toInt()} dB" } }
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = {
-                    onChange(listOf(0.0, 0.0, 0.0))
+                    latestOnChange(listOf(0.0, 0.0, 0.0))
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 })
             }
@@ -179,7 +180,7 @@ fun ToneBlob(tone: List<Double>, names: List<String>, onChange: (List<Double>) -
                     val index = m.railAt(down.position) ?: return@awaitEachGesture
                     val start = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
                     released = false
-                    onFocus(index)
+                    latestOnFocus(index)
                     drag = index to gain(index)
                     fun follow(change: androidx.compose.ui.input.pointer.PointerInputChange) {
                         change.consume()
@@ -188,7 +189,7 @@ fun ToneBlob(tone: List<Double>, names: List<String>, onChange: (List<Double>) -
                         drag = index to g
                         val stepped = g.roundToInt().toDouble().coerceIn(ToneEQ.MIN, ToneEQ.MAX)
                         if (stepped != gain(index)) {
-                            onChange(List(3) { if (it == index) stepped else gain(it) })
+                            latestOnChange(List(3) { if (it == index) stepped else gain(it) })
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         }
                     }

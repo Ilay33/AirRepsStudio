@@ -116,10 +116,19 @@ object CloneModels {
             listOf(), guess = "xiaobai"),
     )
 
+    // Last-input memo: the model picker re-asks on every recomposition with
+    // the same chip name. Callers only read the list (detect filters it
+    // further), so handing back the same instance is safe.
+    @Volatile private var candidatesCache: Pair<String?, List<CloneModel>>? = null
+
     /** Models that use the chip the buds reported (e.g. "AB1562AE_Earbuds"), in table order. */
     fun candidates(chipName: String?): List<CloneModel> {
-        val short = chipName?.substringBefore('_')?.uppercase()?.takeIf { it.isNotEmpty() } ?: return emptyList()
-        return all.filter { m -> m.chips.any { short.startsWith(it) } }
+        candidatesCache?.let { (input, output) -> if (input == chipName) return output }
+        val short = chipName?.substringBefore('_')?.uppercase()?.takeIf { it.isNotEmpty() }
+        val output = if (short == null) emptyList()
+            else all.filter { m -> m.chips.any { short.startsWith(it) } }
+        candidatesCache = chipName to output
+        return output
     }
 
     /** Models for earbuds without RACE, from the detection guess (e.g. "huilian"). */
@@ -135,15 +144,30 @@ object CloneModels {
     fun detect(chipName: String?, firmware: String?, info: ByteArray?): CloneModel? {
         val candidates = candidates(chipName)
         if (info != null && info.size > 1 && info[0].toInt() == VendorSub.INFO) {
-            candidates.filter { (info[1].toInt() and 0xFF) in it.deviceProjects }.singleOrNull()?.let { return it }
+            singleMatch(candidates) { (info[1].toInt() and 0xFF) in it.deviceProjects }?.let { return it }
         }
         val project = firmwareProject(firmware) ?: return null
-        return candidates.filter { project in it.firmwareProjects }.singleOrNull()
+        return singleMatch(candidates) { project in it.firmwareProjects }
     }
+
+    /** The one candidate matching [match], null on zero or several; no filtered copy. */
+    private inline fun singleMatch(
+        candidates: List<CloneModel>, match: (CloneModel) -> Boolean,
+    ): CloneModel? {
+        var found: CloneModel? = null
+        for (candidate in candidates) {
+            if (!match(candidate)) continue
+            if (found != null) return null
+            found = candidate
+        }
+        return found
+    }
+
+    private val dottedVersion = Regex("""V?(\d+)\.(\d+)\.(\d+)\.(\d+)""")
 
     /** "V310.1.705.59" → 705: the third of four dotted numbers. */
     fun firmwareProject(firmware: String?): Int? =
-        firmware?.let { Regex("""V?(\d+)\.(\d+)\.(\d+)\.(\d+)""").find(it) }?.groupValues?.get(3)?.toIntOrNull()
+        firmware?.let { dottedVersion.find(it) }?.groupValues?.get(3)?.toIntOrNull()
 
     /** The report entry for the user's choice (an id from the table or [UNKNOWN]), same keys as RaceKit's `ModelReport`. */
     fun report(id: String): JsonObject = buildJsonObject {

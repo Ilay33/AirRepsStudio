@@ -131,7 +131,8 @@ private fun CameraScanner(onFound: (String) -> Unit) {
             }
         }
         provider.unbindAll()
-        provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+        // No back camera (or a busy one) must not crash the scanner screen.
+        runCatching { provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis) }
     }
     DisposableEffect(Unit) {
         onDispose {

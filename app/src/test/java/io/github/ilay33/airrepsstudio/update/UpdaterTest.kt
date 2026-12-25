@@ -25,5 +25,36 @@ class UpdaterTest {
         assertNull(Updater.sumFor(listing, "studio-0.7.0.apk"))
         assertNull(Updater.sumFor("short  studio-0.6.0.apk", "studio-0.6.0.apk"))
         assertNull(Updater.sumFor(listing, null))
+        assertNull(Updater.sumFor("${"g".repeat(64)}  studio-0.6.0.apk", "studio-0.6.0.apk"))
+    }
+
+    @Test fun picksTheApkForThisDevice() {
+        val splits = listOf(
+            "AirRepsStudio-v1.0.0-armeabi-v7a.apk",
+            "AirRepsStudio-v1.0.0-arm64-v8a.apk",
+            "SHA256SUMS.txt",
+        )
+        assertEquals(
+            "AirRepsStudio-v1.0.0-arm64-v8a.apk",
+            Updater.pickApkName(splits, listOf("arm64-v8a", "armeabi-v7a")),
+        )
+        assertEquals(
+            "AirRepsStudio-v1.0.0-armeabi-v7a.apk",
+            Updater.pickApkName(splits, listOf("armeabi-v7a")),
+        )
+        assertNull(Updater.pickApkName(splits, listOf("x86_64")))
+        assertEquals(
+            "AirRepsStudio-v1.0.0.apk",
+            Updater.pickApkName(
+                listOf("other.apk", "AirRepsStudio-v1.0.0.apk"),
+                listOf("arm64-v8a"),
+                preferred = "AirRepsStudio-v1.0.0.apk",
+            ),
+        )
+        assertEquals(
+            "AirRepsStudio-universal.apk",
+            Updater.pickApkName(listOf("AirRepsStudio-arm64-v8a.apk", "AirRepsStudio-universal.apk"), listOf("arm64-v8a")),
+        )
+        assertNull(Updater.pickApkName(listOf("SHA256SUMS.txt"), listOf("arm64-v8a")))
     }
 }

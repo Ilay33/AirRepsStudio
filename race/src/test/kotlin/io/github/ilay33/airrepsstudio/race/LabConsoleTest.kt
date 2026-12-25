@@ -36,6 +36,12 @@ class LabConsoleTest {
         assertEquals(LabPacketConsole.ParseError.NOT_COMMAND, err("05 5B 02 00 00 0D"))
         assertEquals(LabPacketConsole.ParseError.TOO_LARGE,
             err("AA ".repeat(LabPacketConsole.MAX_FRAME_BYTES + 1)))
+        // "0x" is stripped left-to-right without re-scanning joined text,
+        // and an invalid character beats the odd-digit error.
+        assertEquals(LabPacketConsole.ParseError.ODD_HEX, err("00x05 5A 02 00 00 0D"))
+        assertEquals(LabPacketConsole.ParseError.INVALID_CHARACTERS, err("05 5A 0Z"))
+        assertEquals(0x10L, LabCustomDump.parseHex("0x0X10"))
+        assertNull(LabCustomDump.parseHex("0X0x10"))
     }
 
     @Test fun guardBlockedFrameIsParsedButNotAllowed() {

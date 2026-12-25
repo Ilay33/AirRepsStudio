@@ -1,6 +1,7 @@
 package io.github.ilay33.airrepsstudio
 
 import android.content.Context
+import androidx.core.content.edit
 import io.github.ilay33.airrepsstudio.race.CustomEQ
 import io.github.ilay33.airrepsstudio.race.FoundSound
 import io.github.ilay33.airrepsstudio.race.EQMode
@@ -27,16 +28,16 @@ class CustomEQStore(context: Context, demo: Boolean, val profile: String? = null
     /** Copies this store's values to [to] (older data into a profile). */
     fun copy(to: CustomEQStore) {
         val all = prefs.all
-        prefs.edit().apply {
+        prefs.edit {
             for (k in KEYS) when (val v = all[key(k)]) {
                 is String -> putString(to.key(k), v)
                 is Int -> putInt(to.key(k), v)
             }
-        }.apply()
+        }
     }
 
     fun clear() {
-        prefs.edit().apply { KEYS.forEach { remove(key(it)) } }.apply()
+        prefs.edit { KEYS.forEach { remove(key(it)) } }
     }
 
     fun load(): List<CustomEQ> = runCatching {
@@ -45,21 +46,21 @@ class CustomEQStore(context: Context, demo: Boolean, val profile: String? = null
     }.getOrDefault(emptyList())
 
     fun save(list: List<CustomEQ>) {
-        prefs.edit().putString(key("list.v2"), JSONArray(list.map(::encode)).toString()).apply()
+        prefs.edit { putString(key("list.v2"), JSONArray(list.map(::encode)).toString()) }
     }
 
     var activeID: String?
         get() = prefs.getString(key("active.v2"), null)
-        set(v) = prefs.edit().putString(key("active.v2"), v).apply()
+        set(v) = prefs.edit { putString(key("active.v2"), v) }
 
     /** The preset or slot the buds reported when the active custom EQ was chosen ([AppModel.keepActiveCustom]). */
     var activeOverSelection: Int?
         get() = prefs.getInt(key("activeOverSelection"), -1).takeIf { it >= 0 }
-        set(v) = prefs.edit().putInt(key("activeOverSelection"), v ?: -1).apply()
+        set(v) = prefs.edit { putInt(key("activeOverSelection"), v ?: -1) }
 
     var hearing: HearingCompensation?
         get() = prefs.getString(key("hearing.v1"), null)?.let(HearingCompensation::parse)
-        set(v) = prefs.edit().putString(key("hearing.v1"), v?.json()).apply()
+        set(v) = prefs.edit { putString(key("hearing.v1"), v?.json()) }
 
     /** Like RaceKit: `kind` and `enabled` only when they differ from a plain peaking band. */
     private fun bandsJSON(b: List<PEQBand>) = JSONArray(b.map {

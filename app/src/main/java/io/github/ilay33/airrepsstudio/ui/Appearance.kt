@@ -2,6 +2,7 @@ package io.github.ilay33.airrepsstudio.ui
 
 import android.content.Context
 import android.provider.Settings
+import androidx.core.content.edit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,11 +103,11 @@ object Appearance {
         _glow.value = prefs.getFloat("appearance.auraGlow", DEFAULT_GLOW)
     }
 
-    fun setStyle(v: AppStyle) { _style.value = v; prefs.edit().putString("appearance.style", v.name).apply() }
-    fun setMode(v: AppearanceMode) { _mode.value = v; prefs.edit().putString("appearance.mode", v.name).apply() }
-    fun setTheme(v: Int) { _theme.value = v; prefs.edit().putInt("appearance.auraTheme", v).apply() }
-    fun setCustom(v: String) { _custom.value = v; prefs.edit().putString("appearance.auraCustom", v).apply() }
-    fun setGlow(v: Float) { _glow.value = v; prefs.edit().putFloat("appearance.auraGlow", v).apply() }
+    fun setStyle(v: AppStyle) { _style.value = v; prefs.edit { putString("appearance.style", v.name) } }
+    fun setMode(v: AppearanceMode) { _mode.value = v; prefs.edit { putString("appearance.mode", v.name) } }
+    fun setTheme(v: Int) { _theme.value = v; prefs.edit { putInt("appearance.auraTheme", v) } }
+    fun setCustom(v: String) { _custom.value = v; prefs.edit { putString("appearance.auraCustom", v) } }
+    fun setGlow(v: Float) { _glow.value = v; prefs.edit { putFloat("appearance.auraGlow", v) } }
 
     fun auraTheme(index: Int, custom: String): PresetTheme =
         if (index == CUSTOM_INDEX) PresetTheme.custom(AuraColors.parse(custom)) else PresetTheme.at(index.coerceIn(0, PresetTheme.all.lastIndex))
@@ -140,7 +141,8 @@ fun rememberAppLook(): AppLook {
     StudioDesign.auraState = style == AppStyle.AURA
     val auraTheme = remember(theme, custom) { Appearance.auraTheme(theme, custom) }
     val aura = if (style == AppStyle.AURA) auraTheme else null
-    return AppLook(dark, aura, glow)
+    // Stable instance so LocalAppLook readers are not invalidated by an equal look.
+    return remember(dark, aura, glow) { AppLook(dark, aura, glow) }
 }
 
 /**

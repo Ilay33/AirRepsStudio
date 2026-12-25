@@ -45,9 +45,11 @@ object FotaPackage {
 
     fun inspect(data: ByteArray): FotaPackageInfo {
         require(data.size >= 0x1100) { "File is too small to be a valid Airoha FOTA package." }
-        val headerSha = data.copyOfRange(0, 32).joinToString("") { "%02x".format(it) }
-        val computed = MessageDigest.getInstance("SHA-256")
-            .digest(data.copyOfRange(0x100, data.size)).joinToString("") { "%02x".format(it) }
+        val headerSha = data.hexCompact(0, 32)
+        // Hash in place: no whole-package copy, no per-byte Formatter.
+        val computed = MessageDigest.getInstance("SHA-256").apply {
+            update(data, 0x100, data.size - 0x100)
+        }.digest().hexCompact()
         var compression = -1
         var version: String? = null
         var targetChip: String? = null
@@ -84,8 +86,7 @@ object FotaPackage {
                     val count = u32(v, 0).toInt()
                     for (i in 0 until count) {
                         if (4 + (i + 1) * 32 > v.size) break
-                        regionShas += v.copyOfRange(4 + i * 32, 4 + (i + 1) * 32)
-                            .joinToString("") { "%02x".format(it) }
+                        regionShas += v.hexCompact(4 + i * 32, 4 + (i + 1) * 32)
                     }
                 }
                 0x0020 -> targetChip = ascii(v)
@@ -121,9 +122,12 @@ object FotaPackage {
     }
     private val NIBBLE_REVERSE = intArrayOf(0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15)
 
-    fun crc8Airoha(data: ByteArray): Int {
+    fun crc8Airoha(data: ByteArray): Int = crc8Airoha(data, 0, data.size)
+
+    /** [crc8Airoha] over `[start, end)`; the guard CRCs flash pages in place, no 256-byte copy. */
+    internal fun crc8Airoha(data: ByteArray, start: Int, end: Int): Int {
         var crc = 0
-        for (b in data) crc = CRC_TABLE[(crc xor (b.toInt() and 0xFF)) and 0xFF]
+        for (i in start until end) crc = CRC_TABLE[(crc xor (data[i].toInt() and 0xFF)) and 0xFF]
         return (NIBBLE_REVERSE[crc shr 4] or (NIBBLE_REVERSE[crc and 0x0F] shl 4)) and 0xFF
     }
 }

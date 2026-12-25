@@ -50,6 +50,9 @@ object OutgoingGuard {
     /** Read only: `0x2C83` modules from the Airoha SDK (touch, auto power off, in-ear, share mode). */
     private val mmiReadModules = setOf(0, 1, 2, 12)
 
+    /** FOTA write states (`0x1C06`/`0x1C13`); hoisted: checkFota runs on every send. */
+    private val fotaStates = setOf(0x0300, 0x0301, 0x0310, 0x0311)
+
     data class Verdict(val allowed: Boolean, val reason: String)
 
     fun check(frame: ByteArray): Verdict {
@@ -76,20 +79,20 @@ object OutgoingGuard {
         if (p.id == RaceID.EQ_CURRENT && TransparencyGain.isReadPayload(d)) return Verdict(true, "Read transparency level")
         if (p.id == 0x2C01) {
             // Find My Buds (Studio yfy.ts RACE_FIND_ME): [blink, ring, target], exact shape only.
-            val ok = d.size == 3 && d.u8(0) in setOf(0, 1) && d.u8(1) in setOf(0, 1) && d.u8(2) in setOf(0, 1, 2)
+            val ok = d.size == 3 && d.u8(0) <= 1 && d.u8(1) <= 1 && d.u8(2) <= 2
             return if (ok) Verdict(true, "Find My Buds (approved)") else Verdict(false, "Find My Buds shape")
         }
         if (p.id == DspControls.LEAKAGE_ID) {
-            val ok = d.size == 2 && d.u8(0) == 0 && d.u8(1) in setOf(0, 1)
+            val ok = d.size == 2 && d.u8(0) == 0 && d.u8(1) <= 1
             return if (ok) Verdict(true, "Ear tip fit (approved)") else Verdict(false, "Ear fit shape")
         }
         if (p.id == DspControls.ENV_ID) {
-            val ok = d.size == 1 && d.u8(0) in setOf(2, 3)
+            val ok = d.size == 1 && (d.u8(0) == 2 || d.u8(0) == 3)
             return if (ok) Verdict(true, "Ambient/wind read (approved)") else Verdict(false, "Env shape")
         }
         checkFota(p.id, d)?.let { return it }
-        if (p.id in setOf(RaceID.NVKEY_WRITE, RaceID.NVKEY_PREPARE, RaceID.RELAY, RaceID.PEQ_GROUP_APPLY,
-                RaceID.EQ_SELECT, RaceID.EQ_CURRENT)
+        if (p.id == RaceID.NVKEY_WRITE || p.id == RaceID.NVKEY_PREPARE || p.id == RaceID.RELAY ||
+            p.id == RaceID.PEQ_GROUP_APPLY || p.id == RaceID.EQ_SELECT || p.id == RaceID.EQ_CURRENT
         ) {
             // custom EQ slots: approved + verified with the CLI 2026-12-05 (overwrite slot 1, create free slot 3)
             PEQSlots.check(p.id, d)?.let { return Verdict(false, "EQ slot: $it") }
@@ -110,7 +113,7 @@ object OutgoingGuard {
             if (sub == VendorSub.SET && d.size == 5 && d.u8(2) == 0 && d.u8(3) == 0 &&
                 approvedSettings[d.u8(1)]?.contains(d.u8(4)) == true
             ) {
-                return Verdict(true, "Setting 0x%02X set (approved)".format(d.u8(1)))
+                return Verdict(true, "Setting ${hexPrefixed(d.u8(1), 2)} set (approved)")
             }
         }
         return Verdict(false, "not approved: ${frame.hex()}")
@@ -126,36 +129,36 @@ object OutgoingGuard {
         fun bad(why: String) = Verdict(false, "FOTA: $why")
         fun u32(o: Int): Long = d.u8(o).toLong() or (d.u8(o + 1).toLong() shl 8) or
             (d.u8(o + 2).toLong() shl 16) or (d.u8(o + 3).toLong() shl 24)
-        val states = setOf(0x0300, 0x0301, 0x0310, 0x0311)
         return when (id) {
-            0x1C14 -> if (d.contentEquals(bytesOf(0))) ok("FOTA query partition") else bad("query partition shape")
+            0x1C14 -> if (d.size == 1 && d.u8(0) == 0) ok("FOTA query partition") else bad("query partition shape")
             // Single-unit Max (AB1562, MaxFlash): exact shapes only, recipient byte as reported.
-            0x1C00 -> if (d.contentEquals(bytesOf(1, 0xFF, 0))) ok("Max FOTA query partition") else bad("Max partition shape")
-            0x1C08 -> if (d.contentEquals(bytesOf(3, 1)) || d.contentEquals(bytesOf(1, 0xFF)) ||
-                d.contentEquals(bytesOf(1, 1))) ok("FOTA start") else bad("start shape")
-            0x1C1C -> if (d.contentEquals(bytesOf(1, 0))) ok("FOTA transmit interval") else bad("interval shape")
+            0x1C00 -> if (d.size == 3 && d.u8(0) == 1 && d.u8(1) == 0xFF && d.u8(2) == 0)
+                ok("Max FOTA query partition") else bad("Max partition shape")
+            0x1C08 -> if (d.size == 2 && ((d.u8(0) == 3 && d.u8(1) == 1) ||
+                (d.u8(0) == 1 && (d.u8(1) == 0xFF || d.u8(1) == 1)))) ok("FOTA start") else bad("start shape")
+            0x1C1C -> if (d.size == 2 && d.u8(0) == 1 && d.u8(1) == 0) ok("FOTA transmit interval") else bad("interval shape")
             0x1C0A -> if (d.isEmpty() || (d.size == 2 && d.u8(0) == 1)) ok("FOTA transaction") else bad("transaction shape")
             0x1C10, 0x1C12, 0x1C11 -> if (d.isEmpty()) ok("FOTA transaction/commit") else bad("empty payload expected")
             0x1C02 -> if (d.size == 2 && d.u8(0) == 1) ok("Max FOTA commit") else bad("Max commit shape")
             0x0430 -> if (d.size == 4 && d.u8(0) == 1 && d.u8(3) == 0) ok("Max FOTA unlock") else bad("Max unlock shape")
             0x0404 -> if (d.size == 11 && d.u8(0) == 1 && u32(7) == 4096L) ok("Max FOTA erase sector") else bad("Max erase shape")
-            0x1C06 -> if ((d.size == 2 && d.u16(0) in states) ||
+            0x1C06 -> if ((d.size == 2 && d.u16(0) in fotaStates) ||
                 (d.size == 4 && d.u8(0) == 1 && d.u8(2) == 0x11 && d.u8(3) == 0x02))
                 ok("FOTA write state") else bad("state not allowed")
-            0x1C13 -> if (d.size == 4 && d.u16(0) in states && d.u16(0) == d.u16(2)) ok("FOTA TWS write state") else bad("TWS state shape")
+            0x1C13 -> if (d.size == 4 && d.u16(0) in fotaStates && d.u16(0) == d.u16(2)) ok("FOTA TWS write state") else bad("TWS state shape")
             0x1C01 -> if (d.size == 3 && d.u8(0) == 1) ok("FOTA integrity check") else bad("integrity shape")
-            0x0431, 0x0433 -> if (d.size == 10 && d.u8(1) in setOf(0, 1)) ok("FOTA partition hash/status read") else bad("hash shape")
+            0x0431, 0x0433 -> if (d.size == 10 && d.u8(1) <= 1) ok("FOTA partition hash/status read") else bad("hash shape")
             // Lab Firmware Dumper: read one 256-byte flash page, storage 0 only. Read-only.
             0x0403 -> if (d.size == 6 && d.u8(0) == 0 && d.u8(1) == 1) ok("Lab flash page read") else bad("page read shape")
             0x0432 -> {
                 if (d.size != 18) bad("dual erase size")
-                else if (u32(1) !in setOf(0L, 4096L) || u32(10) !in setOf(0L, 4096L) ||
+                else if ((u32(1) != 0L && u32(1) != 4096L) || (u32(10) != 0L && u32(10) != 4096L) ||
                     (u32(1) == 0L && u32(10) == 0L)) bad("dual erase lengths")
                 else ok("FOTA dual erase sector")
             }
             0x0402 -> checkPageProgram(d)?.let { bad(it) } ?: ok("FOTA page program")
             RaceID.RELAY -> {
-                val inner = if (d.size > 2) RaceFrame.decodeOrNull(d.copyOfRange(2, d.size)) else null
+                val inner = if (d.size > 2) RaceFrame.decodeOrNullAt(d, 2) else null
                 if (inner != null && inner.id == 0x0402 && inner.type == RaceType.COMMAND) {
                     checkPageProgram(inner.payload)?.let { bad("relay $it") } ?: ok("FOTA partner page program relay")
                 } else null // other relays fall through to the EQ slot rules
@@ -171,19 +174,27 @@ object OutgoingGuard {
         if (count !in 1..2 || d.size != 2 + count * 261) return "page count/size"
         for (i in 0 until count) {
             val o = 2 + i * 261
-            val page = d.copyOfRange(o + 5, o + 261)
-            if (d.u8(o) != FotaPackage.crc8Airoha(page)) return "page CRC"
+            if (d.u8(o) != FotaPackage.crc8Airoha(d, o + 5, o + 261)) return "page CRC"
         }
         return null
     }
 
     /** Structure check for `0x0E03` payloads, mirror of check_peq_realtime() in tools/race_cli.py. Null = allowed. */
+    /** Rate ids a realtime PEQ payload may carry; computed once, not per send. */
+    private val realtimeRateIDs: Set<Int> =
+        AirohaPEQ.realtimeRates.mapNotNull { AirohaPEQ.rateIDs[it] }.toSet()
+
     internal fun checkRealtimePEQ(payload: ByteArray): String? {
         val blocks = AirohaPEQ.parseRealtimePayload(payload) ?: return "layout"
-        val allowedRates = AirohaPEQ.realtimeRates.mapNotNull { AirohaPEQ.rateIDs[it] }.toSet()
-        if (blocks.size !in 1..allowedRates.size) return "${blocks.size} blocks"
-        val rates = blocks.map { it.rateID }
-        if (rates.toSet().size != rates.size || !allowedRates.containsAll(rates)) return "rates $rates"
+        if (blocks.size !in 1..realtimeRateIDs.size) return "${blocks.size} blocks"
+        // Duplicate/unknown rate check without building the list/set; the
+        // list is only built for the error message, exactly as before.
+        var ratesOk = true
+        for (i in blocks.indices) {
+            if (blocks[i].rateID !in realtimeRateIDs) ratesOk = false
+            for (j in 0 until i) if (blocks[j].rateID == blocks[i].rateID) ratesOk = false
+        }
+        if (!ratesOk) return "rates ${blocks.map { it.rateID }}"
         for (b in blocks) {
             val n = if (b.shorts.isEmpty()) 0 else b.shorts[0].toInt()
             if (n !in 1..AirohaPEQ.MAX_BANDS || b.shorts.size != 3 + 10 * n) return "band count $n"

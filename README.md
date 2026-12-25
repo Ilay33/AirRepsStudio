@@ -103,9 +103,14 @@ toolchain). From the repository root on Windows:
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
-Without signing properties, the release build produces an unsigned APK; no
-signing key or credentials are included in this repository. GitHub Actions CI
-runs the unit tests and builds a debug APK on every push to `main`.
+No signing key or credentials are included in this repository. Release
+signing reads a gitignored `keystore.properties` in the repo root
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), or the
+`KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`
+environment variables in CI (the release workflow decodes the
+`KEYSTORE_BASE64` GitHub secret). Without either, the release build falls
+back to the debug key. GitHub Actions CI runs the unit tests and builds a
+debug APK on every push to `main`.
 
 ### Project layout
 

@@ -30,6 +30,15 @@ class PacketLogExportTest {
         assertTrue(redacted.contains("mode=anc"))
     }
 
+    @Test fun plainLineAndMixedSeparatorAddress() {
+        // Timestamp separators must not look like a MAC to the fast path,
+        // and a mixed-separator MAC must still be caught by it.
+        val plain = "2026-12-25T16:14:36Z RX CMD 0x0D00 Battery L 80 %"
+        assertTrue(PacketLogExport.redact(plain) == plain)
+        assertFalse(PacketLogExport.redact("peer 01:23-45:67-89:AB").contains("01:23-45:67-89:AB"))
+        assertTrue(PacketLogExport.redact("S/N: ABC123").contains("S/N: [REDACTED]"))
+    }
+
     @Test fun emptyLogExportsEmptyText() {
         assertTrue(PacketLogExport.text(emptyList()).isEmpty())
     }

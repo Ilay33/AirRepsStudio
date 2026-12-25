@@ -2,6 +2,7 @@ package io.github.ilay33.airrepsstudio
 
 import android.app.Application
 import android.os.Build
+import androidx.core.content.edit
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import io.github.ilay33.airrepsstudio.widget.AirRepsStudioWidgetReceiver
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +37,7 @@ class AirRepsStudioApp : Application() {
         if (prefs.getInt("previewVersion", 0) == BuildConfig.VERSION_CODE) return
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             val ok = runCatching { GlanceAppWidgetManager(this@AirRepsStudioApp).setWidgetPreviews(AirRepsStudioWidgetReceiver::class) }.isSuccess
-            if (ok) prefs.edit().putInt("previewVersion", BuildConfig.VERSION_CODE).apply()
+            if (ok) prefs.edit { putInt("previewVersion", BuildConfig.VERSION_CODE) }
         }
     }
 }

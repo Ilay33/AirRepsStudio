@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
+import androidx.core.net.toUri
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
@@ -68,7 +69,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
     var earbuds by rememberSaveable { mutableStateOf("") }
     // Preview of what goes into the file; built from the system's cache, so it is cheap.
     val entries = remember { model.unknownDeviceEntries() }
-    val preview = entries.map { it.second }
+    val preview = remember(entries) { entries.map { it.second } }
     val scope = rememberCoroutineScope()
     // Huilian read test: which device is asked about / running, and the readable answers per address.
     var probeAsk by remember { mutableStateOf<String?>(null) }
@@ -343,7 +344,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                         // Remembered, so the same earbuds aren't reported twice (issues #7 and #8).
                         model.markUnknownReported(UnknownDevicesReport.reportKeys(preview))
                         reported = model.reportedUnknown()
-                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link.url))
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, link.url.toUri())
                             .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
                         try {
                             context.startActivity(intent)

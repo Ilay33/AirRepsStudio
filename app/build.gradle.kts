@@ -6,21 +6,53 @@ plugins {
 }
 
 // AirReps Studio Android release version, based on the FlyEQ application foundation.
-val appVersionName = "0.5.0"
-val appVersionCode = 8
+val appVersionName = "1.0.0"
+val appVersionCode = 9
 
-// Release signing: a properties file outside the repo names the keystore (which lives outside the repo too).
-// Looked up in android/keystore.properties, else ~/.android/flyeq-release.properties:
-//   storeFile=/Users/…/.android/flyeq-release.jks
-//   storePassword=…
-//   keyAlias=flyeq
-//   keyPassword=…
-// Without it the release APK is built unsigned. The same key must sign every release, or updates won't install.
+// Release signing. Local: keystore.properties in the repo root (gitignored) or
+// ~/.android/airreps-release.properties, with:
+//   storeFile=C:/Users/PC/.android/airreps-release.jks
+//   storePassword=...
+//   keyAlias=airreps
+//   keyPassword=...
+// CI: env vars KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+// (release.yml decodes the KEYSTORE_BASE64 secret to a temp file).
+// Env vars win over the properties file. With nothing configured at all,
+// a local release build falls back to the debug key so it stays installable;
+// a partial configuration, or REQUIRE_RELEASE_SIGNING=1 (set by release CI),
+// fails instead of silently publishing a debug-signed release. The same key
+// must sign every release, or updates won't install over the previous version.
 val signingFile = listOf(
     rootProject.file("keystore.properties"),
+    File(System.getProperty("user.home"), ".android/airreps-release.properties"),
     File(System.getProperty("user.home"), ".android/flyeq-release.properties"),
 ).firstOrNull { it.exists() }
-val signing = signingFile?.let { f -> Properties().apply { f.inputStream().use(::load) } }
+val signingProps = signingFile?.let { f -> Properties().apply { f.inputStream().use(::load) } }
+fun signingValue(env: String, prop: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: signingProps?.getProperty(prop)?.takeIf { it.isNotBlank() }
+val signingStoreFile = signingValue("KEYSTORE_FILE", "storeFile")
+val signingStorePassword = signingValue("KEYSTORE_PASSWORD", "storePassword")
+val signingKeyAlias = signingValue("KEY_ALIAS", "keyAlias")
+val signingKeyPassword = signingValue("KEY_PASSWORD", "keyPassword")
+val signingValues = listOf(signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword)
+val hasReleaseSigning = signingValues.all { it != null } && file(signingStoreFile!!).exists()
+val signingConfigured = signingFile != null || signingValues.any { it != null }
+val requireReleaseSigning = System.getenv("REQUIRE_RELEASE_SIGNING") == "1"
+// A partial local configuration only blocks release/bundle tasks, so debug
+// builds and IDE sync keep working while signing is being set up.
+val releaseTaskRequested = gradle.startParameter.taskNames.any {
+    it.contains("release", ignoreCase = true) || it.contains("bundle", ignoreCase = true)
+}
+if (!hasReleaseSigning && (requireReleaseSigning || (signingConfigured && releaseTaskRequested))) {
+    throw GradleException(
+        "Release signing is required but incomplete: set KEYSTORE_FILE, KEYSTORE_PASSWORD, " +
+            "KEY_ALIAS and KEY_PASSWORD (or a complete keystore.properties) with an existing keystore file."
+    )
+}
+if (!hasReleaseSigning) logger.lifecycle(
+    if (signingConfigured) "Release signing: configuration incomplete; release tasks will fail until it is completed."
+    else "Release signing: no keystore configured, falling back to debug key."
+)
 
 android {
     namespace = "io.github.ilay33.airrepsstudio"
@@ -37,11 +69,11 @@ android {
     }
 
     signingConfigs {
-        if (signing != null) create("release") {
-            storeFile = file(signing.getProperty("storeFile"))
-            storePassword = signing.getProperty("storePassword")
-            keyAlias = signing.getProperty("keyAlias")
-            keyPassword = signing.getProperty("keyPassword")
+        if (hasReleaseSigning) create("release") {
+            storeFile = file(signingStoreFile!!)
+            storePassword = signingStorePassword
+            keyAlias = signingKeyAlias
+            keyPassword = signingKeyPassword
         }
     }
 
@@ -50,10 +82,10 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            // No release keystore yet: sign with the debug key so the optimized
-            // GitHub release APK is installable. Replace with a real keystore later;
-            // changing keys means users must uninstall before updating.
-            signingConfig = if (signing != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // Debug key only for an unconfigured local build; release CI sets
+            // REQUIRE_RELEASE_SIGNING=1 and fails without the dedicated keystore.
+            // Changing keys means users must uninstall before updating.
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             optimization {
                 enable = true
                 keepRules {

@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import androidx.core.content.edit
 import io.github.ilay33.airrepsstudio.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,12 +66,12 @@ class Updater(private val context: Context) {
 
     fun setAutoCheck(on: Boolean) {
         _autoCheck.value = on
-        prefs.edit().putBoolean(KEY_AUTO, on).apply()
+        prefs.edit { putBoolean(KEY_AUTO, on) }
     }
 
     fun dismiss(version: String) {
         _dismissed.value = version
-        prefs.edit().putString(KEY_DISMISSED, version).apply()
+        prefs.edit { putString(KEY_DISMISSED, version) }
     }
 
     /** Called when the app opens: checks at most once a day, and only while the automatic check is on. */
@@ -93,14 +95,16 @@ class Updater(private val context: Context) {
                 runCatching { get(LATEST_URL) }.onFailure { Log.w(TAG, "Update check failed: $it") }.getOrNull()
             }
             val release = json?.let(::parse)
+            // The list endpoint answers "[]" (not 404) when nothing is published yet.
+            val noRelease = json != null && json.trim().let { it.isEmpty() || it == "[]" }
             _state.value = when {
-                json == "" -> State.UpToDate // no release published yet
+                noRelease -> State.UpToDate
                 release == null -> State.Failed(Reason.NETWORK, null)
                 isNewer(release.version) -> State.Available(release)
                 else -> State.UpToDate
             }
-            if (release != null) {
-                prefs.edit().putLong(KEY_LAST, System.currentTimeMillis()).putString(KEY_FOUND, json).apply()
+            if (release != null || noRelease) {
+                prefs.edit { putLong(KEY_LAST, System.currentTimeMillis()); putString(KEY_FOUND, json) }
             }
         }
     }
@@ -147,12 +151,15 @@ class Updater(private val context: Context) {
 
     // MARK: Network
 
-    private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15_000
-        readTimeout = 30_000
-        instanceFollowRedirects = true
-        setRequestProperty("Accept", "application/vnd.github+json")
-        setRequestProperty("User-Agent", "studio-Android")
+    private fun open(url: String): HttpURLConnection {
+        require(url.startsWith("https://", ignoreCase = true)) { "update URL is not https" }
+        return (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "studio-Android")
+        }
     }
 
     private fun get(url: String): String {
@@ -207,11 +214,19 @@ class Updater(private val context: Context) {
         val archive = packageInfo { pm.getPackageArchiveInfo(apk.path, it) } ?: return false
         if (archive.packageName != context.packageName) return false
         val installed = packageInfo { pm.getPackageInfo(context.packageName, it) } ?: return false
-        fun certs(info: PackageInfo) = info.signingInfo?.apkContentsSigners
-            ?.map { sig -> MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) } }
-            ?.toSet().orEmpty()
+        // Signing-certificate history, so a rotated key whose lineage contains
+        // the installed certificate still counts as the same signer.
+        fun certs(info: PackageInfo): Set<String> {
+            val signing = info.signingInfo ?: return emptySet()
+            val sigs = signing.signingCertificateHistory?.takeIf { it.isNotEmpty() }
+                ?: signing.apkContentsSigners
+            return sigs?.map { sig ->
+                MessageDigest.getInstance("SHA-256").digest(sig.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            }?.toSet().orEmpty()
+        }
         val mine = certs(installed)
-        return mine.isNotEmpty() && mine == certs(archive)
+        return mine.isNotEmpty() && mine.intersect(certs(archive)).isNotEmpty()
     }
 
     @Suppress("DEPRECATION")
@@ -226,15 +241,20 @@ class Updater(private val context: Context) {
             setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
         }
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("studio.apk", 0, apk.length()).use { out ->
-                apk.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("studio.apk", 0, apk.length()).use { out ->
+                    apk.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val intent = Intent(context, UpdateReceiver::class.java).setPackage(context.packageName)
+                val pending = PendingIntent.getBroadcast(context, id, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                session.commit(pending.intentSender)
             }
-            val intent = Intent(context, UpdateReceiver::class.java).setPackage(context.packageName)
-            val pending = PendingIntent.getBroadcast(context, id, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-            session.commit(pending.intentSender)
+        } catch (e: Exception) {
+            runCatching { installer.abandonSession(id) }
+            throw e
         }
     }
 
@@ -245,17 +265,17 @@ class Updater(private val context: Context) {
         val tag = o.getString("tag_name")
         val version = tag.removePrefix("v")
         val assets = o.optJSONArray("assets")
-        var apkUrl: String? = null
-        var apkName: String? = null
-        var sumsUrl: String? = null
+        val byName = LinkedHashMap<String, String>()
         for (i in 0 until (assets?.length() ?: 0)) {
             val a = assets!!.getJSONObject(i)
-            val name = a.getString("name")
-            val url = a.getString("browser_download_url")
-            if (name.endsWith(".apk", ignoreCase = true)) { apkUrl = url; apkName = name }
-            if (name == "SHA256SUMS.txt") sumsUrl = url
+            byName[a.getString("name")] = a.getString("browser_download_url")
         }
-        Release(version, o.optString("html_url", RELEASES_PAGE), apkUrl, sumsUrl, apkName)
+        val apkName = pickApkName(
+            byName.keys.toList(),
+            Build.SUPPORTED_ABIS.toList(),
+            preferred = "AirRepsStudio-$tag.apk",
+        )
+        Release(version, o.optString("html_url", RELEASES_PAGE), apkName?.let { byName[it] }, byName["SHA256SUMS.txt"], apkName)
     }.getOrNull()
 
     companion object {
@@ -285,12 +305,34 @@ class Updater(private val context: Context) {
 
         fun isNewer(version: String, current: String = BuildConfig.VERSION_NAME) = compare(version, current) > 0
 
+        private val KNOWN_ABIS = listOf("arm64-v8a", "armeabi-v7a", "armeabi", "x86_64", "x86")
+
+        /**
+         * Which APK asset to install when a release carries several (e.g. per-ABI
+         * splits): the workflow's own name first, then a universal build, then
+         * the best supported ABI, then an APK naming no ABI. Null when every
+         * APK targets an ABI this device cannot run, so the UI offers the
+         * release page instead of a download that cannot install.
+         */
+        fun pickApkName(names: List<String>, supportedAbis: List<String>, preferred: String? = null): String? {
+            val apks = names.filter { it.endsWith(".apk", ignoreCase = true) }
+            if (apks.isEmpty()) return null
+            preferred?.let { p -> apks.firstOrNull { it.equals(p, ignoreCase = true) }?.let { return it } }
+            apks.firstOrNull { it.contains("universal", ignoreCase = true) }?.let { return it }
+            fun abiOf(name: String): String? = KNOWN_ABIS.firstOrNull { name.contains(it, ignoreCase = true) }
+                ?: if (name.contains("arm64", ignoreCase = true)) "arm64-v8a" else null
+            for (abi in supportedAbis) {
+                apks.firstOrNull { abiOf(it) == abi }?.let { return it }
+            }
+            return apks.firstOrNull { abiOf(it) == null }
+        }
+
         /** The hash for [file] from a `sha256sum` listing ("<hash>  <name>" or "<hash> *<name>"). */
         fun sumFor(listing: String, file: String?): String? {
             file ?: return null
             return listing.lineSequence().map { it.trim().split(Regex("\\s+"), limit = 2) }
                 .firstOrNull { it.size == 2 && it[1].removePrefix("*") == file }?.get(0)
-                ?.takeIf { it.length == 64 }
+                ?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
         }
     }
 }
