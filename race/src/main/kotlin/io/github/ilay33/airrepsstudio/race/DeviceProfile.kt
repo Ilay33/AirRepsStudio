@@ -34,6 +34,10 @@ data class DeviceProfile(
     val detectedModel: String? = null,
     /** Milliseconds since 1970. */
     val lastSeen: Long? = null,
+    /** Name to put back after an update reset it; kept until restored/kept. */
+    val pendingNameRestore: String? = null,
+    /** Name already put back: never ask again for it (Studio 2.1.2). */
+    val restoredName: String? = null,
 ) {
     /** Made from the data of an app version without profiles, not yet tied to earbuds. */
     val isUnclaimed: Boolean get() = linkIDs.isEmpty()
@@ -50,6 +54,8 @@ data class DeviceProfile(
         put("hasSlots", JsonPrimitive(hasSlots))
         detectedModel?.let { put("detectedModel", JsonPrimitive(it)) }
         lastSeen?.let { put("lastSeen", JsonPrimitive(it)) }
+        pendingNameRestore?.let { put("pendingNameRestore", JsonPrimitive(it)) }
+        restoredName?.let { put("restoredName", JsonPrimitive(it)) }
     })
 
     companion object {
@@ -69,6 +75,8 @@ data class DeviceProfile(
                 hasSlots = (o["hasSlots"] as? JsonPrimitive)?.booleanOrNull ?: false,
                 detectedModel = s("detectedModel"),
                 lastSeen = (o["lastSeen"] as? JsonPrimitive)?.longOrNull,
+                pendingNameRestore = s("pendingNameRestore"),
+                restoredName = s("restoredName"),
             )
         }
 
@@ -125,4 +133,45 @@ sealed interface ProfileMatch {
             return fitting.sortedByDescending(::score)  // stable: equal scores keep the order
         }
     }
+}
+
+/**
+ * Name after an update (Studio 2.1.2): if putting the name back was cut
+ * short, the pair is still recognised afterwards, and a name already put
+ * back is never asked about again.
+ */
+object NameRestore {
+    private val factory = setOf("airpods", "airpods pro", "airpods max", "airpods pro 2", "airpods pro 3")
+    fun isFactoryName(name: String?): Boolean =
+        name == null || name.trim().lowercase() in factory
+
+    /** Profile updated for a (re)connection reporting [current] name. */
+    fun onSeen(profile: DeviceProfile, current: String): DeviceProfile {
+        val pending = profile.pendingNameRestore
+        return when {
+            // Restore reached the earbuds before completion was recorded:
+            // recognised, finished, no re-ask.
+            pending != null && current == pending ->
+                profile.copy(bluetoothName = current, pendingNameRestore = null, restoredName = current)
+            // Already put back once: never ask again.
+            profile.restoredName != null && current == profile.restoredName ->
+                profile.copy(bluetoothName = current, pendingNameRestore = null)
+            // Update reset the name: keep the old one pending, recognition
+            // (link id) is untouched, do not overwrite with the factory name.
+            pending == null && isFactoryName(current) &&
+                !profile.bluetoothName.isNullOrBlank() && !isFactoryName(profile.bluetoothName) &&
+                profile.bluetoothName != profile.restoredName ->
+                profile.copy(pendingNameRestore = profile.bluetoothName)
+            pending != null -> profile // still waiting to restore; keep pending
+            else -> profile.copy(bluetoothName = current)
+        }
+    }
+
+    /** Owner put [name] back (or renamed): finished, never re-ask. */
+    fun finished(profile: DeviceProfile, name: String): DeviceProfile =
+        profile.copy(bluetoothName = name, pendingNameRestore = null, restoredName = name)
+
+    /** Owner kept the new name: stop offering the old one. */
+    fun kept(profile: DeviceProfile, current: String): DeviceProfile =
+        profile.copy(bluetoothName = current, pendingNameRestore = null)
 }

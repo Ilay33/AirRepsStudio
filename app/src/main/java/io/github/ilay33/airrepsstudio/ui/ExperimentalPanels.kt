@@ -30,6 +30,7 @@ import io.github.ilay33.airrepsstudio.race.CloneNoiseMode
 import io.github.ilay33.airrepsstudio.race.ExperimentalConfirmation
 import io.github.ilay33.airrepsstudio.race.ExperimentalFamily
 import io.github.ilay33.airrepsstudio.race.HRControls
+import io.github.ilay33.airrepsstudio.race.GraphicEQ
 import io.github.ilay33.airrepsstudio.race.Huilian
 import io.github.ilay33.airrepsstudio.race.PEQBand
 import kotlinx.coroutines.launch
@@ -188,6 +189,17 @@ fun HuilianExperimentalPanel(model: AppModel, address: String) {
                     val gains = List(s.customEqBands!!) { i -> if (i < 2) 4.0 else 0.0 }
                     write(Huilian.customEqGainSpec(gains, -4.0))
                 }) { Text(stringResource(R.string.panel_exp_eq_bass)) }
+            }
+            Text(stringResource(R.string.panel_exp_eq_save_note),
+                style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(enabled = enabled, onClick = {
+                    run { model.saveHuilianEq(address, confirmation, GraphicEQ.bands(emptyList()), 0.0) }
+                }) { Text(stringResource(R.string.panel_exp_eq_save_flat)) }
+                OutlinedButton(enabled = enabled, onClick = {
+                    run { model.saveHuilianEq(address, confirmation,
+                        GraphicEQ.bands(listOf(4.0, 4.0, 2.0)), -4.0) }
+                }) { Text(stringResource(R.string.panel_exp_eq_save_bass)) }
             }
         }
         var name by remember(s.bluetoothName) { mutableStateOf(s.bluetoothName ?: "") }

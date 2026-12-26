@@ -133,6 +133,7 @@ object WidgetState {
         context.getSharedPreferences(PREFS, 0).edit { putString(KEY, shown.json()) }
         (flow(context) as MutableStateFlow).value = shown
         runCatching { AirRepsStudioWidget().updateAll(context) }
+        runCatching { BatteryWidget().updateAll(context) }
         TileService.requestListeningState(context, ComponentName(context, NoiseTileService::class.java))
     }
 

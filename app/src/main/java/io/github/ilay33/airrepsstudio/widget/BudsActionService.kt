@@ -70,7 +70,7 @@ class BudsActionService : Service() {
         )
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_flyeq_glyph)
+            .setSmallIcon(R.drawable.ic_airreps_glyph)
             .setContentTitle(getString(R.string.action_connecting))
             .setContentIntent(open)
             .setPriority(NotificationCompat.PRIORITY_MIN)

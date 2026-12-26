@@ -64,10 +64,18 @@ overrides theirs:
   writes only behind the explicit experimental confirmation + a known
   model/chip identity re-probed at write time, exact-shape guard allowlists,
   read-back where the protocol allows, stop on failure. Unknown hardware
-  stays read-only. H25 dual-cup pair flashing, Bluetrum FOT, Huilian flash-EQ
-  save/hearing writes and HR serial/ICON/EQE stay blocked. Max preflight
+  stays read-only. H25 dual-cup pair flashing, Bluetrum FOT, Huilian hearing
+  writes and HR serial/ICON/EQE stay blocked. Huilian flash-EQ save follows
+  Studio 2.1.3 only: StarFun UDEQ form, every packet sent, read-back verified,
+  fixed bands fitted (never index-copied), gated like other Huilian writes. Max preflight
   enforces held/tester/mismatch/chip/battery checks at execution, not only UI.
 - Verify with `.\gradlew.bat :race:test :app:assembleDebug` before committing.
   JAVA_HOME must point at Android Studio's JBR (IntelliJ's lacks `jlink.exe`).
 - Keep `docs/PROVENANCE.md` current when porting upstream code: pinned
   commits, what was taken, and license records.
+- **Release descriptions: only what's new/fixed in that release**, short, in
+  the AirReps Studio site GitHub style (bold lead paragraph, plain language,
+  `### Fixed` / `### Also new` sections, bold bullet lead-ins, honest
+  untested/rollback notes). Never repeat features from earlier releases, no
+  "also included" recap, no mention of Hebrew. End with "Built by Ilay33."
+  and the credits line.

@@ -293,7 +293,8 @@ class BudsSession(
     private suspend fun huilianExchange(
         channel: ReadOnlyProtocolChannel, frame: ByteArray, cmd: Int,
     ): Pair<ByteArray?, ByteArray?> {
-        if (!Huilian.Guard.check(frame) && !Huilian.WriteGuard.check(frame)) {
+        if (!Huilian.Guard.check(frame) && !Huilian.WriteGuard.check(frame) &&
+            !HuilianEq.guardCheck(frame)) {
             throw BudsError.Blocked("Huilian frame allowlist")
         }
         channel.write(frame)
@@ -364,6 +365,82 @@ class BudsSession(
                 if (!ok) throw BudsError.VerificationFailed(
                     "Huilian read-back mismatch (expected ${spec.expectedByte}, got ${actual ?: "no answer"}). Stopped, not retried.")
             }
+            val payloads = mutableMapOf<Int, ByteArray?>()
+            for ((cmd, _) in Huilian.allProbeReads) payloads[cmd] = read(cmd)
+            Huilian.parseSettings(payloads)
+        }
+    }
+
+    /**
+     * Save own sound on Huilian earbuds (Studio 2.1.3): read caps + stored
+     * file first (layout = where fixed bands sit; refuse when fixed bands
+     * are unknown rather than guessing), fit curve to those bands, write
+     * StarFun UDEQ form sending every packet whatever the earbuds answer
+     * (stopping halfway left half a file), then read back and verify what
+     * was kept before choosing the custom preset.
+     */
+    suspend fun saveHuilianEq(
+        address: String, serviceUuids: List<String>?,
+        confirmation: ExperimentalConfirmation?,
+        curve: List<PEQBand>, preGainDb: Double = 0.0,
+    ): Huilian.Settings = requestLock.withLock {
+        if (!Huilian.looksLikeHuilian(serviceUuids)) throw BudsError.Blocked("Huilian service identifiers not confirmed")
+        val provider = transport as? ReadOnlyProtocolChannelProvider
+            ?: throw TransportException("read-only protocol channel unavailable")
+        provider.openReadOnlyChannel(address, Huilian.SPP_UUID).use { channel ->
+            huilianHandshake(channel)
+            suspend fun read(cmd: Int) = huilianExchange(channel, Huilian.readFrame(cmd), cmd).second
+            val before = Huilian.parseSettings(mapOf(
+                0x03 to read(0x03), 0x04 to read(0x04), 0x92 to read(0x92)))
+            ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.HUILIAN, before.identity)
+            val caps = before.customEqCaps
+                ?: throw BudsError.Blocked("These earbuds did not say they take an own sound. Nothing was modified.")
+            suspend fun readFile(): ByteArray? {
+                val lenPayload = huilianExchange(channel, HuilianEq.readLengthFrame(), 0x93).second
+                    ?: return null
+                if (lenPayload.size < 4) return null
+                val total = (lenPayload[0].toInt() and 0xFF) or
+                    ((lenPayload[1].toInt() and 0xFF) shl 8) or
+                    ((lenPayload[2].toInt() and 0xFF) shl 16) or
+                    ((lenPayload[3].toInt() and 0xFF) shl 24)
+                if (total == 0 || total > 16384) return null
+                val file = ByteArray(total)
+                var received = 0
+                var packet = 0
+                while (received < total) {
+                    val wanted = minOf(200, total - received)
+                    val part = huilianExchange(channel, HuilianEq.readChunkFrame(wanted, packet), 0x94)
+                        .second?.drop(1)?.take(wanted)?.toByteArray()
+                    if (part == null || part.isEmpty()) return null
+                    part.copyInto(file, received)
+                    received += part.size
+                    packet++
+                }
+                return file
+            }
+            val existing = readFile()?.let { HuilianEq.parse(it, caps) }
+            val layout = existing?.layout
+            if (caps.hasFixedBands && layout == null) throw BudsError.Blocked(
+                "Could not read where these earbuds' fixed bands sit, so the sound was not saved.")
+            val (bands, _) = HuilianEq.bandsFor(curve, caps, layout)
+            val file = HuilianEq.build(existing?.preGain ?: preGainDb, bands, caps, layout)
+            var refusal = 0
+            for (frame in HuilianEq.saveFrames(file)) {
+                val ack = huilianExchange(channel, frame, 0xA4).second
+                val status = ack?.firstOrNull()?.toInt()?.and(0xFF) ?: 0
+                if (refusal == 0) refusal = status
+                delay(500)
+            }
+            huilianExchange(channel, HuilianEq.readLengthFrame(), 0x93)
+            delay(500)
+            val saved = readFile()?.let { HuilianEq.parse(it, caps) }
+            if (!HuilianEq.verify(saved?.bands, bands)) {
+                throw BudsError.VerificationFailed(
+                    if (refusal != 0) "The earbuds refused to store the sound (status 0x${refusal.toString(16)}). Save again to put it right."
+                    else "The earbuds did not keep the saved sound. Save again to put it right.")
+            }
+            val preset = Huilian.eqPresetSpec(HuilianEq.CUSTOM_PRESET_ID)
+            huilianExchange(channel, preset.frame, 0xA0)
             val payloads = mutableMapOf<Int, ByteArray?>()
             for ((cmd, _) in Huilian.allProbeReads) payloads[cmd] = read(cmd)
             Huilian.parseSettings(payloads)

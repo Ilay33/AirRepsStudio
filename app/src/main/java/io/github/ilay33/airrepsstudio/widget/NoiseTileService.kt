@@ -19,7 +19,7 @@ class NoiseTileService : TileService() {
     override fun onStartListening() {
         val state = WidgetState.load(this)
         val tile = qsTile ?: return
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_flyeq_glyph)
+        tile.icon = Icon.createWithResource(this, R.drawable.ic_airreps_glyph)
         tile.label = getString(R.string.app_name)
         val noise = when (state.noise) {
             NoiseControl.OFF -> "Off"

@@ -69,8 +69,9 @@ object Huilian {
      * Exact-shape allowlist for experimental writes + the StarFun auth handshake that must
      * precede them (Studio `huilian.ts`). Only the frames [writeSpec]/[handshakeFrames]
      * build, with values in the documented sets. Flash/OTA/serial/address commands
-     * (`C0 83`, `C0 61`, `C0 63`, `C0 A4` flash save, hearing `C0 72` write) are absent:
-     * still blocked.
+     * (`C0 83`, `C0 61`, `C0 63`, hearing `C0 72` write) are absent: still blocked.
+     * Custom-EQ file save (`C0 A4`, Studio 2.1.3) passes only via
+     * [HuilianEq.guardCheck] exact chunk shape, in the save sequence.
      */
     object WriteGuard {
         // cmd -> allowed single payload byte values (frame C0 <cmd> 01 <value>)
@@ -103,7 +104,7 @@ object Huilian {
                 // Live custom-EQ gain/pre-gain records (C0 A3): 8-byte records
                 // [00][type][idx][00][float32 LE], type gain(2)/input-volume(221) only,
                 // idx 0..11, value finite in -12..+12 dB. RAM-only, never flash save.
-                cmd == 0xA3 -> len in 8..80 && len % 8 == 0 && (0 until len / 8).all { i ->
+                cmd == 0xA3 -> len in 8..120 && len % 8 == 0 && (0 until len / 8).all { i ->
                     val o = 3 + i * 8
                     val type = frame[o + 1].toInt() and 0xFF
                     val idx = frame[o + 2].toInt() and 0xFF
@@ -111,7 +112,7 @@ object Huilian {
                         (frame[o + 4].toInt() and 0xFF) or ((frame[o + 5].toInt() and 0xFF) shl 8) or
                             ((frame[o + 6].toInt() and 0xFF) shl 16) or ((frame[o + 7].toInt() and 0xFF) shl 24))
                     frame[o].toInt() == 0 && frame[o + 3].toInt() == 0 &&
-                        type in setOf(2, 221) && idx in 0..11 && v.isFinite() && v in -12f..12f
+                        type in setOf(2, 221) && idx in 0..13 && v.isFinite() && v in -12f..12f
                 }
                 else -> false
             }
@@ -147,7 +148,7 @@ object Huilian {
     }
     /** Live custom-EQ gains (dB per band, RAM-only) + optional pre-gain, Studio `applyCustomEqGains`. */
     fun customEqGainSpec(gainsDb: List<Double>, preGainDb: Double? = null): WriteSpec {
-        require(gainsDb.size in 1..12) { "1-12 bands" }
+        require(gainsDb.size in 1..14) { "1-14 bands" }
         val records = mutableListOf<Triple<Int, Int, Float>>()
         preGainDb?.let { records += Triple(221, 0, it.toFloat().coerceIn(-12f, 12f)) }
         gainsDb.forEachIndexed { i, g -> records += Triple(2, i, g.toFloat().coerceIn(-12f, 12f)) }
@@ -183,8 +184,11 @@ object Huilian {
         val personalizedVolume: Boolean? = null, val conversationAwareness: Boolean? = null,
         val loudSoundReduction: Boolean? = null, val eqPresetCurrent: Int? = null,
         val eqPresetIds: List<Int> = emptyList(), val customEqBands: Int? = null,
+        val customEqParamTypes: List<Int> = emptyList(),
     ) {
         val identity: String? get() = knownFamily(model, product)
+        val customEqCaps: HuilianEq.Caps?
+            get() = customEqBands?.let { HuilianEq.Caps(it, customEqParamTypes) }
     }
 
     fun parseSettings(payloads: Map<Int, ByteArray?>): Settings {
@@ -209,7 +213,8 @@ object Huilian {
                 val count = p[0].toInt() and 0xFF
                 (0 until minOf(count, p.size - 2)).map { p[2 + it].toInt() and 0xFF }
             } ?: emptyList(),
-            customEqBands = byte(0x92)?.takeIf { it in 1..12 },
+            customEqBands = HuilianEq.parseCaps(payloads[0x92])?.freqCount,
+            customEqParamTypes = HuilianEq.parseCaps(payloads[0x92])?.paramTypes ?: emptyList(),
         )
     }
 

@@ -28,6 +28,7 @@ import io.github.ilay33.airrepsstudio.race.ExperimentalGate
 import io.github.ilay33.airrepsstudio.race.HRControls
 import io.github.ilay33.airrepsstudio.race.CloneModels
 import io.github.ilay33.airrepsstudio.race.DeviceProfile
+import io.github.ilay33.airrepsstudio.race.NameRestore
 import io.github.ilay33.airrepsstudio.race.ProfileMatch
 import io.github.ilay33.airrepsstudio.bt.SppLink
 import io.github.ilay33.airrepsstudio.race.BudsError
@@ -468,6 +469,25 @@ class AppModel(private val app: Application) {
                 .unknownDeviceEntries().firstOrNull { it.first == address }?.second
             if (device?.connected != true) throw java.io.IOException("Device not connected")
             session.writeHuilian(address, device.uuids, confirmation, spec)
+        }
+        _huilianSettings.value = settings
+        return settings
+    }
+
+    /** Save own sound on Huilian earbuds (Studio 2.1.3); gate + verify in session. */
+    suspend fun saveHuilianEq(
+        address: String, confirmation: ExperimentalConfirmation?,
+        curve: List<PEQBand>, preGainDb: Double = 0.0,
+    ): Huilian.Settings {
+        val settings = if (DemoMode.huilian && address == DemoHuilian.ADDRESS) {
+            ExperimentalGate.requireConfirmed(
+                confirmation, ExperimentalFamily.HUILIAN, demoHuilianBuds.settings().identity)
+            demoHuilianBuds.settings()
+        } else {
+            val device = (link ?: throw java.io.IOException("Bluetooth not available"))
+                .unknownDeviceEntries().firstOrNull { it.first == address }?.second
+            if (device?.connected != true) throw java.io.IOException("Device not connected")
+            session.saveHuilianEq(address, device.uuids, confirmation, curve, preGainDb)
         }
         _huilianSettings.value = settings
         return settings
@@ -1805,7 +1825,9 @@ class AppModel(private val app: Application) {
     fun modelHasLiveEQ(): Boolean = CloneModels.model(myModel())?.liveEQ == true
 
     fun setBluetoothName(name: String, done: (Boolean) -> Unit) {
-        viewModelScope.launch { try { session.setBluetoothName(name); _error.value = null; done(true) }
+        viewModelScope.launch { try { session.setBluetoothName(name)
+            currentProfile()?.let { p -> updateProfile(p.id) { NameRestore.finished(it, name) } }
+            _error.value = null; done(true) }
             catch (e: Exception) { report(e); done(false) } }
     }
 
@@ -2163,9 +2185,11 @@ class AppModel(private val app: Application) {
                 updateProfile(id) { p ->
                     // The profile from older data ("My Earbuds") takes the earbuds' name when they claim it.
                     val named = if (p.nameIsAuto || p.isUnclaimed) p.copy(name = name, nameIsAuto = true) else p
-                    named.copy(
+                    // Interrupted name restore still recognises the pair;
+                    // a restored name is never asked about again (2.1.2).
+                    NameRestore.onSeen(named, name).copy(
                         linkIDs = if (linkID in p.linkIDs) p.linkIDs else p.linkIDs + linkID,
-                        bluetoothName = name, chip = chip ?: p.chip, firmware = s.chip?.firmware ?: p.firmware,
+                        chip = chip ?: p.chip, firmware = s.chip?.firmware ?: p.firmware,
                         lastSeen = System.currentTimeMillis(),
                     )
                 }

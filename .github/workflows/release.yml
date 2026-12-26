@@ -58,53 +58,32 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.1.0 — synced with AirReps Studio 2.1.1.** New languages, the ULTRA v1.8.0 final listed for testing on Pro 2 V5.3 TB, a guided experimental fix for S52 earbuds that lost their chimes, clearer help where people actually get stuck, and fixes underneath. Everything from 2.0.0 — Home, Controls, Sound, Firmware and Device, with Advanced inside Device — is still here.
-
-            ### New languages
-
-            - **Five more languages.** The app now speaks Simplified Chinese, Spanish, Italian, Russian and Vietnamese, alongside English and German. Pick one in the app settings, or let it follow your phone.
-
-            ### Firmware
-
-            - **ULTRA v1.8.0 final for Pro 2 V5.3 TB, listed for testing — not recommended yet.** It fixes the first second of iPhone recording, Apple TV volume and Mac recording. It does not improve two-device switching or nod detection. Before it can be recommended it still needs a real install and a roll back, so it sits in the test list, gated to confirmed base versions like the other test builds. **ULTRA v1.7.0 is still the recommended version** for Pro 2 V5.3 TB and Pro 3 V7 TB. Test 5 for Pro 2 V5.3 TB is superseded by the final and no longer listed.
-            - **Test 8 for Pro 2 V5.3 TB** tries a nod correction. It has never run on real earbuds yet. If you install it, Device → Advanced → Lab shows a nod correction panel that only appears on that firmware; the angles are kept in RAM only and are gone when the earbuds go in the case or switch off.
-            - **Test 10 for Pro 2 V5.3 TB is diagnostic only** — install it only if you are asked to. Its Lab panel measures two-device switching round by round and gives you a log to copy into a report.
-            - **Test 9 is withdrawn** for both Pro 2 V5.3 TB and Pro 3 V7 TB. It is no longer listed, and a local copy is still gated like a test build. Do not install it.
-            - Test 6 for Pro 2 V5.3 TB, and Test 6 and Test 7 for Pro 3 V7 TB, stay listed as before.
-            - **S52 guided fix (experimental).** For Pro 2 V5.2 TB (S52) earbuds whose chimes were lost, Firmware now has a guided panel: check both earbuds read-only to see which side still has its chimes, then write the maker's chimes back — the sound file is downloaded from the Studio site and SHA-256 verified first — and compare both earbuds afterwards. You can also restore chimes only and change nothing else. The iOS 27 TEST1 left + right pack is guide-only: installing it is gated for now, because a normal S52 install erases the sounds and there is no safe guided dual-file install in the app yet. The panel says so plainly instead of offering an install that cannot be done safely.
-
-            ### Help and explanations
-
-            - **Spatial audio, explained.** The switch now says what it does: the sound stays put while you turn your head, instead of moving with you. It also says when it does nothing — while an Apple device is connected, your iPhone does its own spatial audio with its own setting.
-            - **Chime check wording.** "Unknown" no longer reads like "not original". A complete set of sounds the app does not know is left untouched, and chimes the maker restored are recognised as present.
-            - **Firmware date.** The firmware date is now shown alongside the firmware version, so you can tell how old a build is at a glance.
-            - **Renaming help.** If a new name does not stick, Help now explains it: rename from the Device tab, then reconnect — the new name shows after reconnecting. On Bluetrum earbuds the rename is experimental; if it fails or the old name comes back, rename in the maker's app instead of retrying here.
+            **Version 2.1.3 — synced with AirReps Studio 2.1.3.** Save your own sound on Huilian earbuds, a new battery widget, and five more languages.
 
             ### Fixed
 
-            - **Both-buds writes check the second earbud again.** Settings that are written to both earbuds now re-check that the second earbud is still there right before writing, and again before the read-back. If it disappeared, the write fails with a clear message instead of silently changing only one earbud or skipping the check on the other.
-            - **iPhone still shows Unknown.** When the identity check looks right but the iPhone still shows Unknown, the app now gives the next steps: forget the earbuds on the iPhone, put both buds in the case, pair again from the popup — and if it still says Unknown, restart the iPhone and pair once more, because the identity is only read when pairing.
-            - **Serial restore only offers what can be written back.** A saved serial that is too long for the firmware, too short, or not plain printable text is no longer offered for restore, since the write would be rejected or the value dropped. It can still be kept for matching your pair across updates.
-            - **BES and Realtek earbuds.** Help now says plainly that some earbuds cannot be controlled here at all — BES earbuds are handled by HBluetooth on iPhone, Realtek earbuds by KKX on Android — so failing to connect here is expected, not a fault with your earbuds.
+            - **Saving a sound on Huilian earbuds.** Written the way StarFun does, every part sent, then checked what the earbuds kept. If saving failed before, save again. Nobody has tried the new way on real earbuds yet — please report how it goes, also when it works.
+            - **The sound matches the curve.** All 14 fixed Huilian bands are worked out, so 1 kHz stays at 1 kHz instead of landing at 600 Hz.
+            - **Name after an update.** If putting the name back was cut short, the pair is still recognised, and a restored name is not asked for again.
+            - **Both-buds writes** re-check the second earbud before writing and read-back, instead of changing only one.
 
-            ### Firmware safety
+            ### Widgets
 
-            - **2 MB models are protected.** Installing stays blocked on S25, S30, S32, S52, S230, S400 and S410, where an update would erase the stored chimes and sounds. The catalog and update check still show what is available, and the app says why it will not install. The S52 guided panel above is the one exception, and only for checking and restoring chimes.
-            - **Held and tester builds follow Studio's checks.** Held builds are never listed and are refused by header SHA-256, even as a renamed local file. Tester builds are labelled as not confirmed and install only from a confirmed base version.
-            - **S230 and H230 stay separate.** Small earbuds (`130.6.230.x`) are not identified as AirPods Max (`152.6.230.x`), so a Max file cannot pass the wrong-file check for them. Max tester builds keep their warning: a Max can't be recovered from a failed flash.
+            - **New battery widget.** Buds and case artwork over left / right / case rings, charging bolt while charging.
+            - **Both widgets** sit on a solid dark background, show a picker preview, keep left / right / case order matching the app language, and do not clip the battery line.
 
-            ### Also included
+            ### Firmware
 
-            - **Home, Setups, Sound and Help from 2.0.0.** Your earbuds and case first, one-tap Setups (Commute, Gym, Sleep, Calls, Quiet home) with a review step, ready-made sounds with Bass, Voice and Treble sliders that play live, and "Something feels off?" checks in plain language.
-            - **Controls that match the site.** Listening Mode, gestures, Pro DSP gain trim, A2DP latency tuner, ear tip fit test, chime volume, multipoint setup and the rest, each write verified by read-back.
-            - **Device, with Advanced inside.** Identity, separate left / right / case battery, Bluetooth rename on both buds with read-back, and Advanced — Diagnostics, Hearing, Lab, Report and App settings — as its own section.
-            - **EQ.** One EQ area in Sound: presets, the glass editor, hardware slots, Share/Import with match percentages, and the Sound Check Lab.
-            - **Lab and Report.** Packet console behind the existing safety guard, read-only custom dump, gated identity write with backup and read-back, and a problem report that shows the exact payload before anything is sent.
-            - **Updater checksum file** (`SHA256SUMS.txt`) included in releases.
+            - **ULTRA v1.8.0 final for Pro 2 V5.3 TB, listed for testing — not recommended yet.** Fixes iPhone recording, Apple TV volume and Mac recording. Needs a real install and roll back first; **v1.7.0 stays recommended.**
+            - **Test 8** (nod correction) and **Test 10** (two-device diagnostic, only if asked) for Pro 2 V5.3 TB. **Test 9 withdrawn** for Pro 2 V5.3 TB and Pro 3 V7 TB — do not install it.
+            - **S52 chime restore (experimental).** Check both earbuds, write the maker's chimes back, compare afterwards. Installing the iOS 27 pack stays gated — no safe guided dual-file install yet. On the site it has worked on a second pair; nobody has started from .29.
 
-            ### Please note
+            ### Also new
 
-            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is implemented with safeguards but not yet hardware-verified, and the experimental family controls, the identity write and the S52 chime restore have not been verified on real Huilian, HR, Max or S52 hardware. Test firmware builds reset the earbuds' name and settings to defaults; pairing stays. To go back, flash ULTRA v1.7.0.
+            - **Five more languages:** Simplified Chinese, Spanish, Italian, Russian and Vietnamese, alongside English and German.
+            - Clearer help: spatial audio, chime check, firmware date, renaming (including Bluetrum), iPhone still showing Unknown, and BES/Realtek earbuds.
+
+            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is not yet hardware-verified. Test builds reset name and settings; pairing stays. To go back, flash ULTRA v1.7.0.
 
             Built by Ilay33.
 

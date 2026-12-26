@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same bolt as the app: Material Icons.Rounded.Bolt, tinted StudioDesign.good (#29A86B),
+     as in BatteryOverview (StudioScreens.kt). Used by the widgets and their picker previews
+     instead of the yellow ⚡ emoji. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#29A86B"
+        android:pathData="M11,21h-1l1,-7H7.5c-0.58,0 -0.57,-0.32 -0.38,-0.66l0.07,-0.12C8.48,10.94 10.42,7.54 13,3h1l-1,7h3.5c0.49,0 0.56,0.33 0.47,0.51l-0.07,0.15C14.96,15.08 12.59,18.83 11,21z" />
+</vector>

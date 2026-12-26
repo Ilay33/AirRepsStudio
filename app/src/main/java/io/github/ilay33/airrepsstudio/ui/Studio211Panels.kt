@@ -177,6 +177,8 @@ internal fun S52GuidedPanel(model: AppModel, buds: BudsState) {
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             NoteText(stringResource(R.string.panel211_s52_sub))
+            Spacer(Modifier.height(4.dp))
+            NoteText(stringResource(R.string.panel211_s52_second_pair))
             Spacer(Modifier.height(8.dp))
             ActionPill(
                 stringResource(if (open) R.string.panel211_s52_hide else R.string.panel211_s52_see_how),

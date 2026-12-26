@@ -3,9 +3,12 @@ package io.github.ilay33.airrepsstudio.widget
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Typeface
 import android.graphics.Paint
 import android.graphics.Path
+import android.view.View
 import androidx.core.net.toUri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,7 +33,6 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.action.actionStartService
-import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -104,28 +106,31 @@ private fun Content(state: WidgetSnapshot) {
     val compact = size.height < 160.dp
     val chips = wide && state.items.isNotEmpty()
     // The room the curve gets (widget minus padding, header, name, arrows, chip column), drawn at exactly that size.
-    val curveW = (size.width - 28.dp - (if (chips) 122.dp else 0.dp) - (if (arrows && compact) 84.dp else 0.dp)).coerceAtLeast(40.dp)
-    val curveH = (size.height - 28.dp - 16.dp - 4.dp - 14.dp - 5.dp - 24.dp - 12.dp -
+    val curveW = (size.width - 24.dp - (if (chips) 122.dp else 0.dp) - (if (arrows && compact) 84.dp else 0.dp)).coerceAtLeast(40.dp)
+    // Battery line may wrap to two lines on narrow widgets, so reserve room for the second line.
+    val curveH = (size.height - 24.dp - 18.dp - 4.dp - 28.dp - 5.dp - 24.dp - 12.dp -
         (if (arrows && !compact) 36.dp else 0.dp)).coerceIn(14.dp, 120.dp)
     val density = context.resources.displayMetrics.density
     val curve = remember(state.curve, curveW, curveH) {
         curveBitmap(state.curve, (curveW.value * density).toInt(), (curveH.value * density).toInt(), density)
     }
+    // Solid colour Box under the glass drawable: some launchers (MIUI) drop a drawable-only
+    // Glance background, leaving the widget transparent over the wallpaper.
+    Box(GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(WidgetColors.background)) {
     Row(
-        GlanceModifier.fillMaxSize().appWidgetBackground().background(R.drawable.bg_widget_glass)
-            .cornerRadius(20.dp).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
+        GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(R.drawable.bg_widget_glass)
+            .padding(12.dp).clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-            Header()
+            // Header, battery line and EQ name as bitmaps: launcher mirroring must not flip
+            // them; direction follows the app's chosen language, not launcher/system.
+            val columnW = (size.width - 24.dp - (if (chips) 122.dp else 0.dp)).coerceAtLeast(40.dp)
+            Header(columnW)
             Spacer(GlanceModifier.height(4.dp))
-            BatterySummary(state)
+            BatterySummary(state, columnW)
             Spacer(GlanceModifier.height(5.dp))
-            Text(
-                state.activeName ?: context.getString(if (state.items.isEmpty()) R.string.widget_no_eqs else R.string.widget_no_eq),
-                maxLines = 1,
-                style = TextStyle(color = WidgetColors.primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-            )
+            EqName(state.activeName ?: context.getString(if (state.items.isEmpty()) R.string.widget_no_eqs else R.string.widget_no_eq), columnW)
             val image = @Composable { modifier: GlanceModifier ->
                 Image(
                     ImageProvider(curve), contentDescription = null,
@@ -159,28 +164,118 @@ private fun Content(state: WidgetSnapshot) {
             }
         }
     }
-}
-
-@Composable
-private fun Header() {
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Image(ImageProvider(R.drawable.ic_flyeq_glyph), contentDescription = null,
-            colorFilter = ColorFilter.tint(WidgetColors.teal), modifier = GlanceModifier.size(16.dp))
-        Spacer(GlanceModifier.width(6.dp))
-        Text("AirReps Studio", maxLines = 1, style = TextStyle(color = WidgetColors.primaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium))
     }
 }
 
 @Composable
-private fun BatterySummary(state: WidgetSnapshot) {
-    Text(
-        widgetBatterySummary(state.left, state.right, state.case),
-        maxLines = 1,
-        style = TextStyle(
-            color = if (state.connected) WidgetColors.secondaryText else WidgetColors.dimText,
-            fontSize = 10.sp,
-        ),
-    )
+private fun Header(width: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val density = context.resources.displayMetrics.density
+    val rtl = appIsRtl(context)
+    val bitmap = remember(width, rtl) { headerBitmap(context, rtl, (width.value * density).toInt(), density) }
+    Image(ImageProvider(bitmap), contentDescription = "AirReps Studio",
+        modifier = GlanceModifier.width(width).height(18.dp))
+}
+
+private fun headerBitmap(context: Context, rtl: Boolean, w: Int, d: Float): Bitmap {
+    val width = w.coerceAtLeast(1); val height = (18f * d).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF7F7F7.toInt(); textSize = 12f * d
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    val title = "AirReps Studio"
+    val icon = 18f * d; val gap = 6f * d
+    val textW = paint.measureText(title)
+    val baseline = height / 2f - (paint.descent() + paint.ascent()) / 2f
+    // Official Studio icon, untinted; start side follows the app language.
+    val iconX = if (rtl) width - icon else 0f
+    BitmapFactory.decodeResource(context.resources, R.drawable.studio_icon)?.let {
+        canvas.drawBitmap(it, null, android.graphics.RectF(iconX, 0f, iconX + icon, icon), Paint(Paint.ANTI_ALIAS_FLAG))
+    }
+    canvas.drawText(title, if (rtl) width - icon - gap - textW else icon + gap, baseline, paint)
+    return bitmap
+}
+
+@Composable
+private fun EqName(name: String, width: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val density = context.resources.displayMetrics.density
+    val rtl = appIsRtl(context)
+    val bitmap = remember(name, width, rtl) { eqNameBitmap(name, rtl, (width.value * density).toInt(), density) }
+    Image(ImageProvider(bitmap), contentDescription = name,
+        modifier = GlanceModifier.width(width).height(20.dp))
+}
+
+private fun eqNameBitmap(name: String, rtl: Boolean, w: Int, d: Float): Bitmap {
+    val width = w.coerceAtLeast(1); val height = (20f * d).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF7F7F7.toInt(); textSize = 15f * d; typeface = Typeface.DEFAULT_BOLD
+    }
+    var text = name
+    while (text.length > 1 && paint.measureText(text) > width) text = text.dropLast(1)
+    if (text != name) text = text.dropLast(1) + "…"
+    val baseline = height / 2f - (paint.descent() + paint.ascent()) / 2f
+    canvas.drawText(text, if (rtl) width - paint.measureText(text) else 0f, baseline, paint)
+    return bitmap
+}
+
+@Composable
+private fun BatterySummary(state: WidgetSnapshot, width: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val density = context.resources.displayMetrics.density
+    val rtl = appIsRtl(context)
+    val bitmap = remember(state, width, rtl) {
+        batterySummaryBitmap(context, state, rtl, (width.value * density).toInt(), density)
+    }
+    Image(ImageProvider(bitmap), contentDescription = "L R Case battery",
+        modifier = GlanceModifier.width(width).height(16.dp))
+}
+
+private fun batterySummaryBitmap(context: Context, state: WidgetSnapshot, rtl: Boolean, w: Int, d: Float): Bitmap {
+    val width = w.coerceAtLeast(1); val height = (16f * d).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    // App-language order like the app: LTR L · R · Case, RTL mirrored. Bolt is the app's
+    // Material Rounded Bolt in StudioDesign.good green (ic_bolt_rounded), not ⚡ emoji.
+    val cells = if (rtl) listOf("Case" to state.case, "R" to state.right, "L" to state.left)
+        else listOf("L" to state.left, "R" to state.right, "Case" to state.case)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (state.connected) 0xFFD8DEDF.toInt() else 0xFFAEB6B7.toInt()
+        textSize = 11f * d
+    }
+    val bolt = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_bolt_rounded)
+    fun segmentWidth(label: String, level: io.github.ilay33.airrepsstudio.race.Level?): Float {
+        val percent = level?.percent?.takeIf { it in 0..100 }
+        val text = if (percent != null) "$label $percent%" else "$label –"
+        return paint.measureText(text) + if (percent != null && level?.charging == true) 12f * d else 0f
+    }
+    val separator = " · "
+    var total = cells.sumOf { segmentWidth(it.first, it.second).toDouble() }.toFloat() +
+        paint.measureText(separator) * (cells.size - 1)
+    if (total > width) { // shrink to fit instead of clipping Case
+        paint.textSize *= width / total
+        total = cells.sumOf { segmentWidth(it.first, it.second).toDouble() }.toFloat() +
+            paint.measureText(separator) * (cells.size - 1)
+    }
+    var x = if (rtl) width - total else 0f
+    val baseline = height / 2f - (paint.descent() + paint.ascent()) / 2f
+    cells.forEachIndexed { index, (label, level) ->
+        if (index > 0) { canvas.drawText(separator, x, baseline, paint); x += paint.measureText(separator) }
+        val percent = level?.percent?.takeIf { it in 0..100 }
+        val text = if (percent != null) "$label $percent%" else "$label –"
+        canvas.drawText(text, x, baseline, paint); x += paint.measureText(text)
+        if (percent != null && level?.charging == true && bolt != null) {
+            val s = (12f * d).toInt()
+            bolt.setBounds(x.toInt(), (height - s) / 2, x.toInt() + s, (height + s) / 2)
+            bolt.draw(canvas)
+            x += s
+        }
+    }
+    return bitmap
 }
 
 @Composable
@@ -224,10 +319,11 @@ private fun Chip(name: String, active: Boolean, action: Action) {
 }
 
 private object WidgetColors {
+    val background = ColorProvider(Color(0xFF161E21))
     val teal = ColorProvider(Color(0xFF39B8C8))
     val primaryText = ColorProvider(Color(0xFFF7F7F7))
-    val secondaryText = ColorProvider(Color(0xFFBFC4C5))
-    val dimText = ColorProvider(Color(0xFF858B8C))
+    val secondaryText = ColorProvider(Color(0xFFD8DEDF))
+    val dimText = ColorProvider(Color(0xFFAEB6B7))
     val softSurface = ColorProvider(Color(0xFF303638))
 }
 
