@@ -8,6 +8,13 @@ object InstalledFirmwareVerify {
                      val cm4Length: Int, val cm4Sha: String, val rofsSha: String)
     data class Result(val status: String, val detail: String, val cm4Sha: String?, val rofsSha: String?)
 
+    /** A Studio v2.1.1 build known by package header/file SHA-256 only.
+     * Upstream gave no installed CM4/ROFS partition hashes for these,
+     * so they are deliberately NOT in [ENTRIES]: classify cannot verify
+     * them yet and must not guess a partition hash from a header hash. */
+    data class PendingEntry(val project: String, val version: String, val channel: String,
+                            val headerSha: String, val fileSha: String?, val note: String)
+
     const val CM4_ADDR = 0x001CA000
     const val ROFS_ADDR = 0x0046F000
     const val ROFS_LENGTH = 0x00032000
@@ -58,6 +65,34 @@ object InstalledFirmwareVerify {
         Entry("S865", "V310.1.865.10 (Official Stock)", "stock", 0x0019D000,
             "cc95be57057c00970c665756c29eb94c9d071a2f4734bdf1f289ededecb10f20",
             "2f7b8123263d8531f03c0a3aacbcbbdd48a3230a76eca56a428954ee5777dde1"),
+    )
+
+    /** Studio v2.1.1 pending entries: S705 v1.8.0 final / Test 8 /
+     * Test 10 / withdrawn Test 9, S865 withdrawn Test 9, and the S52
+     * guide-only iOS 27 TEST1 left/right files. */
+    val PENDING_STUDIO_2_1_1 = listOf(
+        PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8.0", "tester-build",
+            "7feae4f88efdd067e04b289b82a9dafe1d0606ccd742e652ee48310cf1fca7aa",
+            "04fc31377738504d032fe9cd23b4ea1c5cf8b62463665579ded4454118eb5881",
+            "Test-listed final, not recommended; v1.7.0 stays recommended."),
+        PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8T8", "tester-build",
+            "488f2477f6175d64d696dbf45250aebd38273e355631f2f0ea3b90c5717801a7",
+            null, "Nod correction; never run on real earbuds yet."),
+        PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8T10", "tester-build",
+            "a41cd777bedb5b02f9ec87e61f17059ef660dd558c63026fbf07f0ab6dce76fb",
+            null, "Diagnostic only, install only if asked."),
+        PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8T9", "withdrawn",
+            "d6802052b1fbfefd492444166ed8fceba6b4c097977a7e3febcd76ab4d76f42d",
+            null, "Test 9 RC1 withdrawn, superseded and not listed."),
+        PendingEntry("S865", "V310.1.865.10.ULTRA.v1.8T9", "withdrawn",
+            "c9c81640920de6ed2da1bb0709f1939fd4fd1a88710dc249dd27f5c5911f477c",
+            null, "Test 9 RC1 withdrawn, superseded and not listed."),
+        PendingEntry("S52", "V130.6.52.128_ios27_TEST1_L", "guide-only",
+            "ef100cf8419495fc199467a852fd1449aea9eaf075bc187faffd35603fc88590",
+            null, "AB1562F guide-only left file; not normally installable."),
+        PendingEntry("S52", "V130.6.52.128_ios27_TEST1_R", "guide-only",
+            "92e32e27f399bf7c3c28a9e87f0f595c0e7762d72b90764628953ea96eee836f",
+            null, "AB1562F guide-only right file; not normally installable."),
     )
 
     /** ENTRIES grouped once, order kept (first per project is the v1.7.0

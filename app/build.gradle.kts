@@ -6,8 +6,8 @@ plugins {
 }
 
 // AirReps Studio Android release version, based on the FlyEQ application foundation.
-val appVersionName = "2.0.0"
-val appVersionCode = 10
+val appVersionName = "2.1.0"
+val appVersionCode = 11
 
 // Release signing. Local: keystore.properties in the repo root (gitignored) or
 // ~/.android/airreps-release.properties, with:
@@ -103,7 +103,7 @@ android {
         buildConfig = true
     }
     androidResources {
-        localeFilters += listOf("en", "de", "he")
+        localeFilters += listOf("en", "zh", "es", "it", "ru", "vi", "he", "de")
     }
     packaging {
         resources {

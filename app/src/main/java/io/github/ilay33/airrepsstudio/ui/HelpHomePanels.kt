@@ -228,6 +228,8 @@ private fun ProblemFixList() {
                 fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
+    // Studio v2.1.1: rename (incl. Bluetrum) + BES/Realtek known fixes.
+    Help211Notes()
 }
 
 @Composable

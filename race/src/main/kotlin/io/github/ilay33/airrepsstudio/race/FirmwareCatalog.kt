@@ -63,6 +63,14 @@ object FirmwareCatalog {
         "V310.1.865.10_ultra_v1.8T7_TEST7_fota.bin",
         "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin",
         "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
+        "V310.1.705.59_ultra_v1.8.0_fota.bin",
+        "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin",
+        "V310.1.705.59_ultra_v1.8T10_TEST10_fota.bin",
+        "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin",
+        "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin",
+        "S52_V130.6.52.128_ios27_TEST1_L_fota.bin",
+        "S52_V130.6.52.128_ios27_TEST1_R_fota.bin",
+        "S52_V130.6.52.128_sounds_fs.bin",
         "huilian_a10_stock.up",
         "huilian_a10_ultra_chimes.up",
         "huilian_a6pro_stock.up",
@@ -98,7 +106,10 @@ object FirmwareCatalog {
      * not listed, still tester-gated by header SHA as a local file. Retained
      * next to the new builds: S705 v1.8T5 (with v1.8T6) and S865 v1.8T6 (with
      * v1.8T7); S705 v1.8T4 is now superseded by v1.8T5. v1.7.0 stays
-     * recommended for S705 and S865. */
+     * recommended for S705 and S865. Studio v2.1.1: S705 v1.8T5 is
+     * superseded by the v1.8.0 final (test-listed, not recommended) and
+     * both v1.8T9 RC1 builds are withdrawn; S705 v1.8T6, S865 v1.8T6
+     * (visible again) and S865 v1.8T7 stay listed. */
     val supersededFiles: Set<String> = setOf(
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin",
@@ -108,6 +119,9 @@ object FirmwareCatalog {
         "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin",
         "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin",
         "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
+        "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin",
+        "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin",
+        "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin",
     )
     fun isSuperseded(name: String): Boolean = name in supersededFiles
 
@@ -189,6 +203,13 @@ object FirmwareCatalog {
         "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin" to listOf("310.1.865.10"),
         "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin" to listOf("310.1.865.10"),
         "V310.1.865.10_ultra_v1.8T7_TEST7_fota.bin" to listOf("310.1.865.10"),
+        "V310.1.705.59_ultra_v1.8.0_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T10_TEST10_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin" to listOf("310.1.865.10"),
+        "S52_V130.6.52.128_ios27_TEST1_L_fota.bin" to listOf("130.6.52.128", "130.6.52.29"),
+        "S52_V130.6.52.128_ios27_TEST1_R_fota.bin" to listOf("130.6.52.128", "130.6.52.29"),
         "H23_V152.6.23.50_ios27_tester_fota.bin" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "V310.1.605.27_ultra_chimes_TEST1_fota.bin" to listOf("310.1.605.27"),
         "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin" to listOf("152.6.20.126"),
@@ -218,6 +239,13 @@ object FirmwareCatalog {
         "780a6ffc18caa71ad6ecb4ae6a436c24434750ec19edcc1da46292e762edd372" to listOf("310.1.865.10"),
         "3d1091ccbf361ab0eef0c7c9beb3e3c0b81b57c22cc411a8e0d5fc809cee25f4" to listOf("310.1.865.10"),
         "9817e91d6b6fa5b7f6a0882c47755da42a64ade6cc90050473f5719ffd93aa33" to listOf("310.1.865.10"),
+        "7feae4f88efdd067e04b289b82a9dafe1d0606ccd742e652ee48310cf1fca7aa" to listOf("310.1.705.59"),
+        "488f2477f6175d64d696dbf45250aebd38273e355631f2f0ea3b90c5717801a7" to listOf("310.1.705.59"),
+        "a41cd777bedb5b02f9ec87e61f17059ef660dd558c63026fbf07f0ab6dce76fb" to listOf("310.1.705.59"),
+        "d6802052b1fbfefd492444166ed8fceba6b4c097977a7e3febcd76ab4d76f42d" to listOf("310.1.705.59"),
+        "c9c81640920de6ed2da1bb0709f1939fd4fd1a88710dc249dd27f5c5911f477c" to listOf("310.1.865.10"),
+        "ef100cf8419495fc199467a852fd1449aea9eaf075bc187faffd35603fc88590" to listOf("130.6.52.128", "130.6.52.29"),
+        "92e32e27f399bf7c3c28a9e87f0f595c0e7762d72b90764628953ea96eee836f" to listOf("130.6.52.128", "130.6.52.29"),
         "52235baa816f14d0df83137d6d2266169d079c6c71d1712eb0d70b99eeb005cd" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "632a20df730c561174b6da8e17eacabbf2bf4254ab5efcb00f8f6eb68df0d682" to listOf("310.1.605.27"),
         "9e088ab175442829ee215a0baaf5a19da0afe83033af2f4e9cc707ba2343caf4" to listOf("152.6.20.126"),
@@ -234,6 +262,32 @@ object FirmwareCatalog {
         "eebd31d0c9e5c00b98200cd64d7e202ac24b20cb3f1ada0d53c5dd642584cccd" to listOf("31.6.235.138"),
         "5ceeab979532e408c210b606c421cac7cd9729af5335ffdf5f7a4d1d74f5dab6" to listOf("31.6.235.138"),
     )
+    /** Studio v2.1.1 whole-file SHA-256 values where upstream gave one
+     * (the S705 v1.8.0 final and the S52 sound image); header SHA-256
+     * gating stays in [testerHeaderShas]. */
+    val packageFileShas: Map<String, String> = mapOf(
+        "V310.1.705.59_ultra_v1.8.0_fota.bin" to
+            "04fc31377738504d032fe9cd23b4ea1c5cf8b62463665579ded4454118eb5881",
+        "S52_V130.6.52.128_sounds_fs.bin" to
+            "6fd07497d98eddeb085d1003996727090f2505183bd3ce4c6ed3f9acb65b1026",
+    )
+
+    /** S52 iOS 27 TEST1 dual pack (Studio v2.1.1, AB1562F): guide-only.
+     * It is listed like other dual-file tester packs so the guided S52
+     * flow can find/download it, but it must never be normally
+     * installable: S52 stays in [soundWipingProjects], so the generic
+     * UI install pill and the flash preflight both refuse it. The
+     * guided flow is separate and consults [isS52GuidePackage]. */
+    const val S52_GUIDE_CHIP = "AB1562F"
+    val s52GuideFiles: Set<String> = setOf(
+        "S52_V130.6.52.128_ios27_TEST1_L_fota.bin",
+        "S52_V130.6.52.128_ios27_TEST1_R_fota.bin",
+        "S52_V130.6.52.128_sounds_fs.bin")
+    val s52GuideSoundFile = "S52_V130.6.52.128_sounds_fs.bin"
+    val s52GuideFromVersions: List<String> = listOf("130.6.52.128", "130.6.52.29")
+    fun isS52GuidePackage(name: String): Boolean = name in s52GuideFiles
+    fun isGuideOnlyPackage(name: String): Boolean = isS52GuidePackage(name)
+
     /** S62 longer-chimes TEST1 files: confirmed on two real pairs upstream, now a normal pack. */
     val confirmedTestFiles: Set<String> = setOf(
         "S62_V31.6.62.15_ultra_chimes_TEST1_L_fota.bin", "S62_V31.6.62.15_ultra_chimes_TEST1_R_fota.bin")

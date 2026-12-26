@@ -101,6 +101,8 @@ fun LabSection(model: AppModel, ready: Boolean, onShowLog: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("Packet Console", color = StudioDesign.text, fontSize = 16.sp)
             Spacer(Modifier.height(8.dp))
+            // Studio v2.1.1 test builds: each panel shows only on its exact firmware.
+            TestBuildLabPanels(model, ready)
             IdentityWritePanel(model, ready)
             LabPacketConsolePanel(model, ready)
             LabCustomDumpPanel(model, ready)
@@ -158,9 +160,14 @@ private fun IdentityWritePanel(model: AppModel, ready: Boolean) {
         }
         val bytes = clean.toByteArray(Charsets.US_ASCII)
         val printable = bytes.all { (it.toInt() and 0xFF) in 0x21..0x7E }
+        // Serials: never offer an over-long restore/write (SerialRestore caps
+        // L/R at 12 unless the connected project is S865, 18 there).
+        val project = io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+            .extractProjectCode(model.buds.value.chip?.firmware)
         val ok = printable && when (k) {
-            0xFB01 -> bytes.size in 10..12
-            0xFB17, 0xFB18 -> bytes.size in 10..18
+            0xFB01, 0xFB17, 0xFB18 ->
+                io.github.ilay33.airrepsstudio.race.SerialRestore
+                    .isSerialRestorable(clean, k, project)
             0xFB02 -> clean.matches(Regex("A[0-9]{4}"))
             0xFB07 -> bytes.size in 1..10
             0xFB19 -> bytes.size in 1..8

@@ -36,8 +36,8 @@ untouched, and works fully on-device — no account, no uploads.
 ### Highlights
 
 - **Firmware catalog, verify & install** — A dedicated Firmware tab with a
-  model picker (Pro 3, Pro 2, AirPods 4/3/2, Max, HR, Huilian). All 51 Studio
-  packages are listed; each downloads on demand from the Studio site, is
+  model picker (Pro 3, Pro 2, AirPods 4/3/2, Max, HR, Huilian). The Studio
+  catalog is listed; each package downloads on demand from the Studio site, is
   cached on-device, and is verified (SHA-256, package version, project match
   against your earbuds) before anything can be installed. Dual-bud Airoha
   FOTA flashing is implemented with strict safeguards: package SHA-256,
@@ -56,7 +56,8 @@ untouched, and works fully on-device — no account, no uploads.
   its own artwork. Advanced diagnostics live inside Device.
 - **Diagnostics** — Live packet log with redacted export, reconnect hardening,
   a home-screen widget and Quick Settings tile with per-part battery, and
-  English / German / Hebrew localization with RTL support.
+  localization in English, Simplified Chinese, Spanish, Italian, Russian,
+  Vietnamese, German and Hebrew, with RTL support.
 
 ---
 

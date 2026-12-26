@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 // State and commands for one pair of buds. Mirror of RaceKit/BudsSession.swift, UI-free.
 
@@ -223,6 +224,20 @@ class BudsSession(
     private val waiters = mutableListOf<Waiter>()
     /** One request owns the command/response channel until its matching reply or timeout. */
     private val requestLock = Mutex()
+
+    /** One test-build command at a time, or one would take the other's report. */
+    private val testCommandLock = Mutex()
+    private var pendingNodReport: CompletableDeferred<NodCorrection.Report>? = null
+    private var pendingTwoDevicesLine: CompletableDeferred<TwoDevices.Line>? = null
+
+    private val _twoDevicesLog = MutableStateFlow<List<TwoDevices.Line>>(emptyList())
+
+    /** Every `0D 44` two-devices line heard on this connection, newest last (capped). */
+    val twoDevicesLog: StateFlow<List<TwoDevices.Line>> = _twoDevicesLog.asStateFlow()
+
+    fun clearTwoDevicesLog() {
+        _twoDevicesLog.value = emptyList()
+    }
     private var keepAlive: Job? = null
     private var refreshTask: Deferred<Unit>? = null
     private var batteryTask: Deferred<Unit>? = null
@@ -756,16 +771,45 @@ class BudsSession(
         ChimeVolume.parse(readNVKey(ChimeVolume.KEY))
     } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
 
+    /**
+     * Partner presence at the start of a both-buds write. The partner is
+     * re-looked-up right before the write and again before the partner
+     * read-back ([partnerBeforeWrite]/[partnerBeforeReadBack]): a partner
+     * that was there at the start but is gone at write time fails the
+     * write instead of silently writing one bud, and a partner gone at
+     * read-back fails verification instead of being skipped. A partner
+     * absent at the start keeps the old single-bud behaviour.
+     */
+    private suspend fun partnerAtStart(): ByteArray? =
+        runCatching { partnerAddress() }.getOrNull()
+
+    private suspend fun partnerBeforeWrite(initial: ByteArray?, label: String): ByteArray? {
+        val now = runCatching { partnerAddress() }.getOrNull()
+        if (initial != null && now == null) throw BudsError.VerificationFailed(
+            "$label: second earbud disappeared before the write — nothing was written")
+        return now
+    }
+
+    private suspend fun partnerBeforeReadBack(written: ByteArray?, label: String): ByteArray? {
+        if (written == null) return null
+        val now = runCatching { partnerAddress() }.getOrNull()
+            ?: throw BudsError.VerificationFailed(
+                "$label: second earbud disappeared before read-back — not verified on both buds")
+        return now
+    }
+
     /** Set chime level on both buds, read-back verified; only byte[1] of the record read from the buds changes. */
     suspend fun setChimeLevel(level: Int): ChimeVolume.Config {
         checkWritable()
+        val initialPartner = partnerAtStart()
         val before = readNVKey(ChimeVolume.KEY)
         val next = ChimeVolume.encode(before, level) ?: throw BudsError.Rejected
-        val partner = runCatching { partnerAddress() }.getOrNull()
+        val partner = partnerBeforeWrite(initialPartner, "Chime level")
         writeNVKey(ChimeVolume.KEY, next, partner)
         val back = readNVKey(ChimeVolume.KEY)
         if (!back.contentEquals(next)) throw BudsError.VerificationFailed("Chime level not applied")
-        if (partner != null && !readNVKeyVia(ChimeVolume.KEY, partner).contentEquals(next))
+        val readBackPartner = partnerBeforeReadBack(partner, "Chime level")
+        if (readBackPartner != null && !readNVKeyVia(ChimeVolume.KEY, readBackPartner).contentEquals(next))
             throw BudsError.VerificationFailed("Chime level not applied on second bud")
         return ChimeVolume.parse(back) ?: throw BudsError.Rejected
     }
@@ -778,6 +822,7 @@ class BudsSession(
     /** Apply live (0x0E06/0x0F, active-mode gain) + persist bytes 4..7 both buds, read-back. */
     suspend fun setAncGain(ancCentiDb: Int, passthruCentiDb: Int): DspControls.AncGain {
         checkWritable()
+        val initialPartner = partnerAtStart()
         val before = readNVKey(DspControls.ANC_STATUS_KEY)
         val next = DspControls.encodeAncGain(before, ancCentiDb, passthruCentiDb)
             ?: throw BudsError.Rejected
@@ -789,11 +834,12 @@ class BudsSession(
                     it.packet.payload.u8(1) == 0x0F
             }
         }
-        val partner = runCatching { partnerAddress() }.getOrNull()
+        val partner = partnerBeforeWrite(initialPartner, "ANC gain")
         writeNVKey(DspControls.ANC_STATUS_KEY, next, partner)
         val back = readNVKey(DspControls.ANC_STATUS_KEY)
         if (!back.contentEquals(next)) throw BudsError.VerificationFailed("ANC gain not applied")
-        if (partner != null && !readNVKeyVia(DspControls.ANC_STATUS_KEY, partner).contentEquals(next))
+        val readBackPartner = partnerBeforeReadBack(partner, "ANC gain")
+        if (readBackPartner != null && !readNVKeyVia(DspControls.ANC_STATUS_KEY, readBackPartner).contentEquals(next))
             throw BudsError.VerificationFailed("ANC gain not applied on second bud")
         return DspControls.parseAncGain(back) ?: throw BudsError.Rejected
     }
@@ -805,15 +851,123 @@ class BudsSession(
 
     suspend fun setA2dpLatency(normalMs: Int, gameMs: Int): DspControls.A2dpLatency {
         checkWritable()
+        val initialPartner = partnerAtStart()
         val before = readNVKey(DspControls.A2DP_LATENCY_KEY)
         val next = DspControls.encodeA2dp(before, normalMs, gameMs) ?: throw BudsError.Rejected
-        val partner = runCatching { partnerAddress() }.getOrNull()
+        val partner = partnerBeforeWrite(initialPartner, "Latency")
         writeNVKey(DspControls.A2DP_LATENCY_KEY, next, partner)
         val back = readNVKey(DspControls.A2DP_LATENCY_KEY)
         if (!back.contentEquals(next)) throw BudsError.VerificationFailed("Latency not applied")
-        if (partner != null && !readNVKeyVia(DspControls.A2DP_LATENCY_KEY, partner).contentEquals(next))
+        val readBackPartner = partnerBeforeReadBack(partner, "Latency")
+        if (readBackPartner != null && !readNVKeyVia(DspControls.A2DP_LATENCY_KEY, readBackPartner).contentEquals(next))
             throw BudsError.VerificationFailed("Latency not applied on second bud")
         return DspControls.parseA2dp(back) ?: throw BudsError.Rejected
+    }
+
+    // ---- Test builds (setting 33): nod correction v1.8T8, two devices v1.8T10.
+    // On every other firmware setting 33 is Conversation Awareness, so the
+    // exact firmware is checked before any test frame is built, and the
+    // guard re-checks it with firmware context on send.
+
+    private suspend fun checkTestBuild(nod: Boolean) {
+        checkWritable()
+        val firmware = _state.value.chip?.firmware
+        val ok = if (nod) TestBuilds.isNodFirmware(firmware)
+            else TestBuilds.isTwoDevicesFirmware(firmware)
+        if (!ok) throw BudsError.Blocked(
+            "Refusing a ${if (nod) "nod" else "two-devices"} command on firmware " +
+                "${firmware ?: "unknown"}: only " +
+                "${if (nod) TestBuilds.NOD_FIRMWARE else TestBuilds.TWO_DEVICES_FIRMWARE} " +
+                "knows it. Nothing was sent.")
+    }
+
+    /** One setting-33 test command; the report line arrives just before/after the ack. */
+    private suspend fun sendTestSetting(code: Int) {
+        val ack = request(
+            FlyccCommand.set(TestBuilds.SETTING_ID, code), 2_000,
+        ) { it is FlyccMessage.SetAck && it.setting == TestBuilds.SETTING_ID } as FlyccMessage.SetAck
+        if (!ack.ok) throw BudsError.Rejected
+    }
+
+    private suspend fun nodCommand(code: Int): NodCorrection.Report {
+        require(code in NodCorrection.VALUES) { "No such nod command: $code" }
+        return testCommandLock.withLock {
+            val pending = CompletableDeferred<NodCorrection.Report>()
+            pendingNodReport = pending
+            try {
+                sendTestSetting(code)
+                withTimeoutOrNull(500) { pending.await() }
+                    ?: throw BudsError.VerificationFailed(
+                        "The earbuds took the nod command but sent no report")
+            } finally {
+                if (pendingNodReport === pending) pendingNodReport = null
+            }
+        }
+    }
+
+    private suspend fun twoDevicesCommand(code: Int): TwoDevices.Line {
+        require(code in TwoDevices.VALUES) { "No such two-devices command: $code" }
+        return testCommandLock.withLock {
+            val pending = CompletableDeferred<TwoDevices.Line>()
+            pendingTwoDevicesLine = pending
+            try {
+                sendTestSetting(code)
+                withTimeoutOrNull(500) { pending.await() }
+                    ?: throw BudsError.VerificationFailed(
+                        "The earbuds took the two-devices command but sent no line")
+            } finally {
+                if (pendingTwoDevicesLine === pending) pendingTwoDevicesLine = null
+            }
+        }
+    }
+
+    /** Current nod correction (v1.8T8 only); asking changes nothing. */
+    suspend fun nodState(): NodCorrection.Report {
+        checkTestBuild(nod = true)
+        return nodCommand(NodCorrection.ASK)
+    }
+
+    /**
+     * Set nod correction parts (v1.8T8 only, RAM-only on the buds).
+     * Null parts are left as they are; no parts at all just asks.
+     * Angles: -60..60 degrees in 5-degree steps.
+     */
+    suspend fun setNod(
+        upright: Boolean? = null, left: Int? = null, right: Int? = null,
+    ): NodCorrection.Report {
+        checkTestBuild(nod = true)
+        val commands = try {
+            NodCorrection.commands(upright, left, right)
+        } catch (e: IllegalArgumentException) {
+            throw BudsError.Rejected
+        }
+        if (commands.isEmpty()) return nodCommand(NodCorrection.ASK)
+        var report: NodCorrection.Report? = null
+        for (code in commands) report = nodCommand(code)
+        return report!!
+    }
+
+    /** Ask for one two-devices line (v1.8T10 only); changes nothing. */
+    suspend fun twoDevicesState(): TwoDevices.Line {
+        checkTestBuild(nod = false)
+        return twoDevicesCommand(TwoDevices.ASK_LINE)
+    }
+
+    /**
+     * Set a two-devices test round 1..4 (v1.8T10 only, RAM-only switches,
+     * per earbud). Returns the answer line of the second switch command;
+     * every line heard is also captured in [twoDevicesLog].
+     */
+    suspend fun setTwoDevicesRound(round: Int): TwoDevices.Line {
+        checkTestBuild(nod = false)
+        val commands = try {
+            TwoDevices.roundCommands(round)
+        } catch (e: IllegalArgumentException) {
+            throw BudsError.Rejected
+        }
+        var line: TwoDevices.Line? = null
+        for (code in commands) line = twoDevicesCommand(code)
+        return line!!
     }
 
     /** Ear tip fit test (0x0E13). Experimental on AB1571AM (site warning); caller confirms first. */
@@ -1343,6 +1497,43 @@ class BudsSession(
         return if (p.size >= 2) p.copyOfRange(0, 2) else null
     }
 
+    /** [partnerAddress] for callers already holding [requestLock] (S52 engine). */
+    private suspend fun partnerAddressLocked(timeoutMillis: Long): ByteArray? {
+        val msg = requestLocked(
+            RaceFrame.encode(RaceType.COMMAND, RaceID.TARGETS, ByteArray(0)), timeoutMillis,
+        ) {
+            it is FlyccMessage.Other && it.packet.id == RaceID.TARGETS && it.packet.type == RaceType.RESPONSE
+        } as FlyccMessage.Other
+        val p = msg.packet.payload
+        return if (p.size >= 2) p.copyOfRange(0, 2) else null
+    }
+
+    /**
+     * Relay for callers holding [requestLock]: returns the partner's inner
+     * packet matching [match]; a relay rejection fails at once instead of
+     * waiting for an indication that will not come.
+     */
+    private suspend fun relayPacketLocked(
+        inner: ByteArray, partner: ByteArray, timeoutMillis: Long,
+        match: (RacePacket) -> Boolean,
+    ): RacePacket {
+        fun innerOf(m: FlyccMessage): RacePacket? {
+            val p = (m as? FlyccMessage.Other)?.packet ?: return null
+            if (p.id != RaceID.RELAY || p.type != RaceType.INDICATION || p.payload.size < 8) return null
+            return RaceFrame.decodeOrNullAt(p.payload, 2)
+        }
+        fun rejected(m: FlyccMessage): Boolean {
+            val p = (m as? FlyccMessage.Other)?.packet ?: return false
+            return p.id == RaceID.RELAY && p.type == RaceType.RESPONSE &&
+                p.payload.size == 1 && p.payload.u8(0) != 0
+        }
+        val msg = requestLocked(
+            RaceFrame.encode(RaceType.COMMAND, RaceID.RELAY, partner + inner), timeoutMillis,
+        ) { m -> rejected(m) || innerOf(m)?.let(match) == true }
+        if (rejected(msg)) throw BudsError.Rejected
+        return innerOf(msg) ?: throw BudsError.Rejected
+    }
+
     private suspend fun writeNVKey(key: Int, data: ByteArray, partner: ByteArray?) {
         val prep = RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_PREPARE, le16(data.size))
         val write = RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_WRITE, le16(key) + data)
@@ -1585,6 +1776,81 @@ class BudsSession(
         return out
     }
 
+    // ---- S52 sound restore (chimes only; generic S52 flashing stays blocked).
+    // The caller supplies the sound image bytes (download is outside race
+    // logic); the engine verifies the pinned SHA-256, both buds' identity,
+    // partitions, update state and existing sounds before writing, and can
+    // only erase/write inside the sound area. Holds the request lock and
+    // pauses keep-alive for the whole operation, like a flash.
+
+    private fun s52Channel(): S52Channel = object : S52Channel {
+        override val connected: Boolean get() = _state.value.isReady
+        override suspend fun request(
+            frame: ByteArray, timeoutMillis: Long, match: (RacePacket) -> Boolean,
+        ): RacePacket {
+            val msg = requestLocked(frame, timeoutMillis) {
+                it is FlyccMessage.Other && match(it.packet)
+            }
+            return (msg as FlyccMessage.Other).packet
+        }
+        override suspend fun relay(
+            frame: ByteArray, partner: ByteArray, timeoutMillis: Long,
+            match: (RacePacket) -> Boolean,
+        ): RacePacket = relayPacketLocked(frame, partner, timeoutMillis, match)
+        override suspend fun partner(): ByteArray? = partnerAddressLocked(1_500)
+    }
+
+    private suspend fun <T> withS52Lock(block: suspend () -> T): T {
+        if (!_state.value.isReady) throw BudsError.NotConnected
+        keepAlive?.cancel(); keepAlive = null
+        try {
+            return requestLock.withLock { block() }
+        } finally {
+            if (_state.value.isReady && keepAliveMillis > 0) {
+                keepAlive = scope.launch {
+                    while (isActive) {
+                        delay(keepAliveMillis)
+                        if (!_state.value.isReady) return@launch
+                        runCatching { readSettings() }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Read-only S52 sound check: which bud lacks its sounds, may they be restored? */
+    suspend fun checkS52Sounds(
+        image: ByteArray, onProgress: (FotaProgress) -> Unit = {},
+    ): S52Sounds.Check {
+        ensureChip()
+        return withS52Lock { S52SoundRestore(s52Channel(), onProgress).check(image) }
+    }
+
+    /**
+     * Restore S52 chimes from the pinned sound [image] (caller downloads
+     * it). Refuses before writing on any identity/partition/update-state/
+     * other-sounds/battery problem; see [S52Sounds].
+     */
+    suspend fun restoreS52Sounds(
+        image: ByteArray, onProgress: (FotaProgress) -> Unit = {},
+    ): S52Sounds.Result {
+        if (!writesAllowed()) throw BudsError.Blocked("earbuds not recognised yet")
+        ensureChip()
+        val battery = _state.value.battery
+        fun level(percent: Int?) = percent?.takeIf { it in 1..100 }
+        val charging = battery?.left?.charging == true || battery?.right?.charging == true
+        return withS52Lock {
+            S52SoundRestore(s52Channel(), onProgress).restore(
+                image,
+                batteryConnected = level(battery?.left?.percent)
+                    ?: level(battery?.right?.percent),
+                batteryPartner = level(battery?.right?.percent)
+                    ?: level(battery?.left?.percent),
+                charging = charging,
+            )
+        }
+    }
+
     suspend fun flashFirmware(data: ByteArray, onProgress: (FotaProgress) -> Unit): FotaPackageInfo {
         checkWritable()
         val s = _state.value
@@ -1706,7 +1972,8 @@ class BudsSession(
     }
 
     private fun send(frame: ByteArray) {
-        val verdict = OutgoingGuard.check(frame)
+        val chip = _state.value.chip
+        val verdict = OutgoingGuard.check(frame, chip?.firmware, chip?.name)
         if (!verdict.allowed) throw BudsError.Blocked(verdict.reason)
         try {
             transport.write(frame)
@@ -1735,6 +2002,22 @@ class BudsSession(
                     }
                     val p = item.packet
                     val msg = FlyccMessage.of(p)
+                    // Test-build reports ride in the vendor status channel
+                    // (0D 43 / 0D 44); capture them before waiter matching,
+                    // which only sees the usual setting ack.
+                    if (p.id == RaceID.VENDOR && p.type != RaceType.COMMAND) {
+                        NodCorrection.parseReport(p.payload)?.let {
+                            pendingNodReport?.complete(it)
+                        }
+                        TwoDevices.parseLine(p.payload)?.let { line ->
+                            _twoDevicesLog.update { log ->
+                                (log + line).takeLast(TWO_DEVICES_LOG_LIMIT)
+                            }
+                            if (line.step == TwoDevices.STEP_ANSWER) {
+                                pendingTwoDevicesLine?.complete(line)
+                            }
+                        }
+                    }
                     // Encoded once for log + unsolicited; skipped entirely
                     // while the log is off and a waiter takes the packet.
                     val frameBytes = if (logEnabled) p.bytes else null
@@ -1914,6 +2197,9 @@ class BudsSession(
 
         /** Status event `0D 06`: case lid / case state changed (sonabud). */
         const val CASE_EVENT = 0x06
+
+        /** Captured two-devices lines kept in [twoDevicesLog]. */
+        const val TWO_DEVICES_LOG_LIMIT = 500
 
         /**
          * NVKEYs that may hold what the user typed (the earbuds' name): the session log and the diagnostics report

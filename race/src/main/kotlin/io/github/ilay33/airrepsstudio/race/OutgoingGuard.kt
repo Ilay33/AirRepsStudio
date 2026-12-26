@@ -17,7 +17,13 @@ object OutgoingGuard {
         SettingID.GAME_MODE to setOf(0, 1),
         SettingID.WIND_NOISE to setOf(0, 1),
         SettingID.HEAD_TRACKING to setOf(1, 2, 3),
-        SettingID.CONVERSATION_AWARENESS to setOf(1, 2),
+        // Setting 33 is Conversation Awareness (1/2) on normal firmware. The
+        // test-build values ride on the same id and are allowlisted exactly;
+        // the firmware-context check below refuses them on every build but
+        // the one that knows them (nod v1.8T8 / two-devices v1.8T10), and
+        // BudsSession gates on the exact firmware before building them.
+        SettingID.CONVERSATION_AWARENESS to
+            (setOf(1, 2) + NodCorrection.VALUES + TwoDevices.VALUES),
         // Flycc Android capture, approved + verified with the CLI 2026-12-05 (tools/test_new_settings.sh).
         BudsOption.PRESS_SENSITIVITY_LEFT.raw to BudsOption.PRESS_SENSITIVITY_RANGE.toSet(),
         BudsOption.PRESS_SENSITIVITY_RIGHT.raw to BudsOption.PRESS_SENSITIVITY_RANGE.toSet(),
@@ -53,7 +59,52 @@ object OutgoingGuard {
     /** FOTA write states (`0x1C06`/`0x1C13`); hoisted: checkFota runs on every send. */
     private val fotaStates = setOf(0x0300, 0x0301, 0x0310, 0x0311)
 
+    /** S52 check reads that may be relayed to the partner bud, exact shapes in [checkFota]. */
+    private val S52_RELAY_READ_IDS = setOf(
+        S52Sounds.CMD_PAGE_READ, S52Sounds.CMD_HASH, S52Sounds.CMD_PARTITION_INFO,
+        S52Sounds.CMD_QUERY_STATE, S52Sounds.CMD_FOTA_START, S52Sounds.CMD_AE_INFO,
+    )
+
     data class Verdict(val allowed: Boolean, val reason: String)
+
+    /**
+     * Firmware/chip-aware check, used by [BudsSession] on every send. The
+     * stateless [check] cannot tell a test-build command from a
+     * Conversation Awareness write (same setting 33) or an S52 sound-area
+     * write from a generic flash write, so it only allowlists exact
+     * shapes/values; this overload adds the context:
+     * - setting-33 test values only on their exact test firmware;
+     * - on an S52, erase/write (direct or relayed) only as exact
+     *   sound-area shapes ([S52Sounds.checkChangeFrame]) — generic S52
+     *   flashing stays blocked at the guard, not just in preflight.
+     * Everything else is exactly the stateless verdict.
+     */
+    fun check(frame: ByteArray, firmware: String?, chip: String? = null): Verdict {
+        val p = RaceFrame.decodeOrNull(frame) ?: return check(frame)
+        if (p.type == RaceType.COMMAND && p.id == RaceID.VENDOR && p.payload.size == 5 &&
+            p.payload.u8(0) == VendorSub.SET && p.payload.u8(1) == TestBuilds.SETTING_ID &&
+            p.payload.u8(2) == 0 && p.payload.u8(3) == 0
+        ) {
+            val value = p.payload.u8(4)
+            when {
+                value in NodCorrection.VALUES && !TestBuilds.isNodFirmware(firmware) ->
+                    return Verdict(false, "nod command only on ${TestBuilds.NOD_FIRMWARE}")
+                value in TwoDevices.VALUES && !TestBuilds.isTwoDevicesFirmware(firmware) ->
+                    return Verdict(false, "two-devices command only on ${TestBuilds.TWO_DEVICES_FIRMWARE}")
+            }
+        }
+        if (S52Sounds.isS52Context(chip, firmware)) {
+            val innerId = if (p.id == RaceID.RELAY && p.payload.size > 2) {
+                RaceFrame.decodeOrNullAt(p.payload, 2)?.id
+            } else p.id
+            if (innerId == S52Sounds.CMD_ERASE || innerId == S52Sounds.CMD_PAGE_PROGRAM) {
+                S52Sounds.checkChangeFrame(frame)?.let {
+                    return Verdict(false, "S52 flash change refused: $it")
+                }
+            }
+        }
+        return check(frame)
+    }
 
     fun check(frame: ByteArray): Verdict {
         val p = RaceFrame.decodeOrNull(frame) ?: return Verdict(false, "not a valid RACE frame: ${frame.hex()}")
@@ -132,8 +183,14 @@ object OutgoingGuard {
         return when (id) {
             0x1C14 -> if (d.size == 1 && d.u8(0) == 0) ok("FOTA query partition") else bad("query partition shape")
             // Single-unit Max (AB1562, MaxFlash): exact shapes only, recipient byte as reported.
-            0x1C00 -> if (d.size == 3 && d.u8(0) == 1 && d.u8(1) == 0xFF && d.u8(2) == 0)
-                ok("Max FOTA query partition") else bad("Max partition shape")
+            // kind 0 = update area (Max), kind 1 = sound area (S52 check).
+            0x1C00 -> if (d.size == 3 && d.u8(0) == 1 && d.u8(1) == 0xFF && d.u8(2) <= 1)
+                ok("FOTA query partition") else bad("partition shape")
+            // S52 sound check reads: AE info / update state, exact shape only.
+            0x1C09 -> if (d.size == 2 && d.u8(0) == 1 && d.u8(1) == 0xFF)
+                ok("S52 AE info read") else bad("AE info shape")
+            0x1C04 -> if (d.size == 2 && d.u8(0) == 1 && d.u8(1) == 0xFF)
+                ok("S52 update state read") else bad("update state shape")
             0x1C08 -> if (d.size == 2 && ((d.u8(0) == 3 && d.u8(1) == 1) ||
                 (d.u8(0) == 1 && (d.u8(1) == 0xFF || d.u8(1) == 1)))) ok("FOTA start") else bad("start shape")
             0x1C1C -> if (d.size == 2 && d.u8(0) == 1 && d.u8(1) == 0) ok("FOTA transmit interval") else bad("interval shape")
@@ -147,7 +204,10 @@ object OutgoingGuard {
                 ok("FOTA write state") else bad("state not allowed")
             0x1C13 -> if (d.size == 4 && d.u16(0) in fotaStates && d.u16(0) == d.u16(2)) ok("FOTA TWS write state") else bad("TWS state shape")
             0x1C01 -> if (d.size == 3 && d.u8(0) == 1) ok("FOTA integrity check") else bad("integrity shape")
-            0x0431, 0x0433 -> if (d.size == 10 && d.u8(1) <= 1) ok("FOTA partition hash/status read") else bad("hash shape")
+            // 10-byte AB157x hash/status, or S52 hash [01 FF 00 addr32 len32].
+            0x0431, 0x0433 -> if ((d.size == 10 && d.u8(1) <= 1) ||
+                (id == 0x0431 && d.size == 11 && d.u8(0) == 1 && d.u8(1) == 0xFF && d.u8(2) == 0))
+                ok("FOTA partition hash/status read") else bad("hash shape")
             // Lab Firmware Dumper: read one 256-byte flash page, storage 0 only. Read-only.
             0x0403 -> if (d.size == 6 && d.u8(0) == 0 && d.u8(1) == 1) ok("Lab flash page read") else bad("page read shape")
             0x0432 -> {
@@ -159,9 +219,28 @@ object OutgoingGuard {
             0x0402 -> checkPageProgram(d)?.let { bad(it) } ?: ok("FOTA page program")
             RaceID.RELAY -> {
                 val inner = if (d.size > 2) RaceFrame.decodeOrNullAt(d, 2) else null
-                if (inner != null && inner.id == 0x0402 && inner.type == RaceType.COMMAND) {
-                    checkPageProgram(inner.payload)?.let { bad("relay $it") } ?: ok("FOTA partner page program relay")
-                } else null // other relays fall through to the EQ slot rules
+                when {
+                    inner == null || inner.type != RaceType.COMMAND -> null
+                    inner.id == 0x0402 -> {
+                        // An exact S52 sound-area write, or the FOTA page program.
+                        if (S52Sounds.checkChangePacketOrNull(inner) == null) {
+                            ok("S52 partner sound write relay")
+                        } else {
+                            checkPageProgram(inner.payload)?.let { bad("relay $it") }
+                                ?: ok("FOTA partner page program relay")
+                        }
+                    }
+                    // S52 partner sound-area erase + check reads, exact shapes
+                    // only (bounded to the sound area for the erase).
+                    inner.id == S52Sounds.CMD_ERASE ->
+                        S52Sounds.checkChangePacketOrNull(inner)?.let { bad("relay $it") }
+                            ?: ok("S52 partner sound erase relay")
+                    inner.id in S52_RELAY_READ_IDS ->
+                        checkFota(inner.id, inner.payload)?.let {
+                            if (it.allowed) ok("S52 partner read relay") else it
+                        }
+                    else -> null // other relays fall through to the EQ slot rules
+                }
             }
             else -> null
         }

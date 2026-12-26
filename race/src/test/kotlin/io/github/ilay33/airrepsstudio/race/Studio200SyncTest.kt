@@ -37,8 +37,10 @@ class Studio200SyncTest {
     @Test fun retainedAndSuperseded() {
         val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
         // Retained next to the new builds upstream (no supersededBy).
+        // Studio v2.1.1 later superseded S705 Test 5 by the v1.8.0 final
+        // (see Studio211SyncTest), so it is no longer visible.
         assertTrue(s705t6 in visible)
-        assertTrue("V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin" in visible)
+        assertFalse("V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin" in visible)
         assertTrue(s865t7 in visible)
         assertTrue("V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin" in visible)
         // Superseded upstream: hidden, still header-SHA gated as local files.

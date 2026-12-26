@@ -7,9 +7,10 @@ import org.junit.Test
 
 class Studio122SyncTest {
     @Test fun ultraV18TesterCatalog() {
-        // Studio v2.0.0 superseded S705 Test 4 by Test 5 (see Studio200SyncTest).
+        // Studio v2.0.0 superseded S705 Test 4 by Test 5 (see Studio200SyncTest);
+        // Studio v2.1.1 then superseded S705 Test 5 by the v1.8.0 final
+        // (see Studio211SyncTest), so only S865 Test 6 is checked listed here.
         for (f in listOf(
-            "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin",
             "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin")) {
             assertTrue(f, f in FirmwareCatalog.packages)
             assertTrue(f, FirmwareCatalog.isTester(f))
@@ -40,7 +41,7 @@ class Studio122SyncTest {
     @Test fun supersededNotListed() {
         val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
         for (f in FirmwareCatalog.supersededFiles) assertFalse(f, f in visible)
-        assertTrue("V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin" in visible)
+        assertFalse("V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin" in visible)
         assertFalse("V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin" in visible)
         assertTrue("V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin" in visible)
         assertFalse("V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin" in visible)

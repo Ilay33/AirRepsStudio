@@ -180,6 +180,8 @@ internal fun DisconnectedStudioScreen(
             SafetyNote(Icons.Rounded.Lock, stringResource(R.string.studio_safety_read_only))
             Spacer(Modifier.height(13.dp))
             SafetyNote(Icons.Rounded.WifiTethering, stringResource(R.string.studio_safety_audio))
+            Spacer(Modifier.height(13.dp))
+            SafetyNote(Icons.Rounded.Bluetooth, stringResource(R.string.panel211_help_bes_body))
             Spacer(Modifier.height(28.dp))
             ActionPill(stringResource(R.string.studio_connect), onConnect, primary = true, enabled = !searching)
             Spacer(Modifier.height(10.dp))
@@ -527,6 +529,8 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                             fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
                     }
                 }
+                Text(stringResource(R.string.panel211_spatial_explain), color = StudioDesign.secondary,
+                    fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 9.dp))
                 Text(stringResource(R.string.panel_hearing_note), color = StudioDesign.secondary,
                     fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
             }
@@ -606,6 +610,9 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                     Text(stringResource(R.string.panel_chime_unsupported),
                         color = StudioDesign.secondary, fontSize = 12.sp)
                 }
+                Text(stringResource(R.string.panel211_chime_note),
+                    color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp,
+                    modifier = Modifier.padding(top = 6.dp))
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -963,7 +970,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             StudioIdentityValue("Model", deviceModel ?: "Not identified")
             StudioIdentityValue("Chipset", buds.chip?.name ?: "Not read")
             StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported")
-            buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue("Build", it) }
+            buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue(stringResource(R.string.panel211_firmware_date), it) }
             StudioIdentityValue("Serial number", "Unavailable from verified Android driver")
         }
         SetupGuidePanel(model, connection)
@@ -1016,8 +1023,17 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                 }
                 r.model?.let { StudioIdentityValue(stringResource(R.string.panel_model_number), it) }
                 r.records.forEach { rec ->
-                    StudioIdentityValue(identityRecordLabel(rec.key, rec.label), when (rec.present) {
+                    StudioIdentityValue(
+                        if (rec.key == 0xFB19) stringResource(R.string.panel211_firmware_date)
+                        else identityRecordLabel(rec.key, rec.label),
+                        when (rec.present) {
                         true -> stringResource(R.string.panel_present_bytes, rec.length ?: 0); false -> stringResource(R.string.panel_missing); null -> stringResource(R.string.panel_unreadable) })
+                }
+                if (r.records.all { it.present == true && !it.tooLong } &&
+                    r.mode != 0 && r.partnerMode != 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.panel211_iphone_next),
+                        color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
                 }
             }
         }
@@ -1085,6 +1101,7 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
         StudioIdentityPanel("Packages") {
             FirmwareCatalogPanel(model, buds.chip?.firmware)
         }
+        S52GuidedPanel(model, buds)
         StudioIdentityPanel("Verify a package") {
             FirmwareVerifyPanel(buds.chip?.firmware)
         }
@@ -1186,7 +1203,11 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             }.getOrNull()
         }
         if (!live.isNullOrEmpty()) {
-            catalogNames = live
+            // Merge, never replace: a stale/partial live listing must not hide
+            // packages this build was synced with (e.g. ULTRA v1.8.0 final,
+            // test-listed in Studio 2.1.1). Withheld/superseded filtering
+            // below still hides held and withdrawn builds from both lists.
+            catalogNames = (live + FirmwareCatalog.packages).distinct().sorted()
             catalogLive = true
         }
     }
@@ -1225,6 +1246,9 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                 else -> FirmwareFileVerify.extractProjectCode(name) in activeProjects
             }
         }
+            // Finished ULTRA v1.8.0 (test-listed, not recommended yet) first,
+            // so it is not buried mid-list among the test builds.
+            .sortedByDescending { it == "V310.1.705.59_ultra_v1.8.0_fota.bin" }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -1329,6 +1353,10 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                 if (name in FirmwareCatalog.maxUnrecoverableFiles) {
                     Text(stringResource(R.string.panel_max_warning), color = Color(0xFFF2555A), fontSize = 11.sp, lineHeight = 15.sp)
                 }
+                if (FirmwareCatalog.isGuideOnlyPackage(name)) {
+                    Text(stringResource(R.string.panel211_guide_only), color = Color(0xFFFFB340),
+                        fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             val downloaded = remember(name, busy, deleted) {
                 java.io.File(context.filesDir, "firmware/$name").exists()
@@ -1382,7 +1410,8 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             fontWeight = FontWeight.SemiBold)
     }
     val installable = report?.takeIf {
-        !FirmwareCatalog.updateWipesSounds(it.packageProject) &&
+        !FirmwareCatalog.isGuideOnlyPackage(it.fileName) &&
+            !FirmwareCatalog.updateWipesSounds(it.packageProject) &&
             !FirmwareCatalog.updateWipesSounds(it.deviceProject) &&
             it.verdict == FirmwareFileVerify.Verdict.MATCH &&
             it.packageProject != MaxPreflight.DUAL_CUP_PROJECT &&
