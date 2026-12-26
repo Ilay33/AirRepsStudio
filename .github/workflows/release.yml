@@ -58,13 +58,18 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            Built by Ilay33.
+            **Version 2.0.0 — synced with AirReps Studio 2.0.** The app now follows the new site: Home, Controls, Sound, Firmware and Device, in that order, with Advanced as its own section inside Device. The firmware catalog, held and tester safeguards, and everything from 1.0.0 are still here.
 
-            **Version 1.0.0 — all AirReps Studio site features are in.**
+            ### New in 2.0
 
-            This is the first full release. The app is synced with **AirReps Studio v1.22.0**, so everything the site can do is here on Android: Controls, EQ, Identity, Firmware and Advanced, with the same safeguards for held and tester firmware. Releases are now signed with a dedicated keystore, and this build includes a round of optimization and an expanded Baseline Profile for faster startup.
+            - **Home, like the site.** Your earbuds and case come first when connected, with battery and listening mode at a glance. Below that: "Your AirReps, fully unlocked", before-you-connect steps, "What do you want to do?" cards, Which AirReps do I have?, and Help and questions. Home and Firmware open without connecting, like the site.
+            - **Setups.** One tap applies Commute, Gym, Sleep, Calls or Quiet home — listening mode, EQ, tone and options together, with a review step first and anything your earbuds do not support skipped instead of sent. Share your current setup as a code or link, and import one someone shared with you.
+            - **Sound.** Ready-made sounds (Balanced, Warm, Bright, Voice focus, Bass boost, Soft) plus Bass, Voice and Treble sliders that play live while you adjust them. Save the result as a custom EQ, or stop the preview to go back to what played before.
+            - **Help.** "Something feels off?" checks connection, battery on both sides, in-ear detection and listening mode, explains common problems in plain language, and known fixes sit above the Report form in Device, under Advanced.
+            - **Device, with Advanced inside.** Identity is now Device, like the site. Advanced is a button there that opens its own section — Diagnostics, Hearing, Lab, Report and App settings — instead of a separate tab.
+            - **Appearance colour now applies.** Picking an Aura colour recolours the selected pills, sliders and tab tint right away, instead of only moving the ring.
 
-            The Firmware tab lists the new ULTRA v1.8.0 test builds: **Test 4 for Pro 2 V5.3 TB** (Test 2 stays listed as a rollback option) and **Test 5 for Pro 3 V7 TB**. They bring the Apple TV volume and Voice Memos / Messages recording fixes from upstream. They are test builds, checked in an emulator upstream and not yet run on real earbuds there, so they stay gated to confirmed base versions. **ULTRA v1.7.0 is still the recommended version** for both models.
+            The Firmware tab lists the new ULTRA v1.8.0 test builds from AirReps Studio v2.0.0: **Test 6 for Pro 2 V5.3 TB** and **Test 7 for Pro 3 V7 TB**, next to Test 5 and Test 6, which stay listed. With them a short sound on a second device should no longer pause your music. The price: that short sound isn't heard in the earbuds, and switching to the other device takes about 1.8 seconds longer. Test 6 runs on one real pair, Test 7 on none yet, so both stay gated to confirmed base versions. Test 4 for Pro 2 V5.3 TB is no longer listed. **ULTRA v1.7.0 is still the recommended version** for both models.
 
             ### Firmware safety
 
@@ -72,37 +77,34 @@ jobs:
             - **S230 and H230 can no longer be mixed up.** Small earbuds (`130.6.230.x`) are no longer identified as AirPods Max (`152.6.230.x`), so a Max file cannot pass the wrong-file check for them.
             - **AirPods Max H23 iOS 27 build** is gated to confirmed base versions, like the other tester builds.
 
-            ### New in this release
+            ### Also included
 
-            - **Signed releases.** Release APKs are signed with a dedicated keystore instead of the debug key, so updates can be trusted to come from here. If you installed an earlier debug-signed release, uninstall it once before installing 1.0.0; updates after that install normally.
-            - **Faster and lighter.** Optimization pass across the UI and packet handling, plus an expanded Baseline Profile covering startup, Controls and EQ, so the app opens and scrolls more smoothly.
-            - **Identity write in Lab (experimental).** Serial, model and related records can be written from Advanced → Lab, behind a typed acknowledgement, a backup of the current values, read-before-write and read-back verification on both buds. Factory calibration and private keys stay refused, and serials are masked in the packet log.
-            - **Report a problem.** Advanced → Report builds a summary (model, chip, firmware, battery, listening mode, QC — no serial, MAC or device name), shows the exact payload, and sends only after you confirm.
+            - **Faster and lighter.** Optimization pass across the new Home, Setups, Sound and Help code, plus an expanded Baseline Profile covering startup, Home, Controls and Sound, so the app opens and scrolls more smoothly.
+            - **Identity write in Lab (experimental).** Serial, model and related records can be written from Device → Advanced → Lab, behind a typed acknowledgement, a backup of the current values, read-before-write and read-back verification on both buds. Factory calibration and private keys stay refused, and serials are masked in the packet log.
+            - **Report a problem.** Device → Advanced → Report builds a summary (model, chip, firmware, battery, listening mode, QC — no serial, MAC or device name), shows the exact payload, and sends only after you confirm.
             - **EQ match chips.** Presets, custom EQs, slots, Gallery tiles and Share import previews show how close their curve is to the current one, as a percentage.
             - **Lab packet console and custom dump.** The console only sends frames the existing guard already allows; writes need the same typed acknowledgement as identity write. Custom dump is read-only.
-            - **SetupGuide in Identity.** A capability checklist and setup steps for the connected model, collapsed by default.
-
-            ### Fixed
+            - **SetupGuide in Device.** A capability checklist and setup steps for the connected model, collapsed by default.
 
             - **Pro DSP gain sliders no longer vanish.** A transient read failure used to hide the ANC & Transparency Gain Trim section until Refresh succeeded. The sliders now always show, keep their last values, and the read retries once.
-
-            ### Also included
 
             - Studio v1.19.0 sync: tester builds, Conversation Awareness event, iPhone identity check and Apple-mode repair for Pro 2 V5.3 TB
             - Controls parity with the site: Pro DSP gain trim, A2DP latency tuner, ear tip fit test, ambient/wind read, chime volume, Auto-switch L/R, multipoint setup, press and in-ear sensitivity sliders
             - SoundCheck, QC card with PNG share, earbud settings backup/restore with post-flash restore, interrupted firmware update resume
             - Experimental Huilian / HR / Bluetrum controls and Max flashing, each behind confirmation and model checks
-            - Find My Buds in Controls (Ring / Stop), Models drawer in Firmware, Settings backup export/import in Advanced
+            - Find My Buds in Controls (Ring / Stop), Models drawer in Firmware, Settings backup export/import in Device under Advanced
             - EQ editor full glass pass, Share EQ branding and outlined icons
             - Better head-tracking icons (Off / Fixed / Head Tracked), labels under the bubble like Listening Mode
-            - Kyant0 Liquid Glass tab bar, toggles and sliders; Controls / EQ / Identity / Firmware / Advanced in iOS Liquid Glass style
-            - Separate L / R / Case battery, Listening Mode, gestures, Game mode, Bluetooth name change in Identity (both buds, read-back verified)
-            - Single EQ area with presets, editor and Sound Check Lab
+            - Kyant0 Liquid Glass tab bar, toggles and sliders; Home / Controls / Sound / Firmware / Device in iOS Liquid Glass style, with Advanced inside Device
+            - Separate L / R / Case battery, Listening Mode, gestures, Game mode, Bluetooth name change in Device (both buds, read-back verified)
+            - Single EQ area in Sound, with presets, editor and Sound Check Lab
             - Firmware tab: live Studio catalog, model picker, download-on-demand with verification, safeguarded flashing — held and tester builds follow Studio's target checks
             - Updater checksum file (`SHA256SUMS.txt`) included in releases
 
             ### Please note
 
             Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is implemented with safeguards but not yet hardware-verified, and the experimental family controls and identity write have not been verified on real Huilian, HR or Max hardware. Test firmware builds reset the earbuds' name and settings to defaults; pairing stays. To go back, flash ULTRA v1.7.0.
+
+            Built by Ilay33.
 
             Credits: AirReps Studio (MIT), FlyEQ (GPL-3.0), AirReps-iOS (GPL-3.0). Licensed GPL-3.0.

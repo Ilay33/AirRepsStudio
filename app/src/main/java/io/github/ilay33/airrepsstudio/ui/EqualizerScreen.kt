@@ -156,7 +156,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                 item(key = "eq-title") {
                     androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(stringResource(R.string.tab_equalizer), color = StudioDesign.text, fontSize = 28.sp,
+                        Text(stringResource(R.string.studio_tab_sound), color = StudioDesign.text, fontSize = 28.sp,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
                         ImportButton(model, onScan, onGallery = onGallery); LogAction(onShowLog)
                     }
@@ -230,6 +230,8 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                     Text(stringResource(R.string.stock_eq_footer), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                 }
+                // Setups + Sound v2.0 (additive): one-tap setups, share/import, ready-made sounds + sliders.
+                item(key = "setups-sound-v2") { SetupsSoundPanel(model) }
                 if (oldTuning.isNotEmpty()) item(key = "old-tuning") {
                     Card(colors = CardDefaults.cardColors(containerColor = StudioDesign.card), shape = RoundedCornerShape(24.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, StudioDesign.border),

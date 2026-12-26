@@ -19,6 +19,12 @@ object InstalledFirmwareVerify {
         Entry("S705", "V310.1.705.59.ULTRA.v1.7T1", "tester-build", 0x00195000,
             "05f242de1fc81ac692bca42954215d9f19513ecbd53e08ff7f73fd00e9fa0309",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S705", "V310.1.705.59.ULTRA.v1.8T6", "tester-build", 0x00195000,
+            "5981760ea00edb495c9aa4203723686105ad204424ba746a41f166cfa0dd5633",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S705", "V310.1.705.59.ULTRA.v1.8T5", "tester-build", 0x00195000,
+            "c9801508ddc48f5cdd655a791b33f0e35ae946cf6db4baad76c23c18e27d4b22",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
         Entry("S705", "V310.1.705.59.ULTRA.v1.8T4", "tester-build", 0x00195000,
             "e50ca092c0fcb7be764f54a937b3bbaac15f8c759dbf7bd42c4f82ac5b033aa1",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
@@ -37,6 +43,12 @@ object InstalledFirmwareVerify {
         Entry("S865", "V310.1.865.10.ULTRA.v1.8T1", "tester-build", 0x0019D000,
             "4b7435ad9a4f23ed6ad99558abab7e7c760a27cf7e719d5c36b683ca68f9c497",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S865", "V310.1.865.10.ULTRA.v1.8T7", "tester-build", 0x0019D000,
+            "cd584350300d896b25dd9f1d00d95c5a506025bde89969ab8d55f4e0b665b626",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S865", "V310.1.865.10.ULTRA.v1.8T6", "tester-build", 0x0019D000,
+            "3b297d965569c9bb6493f8a1c15c6b7c1ee713a68666dba9ee018ed8b55b99cf",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
         Entry("S865", "V310.1.865.10.ULTRA.v1.8T5", "tester-build", 0x0019D000,
             "407f650b54a3a9e4c4b2750825945fb185386784322857bde21e1ed67086f9ed",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
@@ -48,8 +60,13 @@ object InstalledFirmwareVerify {
             "2f7b8123263d8531f03c0a3aacbcbbdd48a3230a76eca56a428954ee5777dde1"),
     )
 
+    /** ENTRIES grouped once, order kept (first per project is the v1.7.0
+     * recommended build classify reports), instead of filtering per call. */
+    private val entriesByProject: Map<String, List<Entry>> = ENTRIES.groupBy { it.project }
+
     fun classify(project: String?, cm4Sha: String?, rofsSha: String?): Result {
-        val entries = ENTRIES.filter { it.project == project }
+        val entries: List<Entry> = if (project == null) emptyList()
+            else entriesByProject[project] ?: emptyList()
         if (entries.isEmpty()) return Result("unsupported",
             "No catalog entries for project ${project ?: "unknown"} (S705/S865 only).", cm4Sha, rofsSha)
         if (cm4Sha == null || rofsSha == null) return Result("unsupported",

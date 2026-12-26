@@ -280,9 +280,11 @@ internal fun StudioControlsScreen(
                 }
             }
         }
+        // Case and buds pictures first, battery rings under their artwork.
+        // (Home glance + Help live on the Home tab, as on the site.)
+        BatteryOverview(buds)
         Spacer(Modifier.height(16.dp))
         PostFlashRestoreBanner(model, buds)
-        BatteryOverview(buds)
         SectionTitle("Listening Mode")
         val supportedModes = model.noiseModes()
         val modes = listOf(NoiseControl.OFF, NoiseControl.TRANSPARENCY, NoiseControl.ADAPTIVE, NoiseControl.ANC)
@@ -936,7 +938,8 @@ private fun StudioCycleOption(title: String, value: String, enabled: Boolean, va
 }
 
 @Composable
-internal fun StudioIdentityScreen(model: AppModel, connection: Connection, padding: PaddingValues, onShowLog: () -> Unit) {
+internal fun StudioIdentityScreen(model: AppModel, connection: Connection, padding: PaddingValues,
+    onAdvanced: () -> Unit) {
     val buds by model.buds.collectAsStateWithLifecycle()
     val connectedName = when (connection) {
         is Connection.Ready -> connection.name
@@ -951,7 +954,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
         Column {
-            Text("Identity", Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.studio_tab_device), Modifier.padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text("Read-only details reported by this device.", color = StudioDesign.secondary, fontSize = 14.sp)
         }
         StudioIdentityPanel("Device") {
@@ -1030,6 +1033,14 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                 fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 7.dp))
         }
         QcCard(model, buds, connectedName)
+        // Advanced opens its own page from Device, like the site's More > Advanced Lab:
+        // Diagnostics/Lab/Report/App settings live there, not inline below.
+        StudioIdentityPanel(stringResource(R.string.studio_tab_advanced)) {
+            Text("Diagnostics, Lab, report a problem and app settings.", color = StudioDesign.secondary,
+                fontSize = 12.sp, lineHeight = 17.sp)
+            Spacer(Modifier.height(8.dp))
+            ActionPill(stringResource(R.string.studio_tab_advanced), onAdvanced, primary = false, enabled = true)
+        }
         Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
     }
 }
@@ -1503,7 +1514,7 @@ private fun SectionTitle(title: String) {
 
 /** Exact Pro-style source artwork and relative positions used by iOS BatteryOverview. */
 @Composable
-private fun BatteryOverview(buds: BudsState) {
+internal fun BatteryOverview(buds: BudsState) {
     val battery = BatteryIndicators.from(buds.battery)
     BoxWithConstraints(Modifier.fillMaxWidth().height(252.dp).padding(top = 12.dp)) {
         val budsCenter = maxWidth * .25f - 9.dp

@@ -141,6 +141,14 @@ fun rememberAppLook(): AppLook {
     StudioDesign.auraState = style == AppStyle.AURA
     val auraTheme = remember(theme, custom) { Appearance.auraTheme(theme, custom) }
     val aura = if (style == AppStyle.AURA) auraTheme else null
+    // The accent (selected pills, sliders, tab tint, glass tint) follows the
+    // picked aura colour, darkened a little so white text stays readable on
+    // it. Without this the picker only moved the ring: every accent stayed
+    // brand teal and the aura itself hides behind the panes, so picking a
+    // colour looked like nothing changed.
+    StudioDesign.accentState = if (aura != null)
+        androidx.compose.ui.graphics.lerp(aura.colors[2], Color.Black, 0.25f)
+    else StudioDesign.brandAccent
     // Stable instance so LocalAppLook readers are not invalidated by an equal look.
     return remember(dark, aura, glow) { AppLook(dark, aura, glow) }
 }
@@ -187,8 +195,13 @@ fun AppAuraBackground(theme: PresetTheme, dark: Boolean, glow: Float, modifier: 
         if (dark) Color.Black.copy(alpha = 0.5f - 0.2f * glow)
         else Color.White.copy(alpha = 0.62f - 0.3f * glow)
     }
+    // Read through rememberUpdatedState so a colour picked while this page is
+    // already composed reaches the draw phase, not the theme captured when
+    // the canvas first composed.
+    val currentTheme by androidx.compose.runtime.rememberUpdatedState(theme)
+    val currentDark by androidx.compose.runtime.rememberUpdatedState(dark)
     Canvas(modifier) {
-        drawBlobs(theme, time.value, dark)
+        drawBlobs(currentTheme, time.value, currentDark)
         drawRect(veil)
     }
 }

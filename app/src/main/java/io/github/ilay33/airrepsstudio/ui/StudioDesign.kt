@@ -128,10 +128,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Badge
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -150,7 +150,10 @@ internal val LocalControlBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /** Compose tokens transcribed from AirReps-iOS v0.1.0 NativeUI.swift and Aura.swift. */
 internal object StudioDesign {
-    val accent = Color(0xFF18879B)
+    /** Brand teal in the Standard look; in Aura it follows the picked aura colour (set by rememberAppLook). */
+    val brandAccent = Color(0xFF18879B)
+    var accentState by mutableStateOf(brandAccent)
+    val accent: Color get() = accentState
     val coral = Color(0xFFF84A32)
     val good = Color(0xFF29A86B)
     var darkState by mutableStateOf(true)
@@ -207,9 +210,10 @@ internal fun StudioGlassSurface(
         )
     }
     val backdrop = LocalStudioBackdrop.current
-    val tint = remember {
+    val accent = StudioDesign.accent
+    val tint = remember(accent) {
         Brush.linearGradient(listOf(
-            StudioDesign.accent.copy(alpha = .144f), Color.White.copy(alpha = .072f),
+            accent.copy(alpha = .144f), Color.White.copy(alpha = .072f),
             StudioDesign.coral.copy(alpha = .0864f), Color.Transparent,
         ))
     }
@@ -222,9 +226,9 @@ internal fun StudioGlassSurface(
         )
     }
     // Stronger tint for the backdrop-sampling branch; remembered like [tint].
-    val tintStrong = remember {
+    val tintStrong = remember(accent) {
         Brush.linearGradient(listOf(
-            StudioDesign.accent.copy(alpha = .20f), Color.White.copy(alpha = .10f),
+            accent.copy(alpha = .20f), Color.White.copy(alpha = .10f),
             StudioDesign.coral.copy(alpha = .12f), Color.Transparent,
         ))
     }
@@ -295,17 +299,17 @@ internal fun StudioTabBar(selectedTab: Int, onSelect: (Int) -> Unit, modifier: M
     val fontScale = LocalDensity.current.fontScale
     val barHeight = if (fontScale >= 1.35f) 92.dp else 78.dp
     val tabTitles = listOf(
-        stringResource(R.string.studio_tab_controls), stringResource(R.string.studio_tab_eq),
-        stringResource(R.string.studio_tab_identity), stringResource(R.string.studio_tab_firmware),
-        stringResource(R.string.studio_tab_advanced),
+        stringResource(R.string.studio_tab_home), stringResource(R.string.studio_tab_controls),
+        stringResource(R.string.studio_tab_sound), stringResource(R.string.studio_tab_firmware),
+        stringResource(R.string.studio_tab_device),
     )
     val tabs = remember(tabTitles) {
         listOf(
-            Triple(tabTitles[0], Icons.Rounded.Tune, 0),
-            Triple(tabTitles[1], Icons.Rounded.Equalizer, 1),
-            Triple(tabTitles[2], Icons.Rounded.Badge, 2),
+            Triple(tabTitles[0], Icons.Rounded.Home, 0),
+            Triple(tabTitles[1], Icons.Rounded.Tune, 1),
+            Triple(tabTitles[2], Icons.Rounded.Equalizer, 2),
             Triple(tabTitles[3], Icons.Rounded.Bolt, 3),
-            Triple(tabTitles[4], Icons.Rounded.BugReport, 4),
+            Triple(tabTitles[4], Icons.Rounded.Devices, 4),
         )
     }
     // In RTL the Row lays tabs out right-to-left, so the glass pill's
@@ -369,14 +373,16 @@ internal fun StudioPalette(content: @Composable () -> Unit) {
     val base = MaterialTheme.colorScheme
     val dark = StudioDesign.dark
     val background = StudioDesign.background
+    val accent = StudioDesign.accent
     // Remembered: a fresh ColorScheme instance on every recomposition invalidated
-    // every MaterialTheme reader in the wrapped subtree.
-    val scheme = remember(base, dark, background) { base.copy(
-            primary = StudioDesign.accent,
+    // every MaterialTheme reader in the wrapped subtree. Keyed on accent too, so
+    // picking an aura colour recolours the palette live instead of keeping teal.
+    val scheme = remember(base, dark, background, accent) { base.copy(
+            primary = accent,
             onPrimary = Color.White,
-            primaryContainer = StudioDesign.accent.copy(alpha = .24f),
+            primaryContainer = accent.copy(alpha = .24f),
             onPrimaryContainer = StudioDesign.text,
-            secondary = StudioDesign.accent,
+            secondary = accent,
             onSecondary = Color.White,
             tertiary = StudioDesign.coral,
             onTertiary = Color.White,
@@ -393,7 +399,7 @@ internal fun StudioPalette(content: @Composable () -> Unit) {
             onSurfaceVariant = StudioDesign.secondary,
             outline = StudioDesign.border,
             outlineVariant = StudioDesign.border,
-            secondaryContainer = StudioDesign.accent.copy(alpha = .22f),
+            secondaryContainer = accent.copy(alpha = .22f),
             onSecondaryContainer = StudioDesign.text,
             tertiaryContainer = StudioDesign.coral.copy(alpha = .22f),
             onTertiaryContainer = StudioDesign.text,

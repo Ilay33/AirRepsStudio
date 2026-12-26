@@ -46,13 +46,14 @@ untouched, and works fully on-device — no account, no uploads.
   repair passes, and commit only after both buds verify.
 - **10-Band Parametric EQ** — One EQ area like the site: curated presets,
   live editor, Studio share codes, hardware slots, and the Sound Check Lab
-  inside the EQ tab. No duplicate preset lists elsewhere.
+  inside the Sound tab. No duplicate preset lists elsewhere.
 - **Controls that match the site** — Listening Mode (Off / Transparency /
   Adaptive / Noise Cancellation), ANC filter and wind-noise options, gestures
   and guarded Studio settings, each write verified by read-back.
-- **Identity & Live Battery** — Chipset, model, full firmware string and
-  project code, verified-driver status, and separate battery rings for the
-  left bud, right bud and case, each under its own artwork.
+- **Device, Identity & Live Battery** — The Device tab shows chipset,
+  model, full firmware string and project code, verified-driver status, and
+  separate battery rings for the left bud, right bud and case, each under
+  its own artwork. Advanced diagnostics live inside Device.
 - **Diagnostics** — Live packet log with redacted export, reconnect hardening,
   a home-screen widget and Quick Settings tile with per-part battery, and
   English / German / Hebrew localization with RTL support.
@@ -114,8 +115,9 @@ debug APK on every push to `main`.
 
 ### Project layout
 
-- `app/` — Android app: Compose screens (Controls / EQ / Identity / Firmware /
-  Advanced), Bluetooth RFCOMM transport, widget, Quick Settings tile.
+- `app/` — Android app: Compose screens (Home / Controls / Sound / Firmware /
+  Device, with Advanced inside Device), Bluetooth RFCOMM transport, widget,
+  Quick Settings tile.
 - `race/` — Kotlin/JVM RACE protocol: `BudsSession`, outgoing-command guard,
   EQ, firmware package verification and FOTA flashing, protocol tests.
 - `shared/fixtures/`, `gallery/` — protocol test fixtures and the EQ preset

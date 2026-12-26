@@ -56,8 +56,12 @@ object FirmwareCatalog {
         "V310.1.605.27_ultra_chimes_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
         "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin",
+        "V310.1.705.59_ultra_v1.8T6_TEST6_fota.bin",
+        "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin",
         "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin",
         "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin",
+        "V310.1.865.10_ultra_v1.8T7_TEST7_fota.bin",
+        "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin",
         "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
         "huilian_a10_stock.up",
         "huilian_a10_ultra_chimes.up",
@@ -90,17 +94,26 @@ object FirmwareCatalog {
     )
     fun isWithheld(name: String): Boolean = name in withheldFiles
 
-    /** Tester builds a newer test build replaced (Studio supersededBy, v1.22.0):
-     * not listed, still tester-gated by header SHA as a local file. S705 v1.8T2
-     * is retained; v1.7.0 stays recommended for S705 and S865. */
+    /** Tester builds a newer test build replaced (Studio supersededBy, v2.0.0):
+     * not listed, still tester-gated by header SHA as a local file. Retained
+     * next to the new builds: S705 v1.8T5 (with v1.8T6) and S865 v1.8T6 (with
+     * v1.8T7); S705 v1.8T4 is now superseded by v1.8T5. v1.7.0 stays
+     * recommended for S705 and S865. */
     val supersededFiles: Set<String> = setOf(
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin",
         "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin",
         "V310.1.865.10_ultra_v1.8T2_TEST2_fota.bin",
         "V310.1.865.10_ultra_v1.8T3_TEST3_fota.bin",
+        "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin",
+        "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin",
+        "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
     )
     fun isSuperseded(name: String): Boolean = name in supersededFiles
+
+    /** Withheld + superseded in one set: visiblePackages does one lookup per
+     * name instead of two. Same membership as isWithheld || isSuperseded. */
+    private val hiddenFiles: Set<String> = withheldFiles + supersededFiles
 
     /** 2 MB AB1562F/U/A projects (Studio updateWipesSounds, v1.21.1): installing
      * erases chimes for good; install refused, update check still shows. */
@@ -129,7 +142,9 @@ object FirmwareCatalog {
             " package erases the sounds on these earbuds, and the app cannot " +
             "put them back yet. Nothing was written."
     fun isWithheldHeaderSha(sha256: String?): Boolean =
-        sha256 != null && (sha256 in withheldHeaderShas ||
+        // Every withheld SHA is 64 hex chars; anything else cannot match,
+        // exactly or case-insensitively, so skip both lookups.
+        sha256 != null && sha256.length == 64 && (sha256 in withheldHeaderShas ||
             withheldHeaderShas.any { it.equals(sha256, ignoreCase = true) })
 
     // Last-input memo for the catalog panel, which re-filters on every
@@ -141,7 +156,7 @@ object FirmwareCatalog {
     /** [names] without withheld builds, memoized by list identity. */
     fun visiblePackages(names: List<String>): List<String> {
         visibleCache?.let { (input, output) -> if (input === names) return output }
-        val output = names.filter { !isWithheld(it) && !isSuperseded(it) }
+        val output = names.filter { it !in hiddenFiles }
         visibleCache = names to output
         return output
     }
@@ -167,9 +182,13 @@ object FirmwareCatalog {
         "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin" to listOf("310.1.705.59"),
         "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin" to listOf("310.1.705.59"),
         "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T6_TEST6_fota.bin" to listOf("310.1.705.59"),
         "V310.1.865.10_ultra_v1.8T2_TEST2_fota.bin" to listOf("310.1.865.10"),
         "V310.1.865.10_ultra_v1.8T3_TEST3_fota.bin" to listOf("310.1.865.10"),
         "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin" to listOf("310.1.865.10"),
+        "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin" to listOf("310.1.865.10"),
+        "V310.1.865.10_ultra_v1.8T7_TEST7_fota.bin" to listOf("310.1.865.10"),
         "H23_V152.6.23.50_ios27_tester_fota.bin" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "V310.1.605.27_ultra_chimes_TEST1_fota.bin" to listOf("310.1.605.27"),
         "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin" to listOf("152.6.20.126"),
@@ -192,9 +211,13 @@ object FirmwareCatalog {
         "ffee981ea4ca5f32196e9d5ba049a6d7c116f67c3f16e52d0eafb731728b25c8" to listOf("310.1.705.59"),
         "a05d9d6027802330bb74b77ac5c634fedff375f10ebeab7cd889eb88f9c5ea90" to listOf("310.1.705.59"),
         "fe1ad86cd0f80b024c882ba10ab523166d7b990e516406d5b414642ad48eb9ca" to listOf("310.1.705.59"),
+        "a847fa5cf9914775d2c90b6e66d34116a3b35e46a180e08b42bfa08078431b77" to listOf("310.1.705.59"),
+        "aee67c0de073f11a3fa1e37ba98862373f300fd4f553b270847649bacdee2673" to listOf("310.1.705.59"),
         "9272d64f6100280ea36b8e7a2388e3bac035fb641ab146a8cef4349a2fa475c1" to listOf("310.1.865.10"),
         "06051d7419b27533b9c6c20092104f5cce02073b36ede348df4c167ff714f89d" to listOf("310.1.865.10"),
         "780a6ffc18caa71ad6ecb4ae6a436c24434750ec19edcc1da46292e762edd372" to listOf("310.1.865.10"),
+        "3d1091ccbf361ab0eef0c7c9beb3e3c0b81b57c22cc411a8e0d5fc809cee25f4" to listOf("310.1.865.10"),
+        "9817e91d6b6fa5b7f6a0882c47755da42a64ade6cc90050473f5719ffd93aa33" to listOf("310.1.865.10"),
         "52235baa816f14d0df83137d6d2266169d079c6c71d1712eb0d70b99eeb005cd" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "632a20df730c561174b6da8e17eacabbf2bf4254ab5efcb00f8f6eb68df0d682" to listOf("310.1.605.27"),
         "9e088ab175442829ee215a0baaf5a19da0afe83033af2f4e9cc707ba2343caf4" to listOf("152.6.20.126"),
@@ -230,9 +253,35 @@ object FirmwareCatalog {
     fun isMaxPackage(name: String): Boolean =
         FirmwareFileVerify.extractProjectCode(name) in maxProjects ||
             name.startsWith("H20_") || name.startsWith("H230_") || name.startsWith("H23_") || name.startsWith("H25_")
-    fun isTester(name: String): Boolean = name !in confirmedTestFiles &&
-        (name in testerFromVersions || testBuild.containsMatchIn(name) ||
+    private fun asciiEq(c: Char, lower: Char): Boolean = c == lower || c == lower - 32
+
+    fun isTester(name: String): Boolean {
+        if (name in confirmedTestFiles) return false
+        if (name in testerFromVersions) return true
+        // Allocation-free ASCII scan for TEST<digit> / tester: the catalog
+        // panel calls this twice per row per recomposition, and
+        // Regex.containsMatchIn allocates a Matcher per call. A non-ASCII
+        // name falls back to the exact regex/contains checks, whose Unicode
+        // case folding this scan does not reproduce.
+        var nonAscii = false
+        for (i in name.indices) {
+            val c = name[i]
+            if (c.code > 0x7F) {
+                nonAscii = true
+                continue
+            }
+            if (asciiEq(c, 't') && i + 4 < name.length &&
+                asciiEq(name[i + 1], 'e') && asciiEq(name[i + 2], 's') &&
+                asciiEq(name[i + 3], 't')) {
+                val fifth = name[i + 4]
+                if (fifth in '0'..'9') return true
+                if (asciiEq(fifth, 'e') && i + 5 < name.length &&
+                    asciiEq(name[i + 5], 'r')) return true
+            }
+        }
+        return nonAscii && (testBuild.containsMatchIn(name) ||
             name.contains("tester", ignoreCase = true))
+    }
 
     /**
      * True when [deviceFirmware] runs exactly a confirmed base version: the

@@ -22,7 +22,9 @@ object AppColor {
  * The opaque surface colour (also in the Aura look, where `surface` is transparent): what every page stands on, so
  * a page moves as a whole in transitions and the window behind never shows through.
  */
-val LocalPageColor = androidx.compose.runtime.staticCompositionLocalOf { Color.Unspecified }
+// Not static: the value flips transparent/opaque with the Aura look, and a
+// static local would keep the first value for already-composed pages.
+val LocalPageColor = androidx.compose.runtime.compositionLocalOf { Color.Unspecified }
 
 /**
  * Material You colours in the app's light or dark mode. In the Aura look pages and bars are transparent, so the

@@ -45,9 +45,11 @@ overrides theirs:
   technical base — no visible FlyEQ branding in the UI, but credits and
   license notices stay.
 - Kotlin + Jetpack Compose. Package/application ID
-  `io.github.ilay33.airrepsstudio`. Tabs: Controls / EQ / Identity / Firmware
-  / Advanced. No duplicated sections — each feature lives in one place, like
-  the site (single EQ area, Advanced is a Lab, not a copy of Controls).
+  `io.github.ilay33.airrepsstudio`. Tabs: Home / Controls / Sound / Firmware
+  / Device, with Advanced as a section inside Device (not a tab). No
+  duplicated sections — each feature lives in one place, like the site
+  (single EQ area in Sound, Advanced is a Lab inside Device, not a copy of
+  Controls).
 - **Safety rules for earbud commands:** outgoing commands go through the
   allowlist guard; only exact, verified frame shapes. Persistent changes need
   read-before-write and read-back verification. Firmware flashing is isolated

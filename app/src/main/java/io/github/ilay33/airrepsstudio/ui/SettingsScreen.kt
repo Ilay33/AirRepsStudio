@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -129,72 +128,78 @@ enum class SettingsPage(val title: Int, val icon: ImageVector) {
 }
 
 /**
- * Settings, like the system Settings app (and studio on the iPhone): sound on top (used most), the earbuds' options
- * and the app's own settings one level down, each on its own page.
+ * Advanced as its own page over the tabs (back stack entry "advanced"), opened by the Advanced
+ * button in Device, like the site's More > Advanced Lab.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Unit, onOpen: (SettingsPage) -> Unit,
+fun AdvancedScreen(model: AppModel, onBack: () -> Unit, onShowLog: () -> Unit, onOpen: (SettingsPage) -> Unit,
                    onHearing: (adjust: Boolean) -> Unit, onFindSound: () -> Unit) {
-    val buds by model.buds.collectAsStateWithLifecycle()
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val context = LocalContext.current
-
-    Column(Modifier.fillMaxSize()) {
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    Scaffold(Modifier.nestedScroll(scroll.nestedScrollConnection), containerColor = Color.Transparent,
+        topBar = { BackTopBar(stringResource(R.string.studio_tab_advanced), onBack, scroll) }) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 120.dp), // clearance under glass tab bar
+            contentPadding = PaddingValues(16.dp, padding.calculateTopPadding() + 4.dp, 16.dp,
+                padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item { Text("Advanced", Modifier.statusBarsPadding().padding(top = 10.dp), color = StudioDesign.text, fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
-            if (!buds.isReady) item { Footer(stringResource(R.string.not_connected_footer)) }
-            item {
-                Section("Diagnostics") {
-                    Column {
-                        if (buds.isReady) DiagnosticsRow(model, enabled = true)
-                        else Footer("Connect to export a read-only device report.")
-                        ListItem(
-                            onClick = onShowLog,
-                            leadingContent = { Icon(Icons.Rounded.Terminal, null) },
-                            supportingContent = { Text("View recent request, response and status events.") },
-                            colors = transparentItem(),
-                        ) { Text("Packet log") }
-                    }
-                }
+            item { AdvancedSection(model, onShowLog, onOpen, onHearing, onFindSound) }
+        }
+    }
+}
+
+/** Advanced (Diagnostics / Hearing / Lab / Report / App), as a plain column for [AdvancedScreen]. */
+@Composable
+internal fun AdvancedSection(model: AppModel, onShowLog: () -> Unit, onOpen: (SettingsPage) -> Unit, onHearing: (adjust: Boolean) -> Unit, onFindSound: () -> Unit) {
+    val buds by model.buds.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!buds.isReady) Footer(stringResource(R.string.not_connected_footer))
+        Section("Diagnostics") {
+            Column {
+                if (buds.isReady) DiagnosticsRow(model, enabled = true)
+                else Footer("Connect to export a read-only device report.")
+                ListItem(
+                    onClick = onShowLog,
+                    leadingContent = { Icon(Icons.Rounded.Terminal, null) },
+                    supportingContent = { Text("View recent request, response and status events.") },
+                    colors = transparentItem(),
+                ) { Text("Packet log") }
             }
-            // Not an EQ: the result is worked into every EQ automatically, so it lives here.
-            item { HearingSection(model, buds, onHearing, onFindSound) }
-            item { LabSection(model, buds.isReady, onShowLog) }
-            item { ReportSection(model) }
-            // Extra readings are scattered to where the site shows them (Controls/Firmware), not dumped in a Lab here.
-            item {
-                Section(stringResource(R.string.section_app)) {
-                    Column {
-                        PageRow(SettingsPage.APPEARANCE, onOpen)
-                        PageRow(SettingsPage.TRANSFER, onOpen)
-                        PageRow(SettingsPage.UPDATES, onOpen)
-                        // Per-app language is a system page from Android 13 on; Android 12 follows the system language.
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ListItem(
-                            onClick = { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))) },
-                            supportingContent = { Text(stringResource(R.string.language_detail)) },
-                            leadingContent = { Icon(Icons.Rounded.Translate, null) },
-                            trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
-                            colors = transparentItem(),
-                        ) { Text(stringResource(R.string.language)) }
-                        ListItem(
-                            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, REPO_URL.toUri())) } },
-                            leadingContent = { Icon(Icons.Rounded.Code, null) },
-                            trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
-                            colors = transparentItem(),
-                        ) { Text(stringResource(R.string.about_github)) }
-                    }
-                }
+        }
+        // Not an EQ: the result is worked into every EQ automatically, so it lives here.
+        HearingSection(model, buds, onHearing, onFindSound)
+        LabSection(model, buds.isReady, onShowLog)
+        Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            ReportKnownFixes()
+            ReportSection(model)
+        }
+        // Extra readings are scattered to where the site shows them (Controls/Firmware), not dumped in a Lab here.
+        Section(stringResource(R.string.section_app)) {
+            Column {
+                PageRow(SettingsPage.APPEARANCE, onOpen)
+                PageRow(SettingsPage.TRANSFER, onOpen)
+                PageRow(SettingsPage.UPDATES, onOpen)
+                // Per-app language is a system page from Android 13 on; Android 12 follows the system language.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ListItem(
+                    onClick = { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))) },
+                    supportingContent = { Text(stringResource(R.string.language_detail)) },
+                    leadingContent = { Icon(Icons.Rounded.Translate, null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                    colors = transparentItem(),
+                ) { Text(stringResource(R.string.language)) }
+                ListItem(
+                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, REPO_URL.toUri())) } },
+                    leadingContent = { Icon(Icons.Rounded.Code, null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                    colors = transparentItem(),
+                ) { Text(stringResource(R.string.about_github)) }
             }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (BudsOption.entries.any { !OutgoingGuard.isApproved(it) }) Footer(stringResource(R.string.locked_footer))
-                }
-            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (BudsOption.entries.any { !OutgoingGuard.isApproved(it) }) Footer(stringResource(R.string.locked_footer))
         }
     }
 }

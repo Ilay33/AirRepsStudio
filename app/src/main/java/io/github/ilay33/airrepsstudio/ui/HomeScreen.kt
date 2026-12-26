@@ -58,9 +58,9 @@ import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
 
-private enum class Tab(val title: String) { CONTROLS("Controls"), EQ("EQ"), IDENTITY("Identity"), FIRMWARE("Firmware"), ADVANCED("Advanced") }
+private enum class Tab { HOME, CONTROLS, SOUND, FIRMWARE, DEVICE }
 
-/** Three tabs like the iPhone app (overview, equalizer, settings); the debug log opens over them. */
+/** Tabs in site v2 order: Home / Controls / Sound / Firmware / Device (Advanced opens from Device). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: String? = null) {
@@ -91,7 +91,7 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { if (!model.isDemo) context.studioUpdater.checkIfDue() }
     // The pages over the tabs, as a back stack: "home", "log", "eq:<id>" (the editor; "new:<id>" when the button for
-    // a new EQ opened it), "share:<id>", "settings:<SettingsPage>", "hearing", "hearing:adjust", "sound", "scan", "scan:transfer".
+    // a new EQ opened it), "share:<id>", "advanced", "settings:<SettingsPage>", "hearing", "hearing:adjust", "sound", "scan", "scan:transfer".
     val stack = rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(HOME) }
     // Pages turn into cards only along the back gesture (as the system does between screens), not when a button
     // opens or closes them.
@@ -114,7 +114,6 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
     val distance = sharedAxisDistance()
 
     Box(Modifier.fillMaxSize().background(StudioDesign.background)) {
-        val look = LocalAppLook.current
         SharedTransitionLayout {
             CompositionLocalProvider(LocalSharedTransition provides this) {
                 NavDisplay(
@@ -142,6 +141,12 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
                             // whole in transitions and along the back gesture.
                             Box(Modifier.fillMaxSize().then(containerKey(page)?.let { Modifier.containerTransform(it) } ?: Modifier)
                                 .backGestureCard().background(LocalPageColor.current)) {
+                                // Read the look inside the entry, not captured by the
+                                // entryProvider lambda: NavDisplay may keep the entry
+                                // composed while Appearance changes above it, and a
+                                // captured look kept the old aura colour until the
+                                // page was left and reopened.
+                                val look = LocalAppLook.current
                                 look.aura?.let { AppAuraBackground(it, look.dark, look.glow) }
                                 Page(page, model, onRequestPermission, saved, tab, { tab = it }, ::open, ::close, { task = it })
                             }
@@ -169,7 +174,7 @@ fun HomeScreen(model: AppModel, onRequestPermission: () -> Unit, initialTask: St
         // Site-parity banners over the home tabs (also while disconnected, so the
         // tester reminder survives the post-flash reboot). Glass, dismissible.
         if (stack.size == 1) {
-            HomeBanners(model, Modifier.align(Alignment.TopCenter)) { tab = Tab.IDENTITY.ordinal }
+            HomeBanners(model, Modifier.align(Alignment.TopCenter)) { tab = Tab.DEVICE.ordinal }
         }
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (stack.size == 1) 72.dp else 8.dp),
@@ -216,6 +221,10 @@ private fun Page(
     val context = androidx.compose.ui.platform.LocalContext.current
     when {
         page == "studio-settings" -> StudioPalette { StudioSettingsScreen(onBack = close) }
+        page == "advanced" -> StudioPalette { AdvancedScreen(model, onBack = close,
+            onShowLog = { open("log") }, onOpen = { open("settings:${it.name}") },
+            onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },
+            onFindSound = { openTask("sound") }) }
         page == "log" -> StudioPalette { LogScreen(model, onBack = close) }
         page == "battery" -> StudioPalette { BatteryScreen(model, onBack = close) }
         page == "gallery" -> StudioPalette { io.github.ilay33.airrepsstudio.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") }) }
@@ -235,7 +244,10 @@ private fun Page(
             ScannerScreen(if (transfer) R.string.scan_hint_transfer else R.string.scan_hint,
                 onFound = { close(); model.openLink(it, transfer) }, onBack = close)
         }
-        else -> if (!buds.isReady || connection !is Connection.Ready) {
+        // Home (site hero/sections) and Firmware (browse packages) open without
+        // connecting, like the site; Controls/Sound/Device need the earbuds.
+        else -> if ((!buds.isReady || connection !is Connection.Ready) &&
+            tab != Tab.HOME.ordinal && tab != Tab.FIRMWARE.ordinal) {
             DisconnectedStudioScreen(
                 connection = connection,
                 onConnect = { if (connection == Connection.NoPermission) onRequestPermission() else model.start() },
@@ -260,9 +272,16 @@ private fun Page(
             // tab is saveable; clamp a restored index from a build with more tabs.
             Box(Modifier.layerBackdrop(backdrop)) { val current = tab.coerceIn(Tab.entries.indices)
                 saved.SaveableStateProvider(Tab.entries[current].name) { when (Tab.entries[current]) {
+                    Tab.HOME -> StudioPalette { StudioHomeScreen(model, buds, connection, padding, onTab,
+                        onConnect = { if (connection == Connection.NoPermission) onRequestPermission() else model.start() },
+                        onShowAllDevices = {
+                            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                        },
+                        onSettings = { open("studio-settings") },
+                        onAdvanced = { open("advanced") }) }
                     Tab.CONTROLS -> StudioControlsScreen(model, connection, buds, onSettings = { open("studio-settings") },
-                        onIdentity = { onTab(Tab.IDENTITY.ordinal) }, padding = padding)
-                    Tab.EQ -> StudioPalette {
+                        onIdentity = { onTab(Tab.DEVICE.ordinal) }, padding = padding)
+                    Tab.SOUND -> StudioPalette {
                         Box(Modifier.fillMaxSize().background(StudioDesign.background)) {
                         EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
                             onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
@@ -271,15 +290,10 @@ private fun Page(
                         }
                     }
                     Tab.FIRMWARE -> StudioPalette { StudioFirmwareScreen(model, connection, padding) }
-                    Tab.IDENTITY -> StudioPalette { StudioIdentityScreen(model, connection, padding, showLog) }
-                    Tab.ADVANCED -> StudioPalette {
-                        Box(Modifier.fillMaxSize().background(StudioDesign.background)) {
-                        SettingsScreen(model, padding, onShowLog = showLog,
-                            onOpen = { open("settings:${it.name}") },
-                            onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },
-                            onFindSound = { openTask("sound") })
-                        }
-                    }
+                    // Device: identity/QC/SetupGuide; its Advanced button opens the Advanced page
+                    // (Lab/Report/Settings), like the site's More > Advanced Lab.
+                    Tab.DEVICE -> StudioPalette { StudioIdentityScreen(model, connection, padding,
+                        onAdvanced = { open("advanced") }) }
                 } }
             } }
             CompositionLocalProvider(LocalStudioBackdrop provides backdrop) { StudioTabBar(
