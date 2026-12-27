@@ -85,8 +85,10 @@ class IdentityWriteReportTest {
         assertEquals("DEMO123456".toByteArray().hexCompact(), backup!!.agentHex)
         assertEquals(backup!!.agentHex, backup!!.partnerHex)
         val (agent, partner) = s.labReadIdentity(0xFB01)
-        assertEquals("NEW1234567", String(agent, Charsets.US_ASCII))
-        assertEquals("NEW1234567", String(partner, Charsets.US_ASCII))
+        // Studio 2.3.1: a shorter serial is filled with spaces to the
+        // exact record length (12 on S705) before writing.
+        assertEquals("NEW1234567  ", String(agent, Charsets.US_ASCII))
+        assertEquals("NEW1234567  ", String(partner, Charsets.US_ASCII))
         // The written serial never appears in the session log (TX or RX).
         val hexSerial = ascii("NEW1234567").hex()
         assertTrue(s.log.value.none { it.bytes.hex().contains(hexSerial) || it.text.contains("NEW1234567") })

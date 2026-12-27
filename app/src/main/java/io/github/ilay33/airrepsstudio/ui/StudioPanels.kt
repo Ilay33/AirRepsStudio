@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Studio v2.1.1 additive UI: guided S52 panel (Firmware), test-build Lab
+ * Studio panels: guided S52 panel (Firmware), test-build Lab
  * panels (v1.8T8 nod / v1.8T10 two devices), and shared help notes.
  * Logic/safety stays in race (S52Sounds, TestBuilds, BudsSession gates);
  * this file only wires buttons to those APIs. Glass cards, scroll titles
@@ -59,19 +59,24 @@ private fun BodyText(text: String) {
     Text(text, color = StudioDesign.text, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
-/** Rename (incl. Bluetrum) + BES/Realtek notes, shared by Help and Report known fixes. */
+/** Rename (incl. Bluetrum) + BES/Realtek + Huilian-on-iPhone notes, shared by Help and Report known fixes. */
 @Composable
-internal fun Help211Notes() {
+internal fun HelpNotes() {
     Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.panel211_help_rename_title), color = StudioDesign.text,
+    Text(stringResource(R.string.panel_help_rename_title), color = StudioDesign.text,
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(2.dp))
-    NoteText(stringResource(R.string.panel211_help_rename_body))
+    NoteText(stringResource(R.string.panel_help_rename_body))
     Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.panel211_help_bes_title), color = StudioDesign.text,
+    Text(stringResource(R.string.panel_help_bes_title), color = StudioDesign.text,
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(2.dp))
-    NoteText(stringResource(R.string.panel211_help_bes_body))
+    NoteText(stringResource(R.string.panel_help_bes_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_huilian_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_huilian_body))
 }
 
 /**
@@ -95,11 +100,11 @@ internal fun S52GuidedPanel(model: AppModel, buds: BudsState) {
     var progress by remember { mutableStateOf<FotaProgress?>(null) }
     var check by remember { mutableStateOf<S52Sounds.Check?>(null) }
     var confirmRestore by remember { mutableStateOf(false) }
-    val downloadingText = stringResource(R.string.panel211_s52_downloading)
-    val shaOkText = stringResource(R.string.panel211_s52_sha_ok)
-    val failedTemplate = stringResource(R.string.panel211_s52_failed, "%MSG%")
-    val completeText = stringResource(R.string.panel211_s52_complete)
-    val refusedTemplate = stringResource(R.string.panel211_s52_refused, "%MSG%")
+    val downloadingText = stringResource(R.string.panel_s52_downloading)
+    val shaOkText = stringResource(R.string.panel_s52_sha_ok)
+    val failedTemplate = stringResource(R.string.panel_s52_failed, "%MSG%")
+    val completeText = stringResource(R.string.panel_s52_complete)
+    val refusedTemplate = stringResource(R.string.panel_s52_refused, "%MSG%")
 
     suspend fun soundImage(): ByteArray = withContext(Dispatchers.IO) {
         val name = FirmwareCatalog.s52GuideSoundFile
@@ -173,56 +178,56 @@ internal fun S52GuidedPanel(model: AppModel, buds: BudsState) {
 
     StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.panel211_s52_title), color = StudioDesign.text,
+            Text(stringResource(R.string.panel_s52_title), color = StudioDesign.text,
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            NoteText(stringResource(R.string.panel211_s52_sub))
+            NoteText(stringResource(R.string.panel_s52_sub))
             Spacer(Modifier.height(4.dp))
-            NoteText(stringResource(R.string.panel211_s52_second_pair))
+            NoteText(stringResource(R.string.panel_s52_second_pair))
             Spacer(Modifier.height(4.dp))
             // Studio v2.1.5: .11 experimental-eligible like .128; warning
             // always visible, install below stays gated/disabled.
-            NoteText(stringResource(R.string.panel211_s52_11_warning))
+            NoteText(stringResource(R.string.panel_s52_11_warning))
             Spacer(Modifier.height(8.dp))
             ActionPill(
-                stringResource(if (open) R.string.panel211_s52_hide else R.string.panel211_s52_see_how),
+                stringResource(if (open) R.string.panel_s52_hide else R.string.panel_s52_see_how),
                 { open = !open }, primary = false, enabled = true, compact = true,
             )
             if (open) {
                 Spacer(Modifier.height(10.dp))
-                BodyText(stringResource(R.string.panel211_s52_step1))
-                BodyText(stringResource(R.string.panel211_s52_step2))
-                BodyText(stringResource(R.string.panel211_s52_step3))
-                BodyText(stringResource(R.string.panel211_s52_step4))
+                BodyText(stringResource(R.string.panel_s52_step1))
+                BodyText(stringResource(R.string.panel_s52_step2))
+                BodyText(stringResource(R.string.panel_s52_step3))
+                BodyText(stringResource(R.string.panel_s52_step4))
                 Spacer(Modifier.height(6.dp))
-                NoteText(stringResource(R.string.panel211_chime_note))
+                NoteText(stringResource(R.string.panel_chime_note))
                 if (!buds.isReady) {
                     Spacer(Modifier.height(8.dp))
-                    NoteText(stringResource(R.string.panel211_s52_not_connected))
+                    NoteText(stringResource(R.string.panel_s52_not_connected))
                 }
                 Spacer(Modifier.height(10.dp))
                 ActionPill(
-                    if (busy) stringResource(R.string.panel211_s52_checking)
-                    else stringResource(R.string.panel211_s52_check_both),
+                    if (busy) stringResource(R.string.panel_s52_checking)
+                    else stringResource(R.string.panel_s52_check_both),
                     { runCheck() }, primary = true, enabled = buds.isReady && !busy, compact = true,
                 )
                 Spacer(Modifier.height(8.dp))
                 // Install step: gated with reason (see KDoc). Never the generic pill.
-                ActionPill(stringResource(R.string.panel211_s52_install_gated), {},
+                ActionPill(stringResource(R.string.panel_s52_install_gated), {},
                     primary = false, enabled = false, compact = true)
                 Spacer(Modifier.height(6.dp))
                 NoteText(stringResource(
-                    R.string.panel211_s52_install_gated_reason,
+                    R.string.panel_s52_install_gated_reason,
                     FirmwareCatalog.s52GuideFromVersions.joinToString(" / "),
                     FirmwareCatalog.S52_GUIDE_CHIP,
                 ))
                 Spacer(Modifier.height(8.dp))
                 val canRestore = buds.isReady && !busy &&
                     check != null && check?.refusal == null && check?.complete == false
-                ActionPill(stringResource(R.string.panel211_s52_write_back),
+                ActionPill(stringResource(R.string.panel_s52_write_back),
                     { confirmRestore = true }, primary = true, enabled = canRestore, compact = true)
                 Spacer(Modifier.height(8.dp))
-                ActionPill(stringResource(R.string.panel211_s52_chime_only),
+                ActionPill(stringResource(R.string.panel_s52_chime_only),
                     { confirmRestore = true }, primary = false, enabled = canRestore, compact = true)
                 progress?.let { p ->
                     Spacer(Modifier.height(8.dp))
@@ -232,13 +237,13 @@ internal fun S52GuidedPanel(model: AppModel, buds: BudsState) {
                     Spacer(Modifier.height(8.dp))
                     result.earbuds.forEach { e ->
                         BodyText(stringResource(
-                            R.string.panel211_s52_earbud,
+                            R.string.panel_s52_earbud,
                             stringResource(if (e.sideLeft) R.string.battery_left else R.string.battery_right),
                             stringResource(when (e.found) {
-                                S52Sounds.Found.PRESENT -> R.string.panel211_s52_found_present
-                                S52Sounds.Found.MISSING -> R.string.panel211_s52_found_missing
-                                S52Sounds.Found.DAMAGED -> R.string.panel211_s52_found_damaged
-                                S52Sounds.Found.OTHER -> R.string.panel211_s52_found_other
+                                S52Sounds.Found.PRESENT -> R.string.panel_s52_found_present
+                                S52Sounds.Found.MISSING -> R.string.panel_s52_found_missing
+                                S52Sounds.Found.DAMAGED -> R.string.panel_s52_found_damaged
+                                S52Sounds.Found.OTHER -> R.string.panel_s52_found_other
                             }),
                         ))
                     }
@@ -253,18 +258,18 @@ internal fun S52GuidedPanel(model: AppModel, buds: BudsState) {
     }
     if (confirmRestore) {
         GlassDialog(onDismiss = { confirmRestore = false }) {
-            Text(stringResource(R.string.panel211_s52_restore_confirm_title),
+            Text(stringResource(R.string.panel_s52_restore_confirm_title),
                 color = StudioDesign.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            NoteText(stringResource(R.string.panel211_s52_restore_confirm_body))
+            NoteText(stringResource(R.string.panel_s52_restore_confirm_body))
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    ActionPill(stringResource(R.string.panel211_s52_cancel),
+                    ActionPill(stringResource(R.string.panel_s52_cancel),
                         { confirmRestore = false }, primary = false, enabled = true, compact = true)
                 }
                 Column(Modifier.weight(1f)) {
-                    ActionPill(stringResource(R.string.panel211_s52_restore_go),
+                    ActionPill(stringResource(R.string.panel_s52_restore_go),
                         { confirmRestore = false; runRestore() },
                         primary = true, enabled = !busy, compact = true)
                 }
@@ -292,7 +297,7 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
     var right by remember { mutableStateOf(0) }
     var report by remember { mutableStateOf<NodCorrection.Report?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
-    val failedTemplate = stringResource(R.string.panel211_s52_failed, "%MSG%")
+    val failedTemplate = stringResource(R.string.panel_s52_failed, "%MSG%")
 
     fun run(block: suspend () -> NodCorrection.Report) {
         if (busy) return
@@ -308,37 +313,37 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
     }
 
     Spacer(Modifier.height(16.dp))
-    Text(stringResource(R.string.panel211_nod_title), color = StudioDesign.text,
+    Text(stringResource(R.string.panel_nod_title), color = StudioDesign.text,
         fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    NoteText(stringResource(R.string.panel211_nod_sub))
-    if (canSave) NoteText(stringResource(R.string.panel230_nod_sub_save))
+    NoteText(stringResource(R.string.panel_nod_sub))
+    if (canSave) NoteText(stringResource(R.string.panel_nod_sub_save))
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
-            ActionPill(stringResource(R.string.panel211_nod_refresh),
+            ActionPill(stringResource(R.string.panel_nod_refresh),
                 { run { model.session.nodState() } },
                 primary = false, enabled = ready && !busy, compact = true)
         }
         Column(Modifier.weight(1f)) {
             ActionPill(
-                stringResource(R.string.panel211_nod_upright) + ": " +
-                    stringResource(if (upright) R.string.panel211_on else R.string.panel211_off),
+                stringResource(R.string.panel_nod_upright) + ": " +
+                    stringResource(if (upright) R.string.panel_on else R.string.panel_off),
                 { upright = !upright }, primary = upright, enabled = !busy, compact = true,
             )
         }
     }
     Spacer(Modifier.height(8.dp))
-    AngleStepper(stringResource(R.string.panel211_nod_left, left), left, !busy) { left = it }
-    AngleStepper(stringResource(R.string.panel211_nod_right, right), right, !busy) { right = it }
+    AngleStepper(stringResource(R.string.panel_nod_left, left), left, !busy) { left = it }
+    AngleStepper(stringResource(R.string.panel_nod_right, right), right, !busy) { right = it }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
-            ActionPill(stringResource(R.string.panel211_nod_apply),
+            ActionPill(stringResource(R.string.panel_nod_apply),
                 { run { model.session.setNod(upright = upright, left = left, right = right) } },
                 primary = true, enabled = ready && !busy, compact = true)
         }
         Column(Modifier.weight(1f)) {
-            ActionPill(stringResource(R.string.panel211_nod_off),
+            ActionPill(stringResource(R.string.panel_nod_off),
                 { run { model.session.setNod(upright = false, left = 0, right = 0) } },
                 primary = false, enabled = ready && !busy, compact = true)
         }
@@ -347,12 +352,12 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                ActionPill(stringResource(R.string.panel230_nod_save),
+                ActionPill(stringResource(R.string.panel_nod_save),
                     { run { model.session.saveNod() } },
                     primary = true, enabled = ready && !busy, compact = true)
             }
             Column(Modifier.weight(1f)) {
-                ActionPill(stringResource(R.string.panel230_nod_clear),
+                ActionPill(stringResource(R.string.panel_nod_clear),
                     { run { model.session.clearNod() } },
                     primary = false, enabled = ready && !busy, compact = true)
             }
@@ -361,20 +366,20 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
     report?.let { r ->
         Spacer(Modifier.height(8.dp))
         BodyText(stringResource(
-            R.string.panel211_nod_report,
+            R.string.panel_nod_report,
             stringResource(if (r.sideLeft) R.string.battery_left else R.string.battery_right),
-            stringResource(if (r.upright) R.string.panel211_on else R.string.panel211_off),
+            stringResource(if (r.upright) R.string.panel_on else R.string.panel_off),
             r.left, r.right,
-            stringResource(if (r.settled) R.string.panel211_nod_settled else R.string.panel211_nod_not_settled),
+            stringResource(if (r.settled) R.string.panel_nod_settled else R.string.panel_nod_not_settled),
             r.changed,
         ))
         if (canSave) r.savedOwn?.let { own ->
             val other = r.savedOther
             BodyText(stringResource(when {
-                own.failed || other?.failed == true -> R.string.panel230_nod_saved_failed
+                own.failed || other?.failed == true -> R.string.panel_nod_saved_failed
                 own.any && own.same && other?.any == true && other.same ->
-                    R.string.panel230_nod_saved_both
-                else -> R.string.panel230_nod_saved_missing
+                    R.string.panel_nod_saved_both
+                else -> R.string.panel_nod_saved_missing
             }))
         }
     }
@@ -413,7 +418,7 @@ private fun TwoDevicesPanel(model: AppModel, ready: Boolean) {
     var round by remember { mutableStateOf<Int?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var copied by remember { mutableStateOf(false) }
-    val failedTemplate = stringResource(R.string.panel211_s52_failed, "%MSG%")
+    val failedTemplate = stringResource(R.string.panel_s52_failed, "%MSG%")
 
     fun run(block: suspend () -> TwoDevices.Line) {
         if (busy) return
@@ -426,11 +431,11 @@ private fun TwoDevicesPanel(model: AppModel, ready: Boolean) {
     }
 
     Spacer(Modifier.height(16.dp))
-    Text(stringResource(R.string.panel211_two_title), color = StudioDesign.text,
+    Text(stringResource(R.string.panel_two_title), color = StudioDesign.text,
         fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    NoteText(stringResource(R.string.panel211_two_sub))
+    NoteText(stringResource(R.string.panel_two_sub))
     Spacer(Modifier.height(4.dp))
-    NoteText(stringResource(R.string.panel211_two_guided))
+    NoteText(stringResource(R.string.panel_two_guided))
     Spacer(Modifier.height(8.dp))
     TwoDevices.ROUNDS.keys.sorted().chunked(2).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -438,7 +443,7 @@ private fun TwoDevicesPanel(model: AppModel, ready: Boolean) {
                 val switches = TwoDevices.ROUNDS.getValue(r)
                 Column(Modifier.weight(1f)) {
                     ActionPill(
-                        stringResource(R.string.panel211_two_round, r) +
+                        stringResource(R.string.panel_two_round, r) +
                             " (${TwoDevices.switchesInWords(switches)})",
                         { round = r; run { model.session.setTwoDevicesRound(r) } },
                         primary = round == r, enabled = ready && !busy, compact = true,
@@ -451,13 +456,13 @@ private fun TwoDevicesPanel(model: AppModel, ready: Boolean) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
-            ActionPill(stringResource(R.string.panel211_two_ask),
+            ActionPill(stringResource(R.string.panel_two_ask),
                 { run { model.session.twoDevicesState() } },
                 primary = false, enabled = ready && !busy, compact = true)
         }
         Column(Modifier.weight(1f)) {
             ActionPill(
-                stringResource(if (copied) R.string.panel211_two_copied else R.string.panel211_two_copy),
+                stringResource(if (copied) R.string.panel_two_copied else R.string.panel_two_copy),
                 {
                     clipboard.setText(AnnotatedString(
                         log.joinToString("\n") { TwoDevices.lineInWords(it) }))
@@ -467,14 +472,14 @@ private fun TwoDevicesPanel(model: AppModel, ready: Boolean) {
             )
         }
         Column(Modifier.weight(1f)) {
-            ActionPill(stringResource(R.string.panel211_two_clear),
+            ActionPill(stringResource(R.string.panel_two_clear),
                 { model.session.clearTwoDevicesLog(); copied = false },
                 primary = false, enabled = log.isNotEmpty(), compact = true)
         }
     }
     Spacer(Modifier.height(8.dp))
     if (log.isEmpty()) {
-        NoteText(stringResource(R.string.panel211_two_log_empty))
+        NoteText(stringResource(R.string.panel_two_log_empty))
     } else {
         log.takeLast(30).forEach { line ->
             Text(TwoDevices.lineInWords(line), color = StudioDesign.secondary,

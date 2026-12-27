@@ -111,7 +111,10 @@ object FirmwareCatalog {
      * only for S865. Studio v2.1.1: S705 v1.8T5 is
      * superseded by the v1.8.0 final and
      * both v1.8T9 RC1 builds are withdrawn; S705 v1.8T6, S865 v1.8T6
-     * (visible again) and S865 v1.8T7 stay listed. */
+     * (visible again) and S865 v1.8T7 stay listed. Studio v2.3.1:
+     * ULTRA v1.9.0 Test 1 works on its first real pair and takes the
+     * place of Test 8, so S705 v1.8T8 is superseded (not listed, still
+     * tester-gated by name and header SHA as a local file). */
     val supersededFiles: Set<String> = setOf(
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin",
@@ -122,6 +125,7 @@ object FirmwareCatalog {
         "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin",
         "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
         "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin",
+        "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin",
         "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin",
         "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin",
     )
@@ -206,8 +210,9 @@ object FirmwareCatalog {
         "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin" to listOf("310.1.865.10"),
         "V310.1.865.10_ultra_v1.8T7_TEST7_fota.bin" to listOf("310.1.865.10"),
         "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin" to listOf("310.1.705.59"),
-        // Studio v2.3.0: ULTRA v1.9.0 Test 1, tester, never run on real
-        // earbuds yet; nod correction can be saved in both earbuds.
+        // Studio v2.3.0: ULTRA v1.9.0 Test 1, tester; now works on its
+        // first real pair (nods count, correction kept in the case);
+        // still a test build, only if the iPhone misses nods.
         "V310.1.705.59_ultra_v1.9T1_TEST1_fota.bin" to listOf("310.1.705.59"),
         "V310.1.705.59_ultra_v1.8T10_TEST10_fota.bin" to listOf("310.1.705.59"),
         "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin" to listOf("310.1.705.59"),

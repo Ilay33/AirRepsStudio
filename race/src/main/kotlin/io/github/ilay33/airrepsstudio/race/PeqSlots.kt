@@ -224,14 +224,27 @@ object PEQSlots {
     internal fun checkIdentityWrite(key: Int, data: ByteArray): String? {
         fun printable(range: IntRange): Boolean =
             data.size in range && data.all { (it.toInt() and 0xFF) in 0x21..0x7E }
+        // Studio v2.3.1: a serial/maker record has an exact length; a
+        // shorter value is filled up with trailing spaces (see
+        // IdentityCheck.padToExpected). The core stays printable with no
+        // spaces; only trailing pad spaces are allowed. Maker text may
+        // contain a space inside ("Apple Inc." is exactly 10).
+        fun padded(range: IntRange, minCore: Int, allowInnerSpace: Boolean = false): Boolean {
+            if (data.size !in range) return false
+            val core = data.dropLastWhile { it == ' '.code.toByte() }
+            if (core.size < minCore) return false
+            val lo = if (allowInnerSpace) 0x20 else 0x21
+            return core.first() != ' '.code.toByte() &&
+                core.all { (it.toInt() and 0xFF) in lo..0x7E }
+        }
         return when (key) {
-            0xFB01 -> if (printable(10..12)) null else "invalid serial"
-            0xFB17, 0xFB18 -> if (printable(10..18)) null else "invalid serial"
+            0xFB01 -> if (padded(10..12, 10)) null else "invalid serial"
+            0xFB17, 0xFB18 -> if (padded(10..18, 10)) null else "invalid serial"
             0xFB02 -> {
                 val text = String(data, Charsets.US_ASCII)
                 if (data.size == 5 && text.matches(Regex("A[0-9]{4}"))) null else "invalid model number"
             }
-            0xFB07 -> if (printable(1..10)) null else "invalid maker"
+            0xFB07 -> if (padded(1..10, 1, allowInnerSpace = true)) null else "invalid maker"
             0xFB19 -> if (printable(1..8)) null else "invalid build"
             0xFB24 -> if (data.size in 1..2) null else "invalid extra"
             else -> "NVKEY 0x%04X not allowed".format(key)

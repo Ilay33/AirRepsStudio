@@ -58,24 +58,17 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.2.5 — synced with AirReps Studio 2.3.0 and FlyEQ 0.9.22b1.**
+            **Version 2.2.6 - synced with AirReps Studio 2.3.1.**
 
             ### New
 
-            - **ULTRA v1.8.0 recommended for Pro 2 V5.3 TB** — iPhone recording, dictation, Apple TV volume, Conversation Awareness. Forget and pair again if needed; name/settings reset. Pro 3 V7 TB stays v1.7.0.
-            - **ULTRA v1.9.0 Test 1** (tester): nods saved in both earbuds. Nobody has run it yet.
-            - **Firmware like the site:** download, ready checks, risk checkbox, Install now — or use your own .bin file.
-            - **Flashing tested and worked:** ULTRA v1.8.0 installed through the app on Pro 2 V5.3 TB.
-            - **Describe your sound**, preview before keeping; Clean Punch in the gallery.
-            - **Battery widget** and five more languages.
-            - **Max V3 TB (experimental):** EQ slots and Bass Fix with backup/restore. Untried on real headphones.
+            - **ULTRA v1.9.0 Test 1 works on its first real pair** - nods and shakes count, and the earbuds keep the correction in the case. Still a test build, only if your iPhone misses your nods. v1.8.0 stays recommended.
+            - **Huilian on iPhone:** in Bluefy, look for "StarFun BLE", not the usual name.
+            - **Too-short serial or maker name is now found** - the identity check spots it, and the Lab identity write fills it up to the required length.
 
             ### Fixed
 
-            - Huilian EQ saving, name restore, HR channel, H2S naming, backup matching, EQ tap/exact/duplicate/adapt.
-            - Solid install dialog, full-size QC firmware, firmware on one line, AirReps diagnostics name.
-            - Home artwork/battery only; Controls plain battery first; hearing under Find my sound.
-            - S52 worked on three pairs incl. .11; nobody from .29; install stays gated.
+            - Test 8 is no longer listed - v1.9.0 Test 1 takes its place.
 
             Built by Ilay33.
 

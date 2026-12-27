@@ -1677,7 +1677,10 @@ class BudsSession(
      * be byte-equal to [data] or this throws — no partial success is claimed.
      * Verified chip only ([checkSlotsWritable]); per-project lengths enforced:
      * main serial <= 12 everywhere, L/R serial <= 12 on S705, <= 18 on S865,
-     * unknown/other project refuses L/R serial writes.
+     * unknown/other project refuses L/R serial writes. Studio v2.3.1: a
+     * shorter serial/maker value is filled up with trailing spaces to the
+     * exact length the record has to have ([IdentityCheck.padToExpected])
+     * before the guard, the write and the read-back check.
      */
     suspend fun labWriteIdentity(
         key: Int,
@@ -1685,7 +1688,6 @@ class BudsSession(
         onBackup: (LabIdentityBackup) -> Unit = {},
     ): LabIdentityResult {
         checkWritable(); checkSlotsWritable()
-        PEQSlots.checkIdentityWrite(key, data)?.let { throw BudsError.Blocked(it) }
         val project = FirmwareFileVerify.extractProjectCode(_state.value.chip?.firmware)
         if (key == 0xFB17 || key == 0xFB18) {
             val max = when (project) {
@@ -1697,6 +1699,8 @@ class BudsSession(
             if (data.size > max)
                 throw BudsError.Blocked("Serial too long for $project (max $max)")
         }
+        val writeData = IdentityCheck.padToExpected(key, data, project)
+        PEQSlots.checkIdentityWrite(key, writeData)?.let { throw BudsError.Blocked(it) }
         val partner = partnerAddress()
             ?: throw BudsError.VerificationFailed("Both earbuds must be connected and readable")
         if (key == 0xFB17 || key == 0xFB18) {
@@ -1713,10 +1717,10 @@ class BudsSession(
                 "Identity record differs between buds — nothing was changed")
         val backup = LabIdentityBackup(key, agentBefore.hexCompact(), partnerBefore.hexCompact())
         onBackup(backup)
-        writeNVKey(key, data, partner)
+        writeNVKey(key, writeData, partner)
         val agentAfter = readNVKey(key)
         val partnerAfter = readNVKeyVia(key, partner)
-        if (!agentAfter.contentEquals(data) || !partnerAfter.contentEquals(data))
+        if (!agentAfter.contentEquals(writeData) || !partnerAfter.contentEquals(writeData))
             throw BudsError.VerificationFailed(
                 "Identity write not verified on both buds (agent ${agentAfter.size} bytes, " +
                     "partner ${partnerAfter.size} bytes) — check both buds before retrying")

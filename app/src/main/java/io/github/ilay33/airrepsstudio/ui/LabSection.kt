@@ -159,7 +159,10 @@ private fun IdentityWritePanel(model: AppModel, ready: Boolean) {
             return ByteArray(clean.length / 2) { clean.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
         }
         val bytes = clean.toByteArray(Charsets.US_ASCII)
-        val printable = bytes.all { (it.toInt() and 0xFF) in 0x21..0x7E }
+        // Maker text may contain a space inside ("Apple Inc.").
+        val printable = bytes.all {
+            (it.toInt() and 0xFF) in (if (k == 0xFB07) 0x20 else 0x21)..0x7E
+        }
         // Serials: never offer an over-long restore/write (SerialRestore caps
         // L/R at 12 unless the connected project is S865, 18 there).
         val project = io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
@@ -225,6 +228,16 @@ private fun IdentityWritePanel(model: AppModel, ready: Boolean) {
         0xFB19 -> R.string.panel_labwrite_hint_build
         else -> R.string.panel_labwrite_hint_extra
     }), color = StudioDesign.secondary, fontSize = 12.sp)
+    // Studio v2.3.1: say how long a serial/maker record has to be; a
+    // shorter value is filled up with spaces when written.
+    io.github.ilay33.airrepsstudio.race.IdentityCheck.expectedLength(
+        key,
+        io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+            .extractProjectCode(model.buds.value.chip?.firmware),
+    )?.let { expected ->
+        Text(stringResource(R.string.panel_labwrite_pad_hint, expected),
+            color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+    }
     if (newValue.isNotBlank() && newBytes == null)
         Text(invalidText, color = Color(0xFFF2555A), fontSize = 12.sp)
     Spacer(Modifier.height(8.dp))

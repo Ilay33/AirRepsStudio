@@ -196,7 +196,7 @@ internal fun DisconnectedStudioScreen(
             Spacer(Modifier.height(13.dp))
             SafetyNote(Icons.Rounded.WifiTethering, stringResource(R.string.studio_safety_audio))
             Spacer(Modifier.height(13.dp))
-            SafetyNote(Icons.Rounded.Bluetooth, stringResource(R.string.panel211_help_bes_body))
+            SafetyNote(Icons.Rounded.Bluetooth, stringResource(R.string.panel_help_bes_body))
             Spacer(Modifier.height(28.dp))
             ActionPill(stringResource(R.string.studio_connect), onConnect, primary = true, enabled = !searching)
             Spacer(Modifier.height(10.dp))
@@ -544,7 +544,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                             fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
                     }
                 }
-                Text(stringResource(R.string.panel211_spatial_explain), color = StudioDesign.secondary,
+                Text(stringResource(R.string.panel_spatial_explain), color = StudioDesign.secondary,
                     fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 9.dp))
                 Text(stringResource(R.string.panel_hearing_note), color = StudioDesign.secondary,
                     fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
@@ -625,7 +625,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                     Text(stringResource(R.string.panel_chime_unsupported),
                         color = StudioDesign.secondary, fontSize = 12.sp)
                 }
-                Text(stringResource(R.string.panel211_chime_note),
+                Text(stringResource(R.string.panel_chime_note),
                     color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp,
                     modifier = Modifier.padding(top = 6.dp))
             }
@@ -985,7 +985,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             StudioIdentityValue("Model", deviceModel ?: "Not identified")
             StudioIdentityValue("Chipset", buds.chip?.name ?: "Not read")
             StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported", singleLine = true)
-            buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue(stringResource(R.string.panel211_firmware_date), it) }
+            buds.buildInfo?.summary?.let { if (it.isNotBlank()) StudioIdentityValue(stringResource(R.string.panel_firmware_date), it) }
             StudioIdentityValue("Serial number", "Unavailable from verified Android driver")
         }
         SetupGuidePanel(model, connection)
@@ -1039,15 +1039,15 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                 r.model?.let { StudioIdentityValue(stringResource(R.string.panel_model_number), it) }
                 r.records.forEach { rec ->
                     StudioIdentityValue(
-                        if (rec.key == 0xFB19) stringResource(R.string.panel211_firmware_date)
+                        if (rec.key == 0xFB19) stringResource(R.string.panel_firmware_date)
                         else identityRecordLabel(rec.key, rec.label),
                         when (rec.present) {
                         true -> stringResource(R.string.panel_present_bytes, rec.length ?: 0); false -> stringResource(R.string.panel_missing); null -> stringResource(R.string.panel_unreadable) })
                 }
-                if (r.records.all { it.present == true && !it.tooLong } &&
+                if (r.records.all { it.present == true && !it.tooLong && !it.tooShort } &&
                     r.mode != 0 && r.partnerMode != 0) {
                     Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.panel211_iphone_next),
+                    Text(stringResource(R.string.panel_iphone_next),
                         color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
                 }
             }
@@ -1344,7 +1344,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                     Text(stringResource(R.string.panel_max_warning), color = Color(0xFFF2555A), fontSize = 11.sp, lineHeight = 15.sp)
                 }
                 if (FirmwareCatalog.isGuideOnlyPackage(name)) {
-                    Text(stringResource(R.string.panel211_guide_only), color = Color(0xFFFFB340),
+                    Text(stringResource(R.string.panel_guide_only), color = Color(0xFFFFB340),
                         fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }

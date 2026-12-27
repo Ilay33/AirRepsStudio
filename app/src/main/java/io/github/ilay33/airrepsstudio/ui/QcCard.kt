@@ -177,6 +177,7 @@ private fun QcRow(label: String, value: String) {
 @Composable
 internal fun identityVerdictText(r: IdentityCheck.Result): String = stringResource(when {
     r.records.any { it.tooLong } -> R.string.panel_verdict_too_long
+    r.records.any { it.tooShort } -> R.string.panel_verdict_too_short
     r.records.any { it.present == false } -> R.string.panel_verdict_missing
     r.mode == 0 || r.partnerMode == 0 -> R.string.panel_verdict_apple_off
     r.records.any { it.present == null } -> R.string.panel_verdict_inconclusive

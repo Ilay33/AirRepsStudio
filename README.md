@@ -35,7 +35,7 @@ Five tabs, like the [AirReps Studio website](https://studio.airpodsreplicas.com)
 - **Widgets** — EQ and battery home-screen widgets with buds/case artwork, L/R/Case rings and charging bolt, following the app's chosen language direction.
 - **Languages** — English, Simplified Chinese, Spanish, Italian, Russian, Vietnamese, German and Hebrew, with RTL support.
 
-**Flashing tested and worked:** ULTRA v1.8.0 was installed through the app on AirPods Pro 2 V5.3 TB (S705). ULTRA v1.8.0 is the recommended firmware for that model; v1.9.0 Test 1 (nod-gesture save) is tester-gated and has not been run on real earbuds yet.
+**Flashing tested and worked:** ULTRA v1.8.0 was installed through the app on AirPods Pro 2 V5.3 TB (S705). ULTRA v1.8.0 is the recommended firmware for that model; v1.9.0 Test 1 (nod-gesture save) is tester-gated; it now works on its first real pair — nods and shakes count and the earbuds keep the correction in the case — and it takes the place of Test 8, which is no longer listed. It is still a test build, only for people whose iPhone misses their nods.
 
 ## Supported chipsets & protocols
 

@@ -320,9 +320,11 @@ class StudioSyncTest {
             "7feae4f88efdd067e04b289b82a9dafe1d0606ccd742e652ee48310cf1fca7aa"])
         for (f in listOf(t8, t10)) {
             assertTrue(f, f in FirmwareCatalog.packages)
-            assertTrue(f, f in visible)
+            // Studio v2.3.1: Test 8 superseded by v1.9.0 Test 1 (not
+            // listed, still tester-gated); Test 10 stays listed.
+            assertEquals(f, f == t10, f in visible)
             assertTrue(f, FirmwareCatalog.isTester(f))
-            assertFalse(f, FirmwareCatalog.isSuperseded(f))
+            assertEquals(f, f == t8, FirmwareCatalog.isSuperseded(f))
             assertFalse(f, FirmwareCatalog.isWithheld(f))
             assertEquals(f, listOf("310.1.705.59"), FirmwareCatalog.testerFromVersions[f])
             assertTrue(f, FirmwareCatalog.testerAllowed(f, "V310.1.705.59.ULTRA.v1.7.0"))
@@ -622,13 +624,17 @@ class StudioSyncTest {
             FirmwareCatalog.packageFileShas[t1v19])
         assertTrue(FirmwareCatalog.testerAllowed(t1v19, "V310.1.705.59.ULTRA.v1.8.0"))
         assertFalse(FirmwareCatalog.testerAllowed(t1v19, "V310.1.865.10.ULTRA.v1.7.0"))
-        // v1.8.0 stays recommended; Test 8 stays listed tester.
+        // v1.8.0 stays recommended; Studio v2.3.1: Test 8 is superseded
+        // by v1.9.0 Test 1, no longer listed, still tester-gated.
         assertEquals("V310.1.705.59.ULTRA.v1.8.0",
             InstalledFirmwareVerify.RECOMMENDED["S705"])
-        assertTrue(t8 in visible)
+        assertFalse(t8 in visible)
+        assertTrue(FirmwareCatalog.isSuperseded(t8))
+        assertTrue(FirmwareCatalog.isTester(t8))
         val n = FirmwareNotes.note(t1v19)!!
         assertTrue(n.contains("Save in the earbuds"))
-        assertTrue(n.contains("Nobody has run it on real earbuds yet"))
+        assertTrue(n.contains("Now works on its first real pair"))
+        assertTrue(n.contains("Still a test build"))
         assertTrue(n.contains("off until you set it"))
         assertTrue(n.contains("go back to v1.8.0"))
         assertTrue(FirmwareNotes.note(t8)!!.contains("walking and running"))
@@ -667,5 +673,68 @@ class StudioSyncTest {
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a")
         assertEquals("tester-build", c.status)
         assertTrue(c.detail.contains("v1.9T1"))
+    }
+
+    // ---- Studio v2.3.1 sync ----
+    /** Huilian on iPhone: look for "StarFun BLE" in Bluefy (Help note,
+     * string resources). ULTRA v1.9.0 Test 1 works on its first real
+     * pair and takes the place of Test 8. A shorter serial/maker record
+     * shifts everything after it: the identity check finds it and the
+     * Lab write fills it up with spaces to the exact length. */
+
+    @Test fun v231_test8SupersededByV19Test1() {
+        val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
+        assertTrue(t1v19 in visible)
+        assertFalse(t8 in visible)
+        assertTrue(FirmwareCatalog.isSuperseded(t8))
+        // Still tester-gated as a local/renamed file, by name and SHA.
+        assertTrue(FirmwareCatalog.isTester(t8))
+        assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerFromVersions[t8])
+        assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
+            "488f2477f6175d64d696dbf45250aebd38273e355631f2f0ea3b90c5717801a7"])
+        assertTrue(FirmwareNotes.note(t1v19)!!.contains("takes the place of Test 8"))
+        assertTrue(FirmwareNotes.note(t1v19)!!.contains("nods and shakes count"))
+        assertTrue(FirmwareNotes.note(t8)!!.contains("no longer listed"))
+    }
+
+    @Test fun v231_serialMakerLengthPad() {
+        assertEquals(12, IdentityCheck.expectedLength(0xFB01, "S705"))
+        assertEquals(12, IdentityCheck.expectedLength(0xFB17, "S705"))
+        assertEquals(18, IdentityCheck.expectedLength(0xFB18, "S865"))
+        assertEquals(10, IdentityCheck.expectedLength(0xFB07, null))
+        assertNull(IdentityCheck.expectedLength(0xFB17, null))
+        assertNull(IdentityCheck.expectedLength(0xFB02, "S705"))
+        fun text(b: ByteArray) = String(b, Charsets.US_ASCII)
+        assertEquals("ABCDEFGHIJ  ",
+            text(IdentityCheck.padToExpected(0xFB01, "ABCDEFGHIJ".toByteArray(), "S705")))
+        assertEquals("Apple     ",
+            text(IdentityCheck.padToExpected(0xFB07, "Apple".toByteArray(), null)))
+        assertEquals("ABCDEFGHIJKL",
+            text(IdentityCheck.padToExpected(0xFB01, "ABCDEFGHIJKL".toByteArray(), "S705")))
+        // Over-long stays over-long; unknown project never pads L/R.
+        assertEquals(13, IdentityCheck.padToExpected(
+            0xFB01, "ABCDEFGHIJKLM".toByteArray(), "S705").size)
+        assertEquals(10, IdentityCheck.padToExpected(
+            0xFB17, "ABCDEFGHIJ".toByteArray(), null).size)
+        // Guard shapes: padded serial/maker allowed, inner space in a
+        // serial or a leading space still refused.
+        assertNull(PEQSlots.checkIdentityWrite(0xFB01, "ABCDEFGHIJ  ".toByteArray()))
+        assertNull(PEQSlots.checkIdentityWrite(0xFB07, "Apple Inc.".toByteArray()))
+        assertNull(PEQSlots.checkIdentityWrite(0xFB07, "Apple     ".toByteArray()))
+        assertTrue(PEQSlots.checkIdentityWrite(0xFB01, "ABC DEFGHIJ".toByteArray()) != null)
+        assertTrue(PEQSlots.checkIdentityWrite(0xFB07, " Apple".toByteArray()) != null)
+        assertTrue(PEQSlots.checkIdentityWrite(0xFB01, "ABCDEFGHIJKLM".toByteArray()) != null)
+    }
+
+    @Test fun v231_identityCheckFindsTooShort() {
+        val short = IdentityCheck.Result(
+            records = listOf(
+                IdentityCheck.Record(0xFB01, "Serial", true, 10, tooShort = true),
+                IdentityCheck.Record(0xFB07, "Maker", true, 10),
+            ),
+            mode = 1, model = "A3049", project = "S705",
+            partnerMode = 1, partnerChecked = true)
+        assertTrue(short.verdict.contains("shorter than it has to be"))
+        assertFalse(short.appleModeOnlyFault)
     }
 }
