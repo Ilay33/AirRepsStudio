@@ -1,3 +1,20 @@
+<p align="center">
+  <img src="app/src/main/res/drawable-nodpi/studio_icon.png" alt="AirReps Studio" width="128" height="128">
+</p>
+
+<h1 align="center">AirReps Studio for Android</h1>
+
+<p align="center">
+  <b>Firmware, sound and controls for AirReps — natively on Android.</b><br>
+  Configure replica earbuds directly over Bluetooth: firmware updates, EQ, listening mode, gestures and diagnostics, in an iOS-style Liquid Glass interface.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Ilay33/AirRepsStudio">AirReps Studio for Android on GitHub →</a> ·
+  <a href="https://studio.airpodsreplicas.com">AirReps Studio website</a> ·
+  <a href="https://airpodsreplicas.com">AirReps Ultimate Guide</a>
+</p>
+
 ## Download
 
 [![Latest release](https://img.shields.io/github/v/release/Ilay33/AirRepsStudio?include_prereleases&label=download&color=14B8A6)](https://github.com/Ilay33/AirRepsStudio/releases/latest)
