@@ -1,8 +1,8 @@
 {
-  "_comment": "Diagnostics report (flyeq-diagnose-1) for earbuds without RACE: access noRace, only unknownDevices. RaceKit (UnknownDevicesTests) and android/race (UnknownDevicesTest) build the same report and must produce exactly this JSON (keys sorted, _comment ignored). Device 1 as Android fills it (SDP cache, Huilian guess and read test), device 2 as iOS/macOS fill it (GATT).",
+  "_comment": "Diagnostics report (airreps-diagnose-1) for earbuds without RACE: access noRace, only unknownDevices. RaceKit (UnknownDevicesTests) and android/race (UnknownDevicesTest) build the same report and must produce exactly this JSON (keys sorted, _comment ignored). Device 1 as Android fills it (SDP cache, Huilian guess and read test), device 2 as iOS/macOS fill it (GATT).",
   "access": "noRace",
   "created": "2026-12-05T10:00:00Z",
-  "format": "flyeq-diagnose-1",
+  "format": "airreps-diagnose-1",
   "log": [],
   "mmiConfig": {},
   "nvkeys": {},

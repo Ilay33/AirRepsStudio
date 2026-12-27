@@ -103,6 +103,15 @@ private fun BudsState.shows(model: AppModel, vararg options: BudsOption) = optio
 fun BudsState.extraReadings(): List<ExtraSetting.Reading> =
     settings?.let { ExtraSetting.read(it.raw, deviceInfo) } ?: emptyList()
 
+// Choice lists and the locked-option check are constant: hoisted so recomposition does not rebuild them.
+private val AncFilterChoices = ANCFilter.entries.map { it.raw to it.title() }
+private val WindSensitivityChoices = listOf(0 to R.string.wind_low, 1 to R.string.wind_medium, 2 to R.string.wind_high)
+private val EndCallChoices = listOf(0 to R.string.end_call_once, 1 to R.string.end_call_twice)
+private val HeadTrackingChoices = listOf(1 to R.string.head_off, 2 to R.string.head_dynamic, 3 to R.string.head_fixed)
+private val PressSpeedChoices = listOf(0 to R.string.speed_default, 1 to R.string.speed_slower, 2 to R.string.speed_slowest)
+private val HoldDurationChoices = listOf(0 to R.string.hold_default, 1 to R.string.hold_shorter, 2 to R.string.hold_shortest)
+private val HasLockedOption = BudsOption.entries.any { !OutgoingGuard.isApproved(it) }
+
 /** The settings' sub-pages (back stack entries "settings:<name>"), as on the iPhone. */
 enum class SettingsPage(val title: Int, val icon: ImageVector) {
     NOISE(R.string.section_noise, Icons.Rounded.GraphicEq),
@@ -133,8 +142,7 @@ enum class SettingsPage(val title: Int, val icon: ImageVector) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AdvancedScreen(model: AppModel, onBack: () -> Unit, onShowLog: () -> Unit, onOpen: (SettingsPage) -> Unit,
-                   onHearing: (adjust: Boolean) -> Unit, onFindSound: () -> Unit) {
+fun AdvancedScreen(model: AppModel, onBack: () -> Unit, onShowLog: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(Modifier.nestedScroll(scroll.nestedScrollConnection), containerColor = Color.Transparent,
         topBar = { BackTopBar(stringResource(R.string.studio_tab_advanced), onBack, scroll) }) { padding ->
@@ -144,14 +152,14 @@ fun AdvancedScreen(model: AppModel, onBack: () -> Unit, onShowLog: () -> Unit, o
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item { AdvancedSection(model, onShowLog, onOpen, onHearing, onFindSound) }
+            item { AdvancedSection(model, onShowLog, onOpen) }
         }
     }
 }
 
-/** Advanced (Diagnostics / Hearing / Lab / Report / App), as a plain column for [AdvancedScreen]. */
+/** Advanced (Diagnostics / Lab / Report / App), as a plain column for [AdvancedScreen]. */
 @Composable
-internal fun AdvancedSection(model: AppModel, onShowLog: () -> Unit, onOpen: (SettingsPage) -> Unit, onHearing: (adjust: Boolean) -> Unit, onFindSound: () -> Unit) {
+internal fun AdvancedSection(model: AppModel, onShowLog: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     val buds by model.buds.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -169,8 +177,6 @@ internal fun AdvancedSection(model: AppModel, onShowLog: () -> Unit, onOpen: (Se
                 ) { Text("Packet log") }
             }
         }
-        // Not an EQ: the result is worked into every EQ automatically, so it lives here.
-        HearingSection(model, buds, onHearing, onFindSound)
         LabSection(model, buds.isReady, onShowLog)
         Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
             ReportKnownFixes()
@@ -199,7 +205,7 @@ internal fun AdvancedSection(model: AppModel, onShowLog: () -> Unit, onOpen: (Se
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (BudsOption.entries.any { !OutgoingGuard.isApproved(it) }) Footer(stringResource(R.string.locked_footer))
+            if (HasLockedOption) Footer(stringResource(R.string.locked_footer))
         }
     }
 }
@@ -244,7 +250,7 @@ fun SettingsPageScreen(model: AppModel, page: SettingsPage, onBack: () -> Unit, 
                         Column {
                             if (buds.shows(model, BudsOption.ANC_FILTER)) {
                                 ChoiceRow(model, buds, BudsOption.ANC_FILTER, R.string.option_anc_filter, R.string.option_anc_filter_detail,
-                                    ANCFilter.entries.map { it.raw to it.title() })
+                                    AncFilterChoices)
                             }
                             if (model.showsTransparencyLevel(buds)) {
                                 Box(Modifier.padding(vertical = 8.dp)) { TransparencyLevel(model, buds) }
@@ -253,7 +259,7 @@ fun SettingsPageScreen(model: AppModel, page: SettingsPage, onBack: () -> Unit, 
                             OptionSwitch(model, buds, BudsOption.WIND_NOISE, R.string.option_wind_noise, R.string.option_wind_noise_detail)
                             if (buds.shows(model, BudsOption.WIND_SENSITIVITY)) {
                                 ChoiceRow(model, buds, BudsOption.WIND_SENSITIVITY, R.string.option_wind_sensitivity, R.string.option_wind_sensitivity_detail,
-                                    listOf(0 to R.string.wind_low, 1 to R.string.wind_medium, 2 to R.string.wind_high))
+                                    WindSensitivityChoices)
                             }
                         }
                     }
@@ -267,7 +273,7 @@ fun SettingsPageScreen(model: AppModel, page: SettingsPage, onBack: () -> Unit, 
                                 if (buds.shows(model, BudsOption.PRESS_TIMING)) PressTiming(model, buds)
                                 if (buds.shows(model, BudsOption.END_CALL)) {
                                     ChoiceRow(model, buds, BudsOption.END_CALL, R.string.option_end_call, R.string.option_end_call_detail,
-                                        listOf(0 to R.string.end_call_once, 1 to R.string.end_call_twice))
+                                        EndCallChoices)
                                 }
                             }
                         }
@@ -277,13 +283,14 @@ fun SettingsPageScreen(model: AppModel, page: SettingsPage, onBack: () -> Unit, 
                 SettingsPage.SPATIAL -> item {
                     Section(null) {
                         ChoiceRow(model, buds, BudsOption.HEAD_TRACKING, R.string.option_head_tracking, R.string.option_head_tracking_detail,
-                            listOf(1 to R.string.head_off, 2 to R.string.head_dynamic, 3 to R.string.head_fixed))
+                            HeadTrackingChoices)
                     }
                 }
                 SettingsPage.MORE -> {
-                    val readings = buds.extraReadings()
+                    // One grouping pass instead of filtering the readings once per group.
+                    val readingsByGroup = buds.extraReadings().groupBy { it.setting.group }
                     for (g in ExtraSetting.Group.entries) {
-                        val rows = readings.filter { it.setting.group == g }
+                        val rows = readingsByGroup[g].orEmpty()
                         if (rows.isNotEmpty()) item(key = "extra-$g") { Column {
                             Section(extraGroupTitle(g)) {
                                 Column {
@@ -367,7 +374,7 @@ fun SettingsPageScreen(model: AppModel, page: SettingsPage, onBack: () -> Unit, 
                                 ) { Text(stringResource(R.string.debug_log)) }
                             }
                         }
-                        if (BudsOption.entries.any { !OutgoingGuard.isApproved(it) }) Footer(stringResource(R.string.locked_footer))
+                        if (HasLockedOption) Footer(stringResource(R.string.locked_footer))
                     }
                 }
             }
@@ -488,10 +495,10 @@ private fun PressTiming(model: AppModel, buds: BudsState) {
     val pending by model.pendingOption.collectAsStateWithLifecycle()
     val raw = model.shownValue(BudsOption.PRESS_TIMING, buds, pending)?.takeIf { it in BudsOption.PRESS_TIMING.values }
     ChoiceRow(model, buds, BudsOption.PRESS_TIMING, R.string.option_press_speed, R.string.press_timing_detail,
-        listOf(0 to R.string.speed_default, 1 to R.string.speed_slower, 2 to R.string.speed_slowest),
+        PressSpeedChoices,
         current = raw?.and(0x0F)) { v -> raw?.let { model.setOption(BudsOption.PRESS_TIMING, BudsOption.pressTiming(v, it shr 4)) } }
     ChoiceRow(model, buds, BudsOption.PRESS_TIMING, R.string.option_long_press, null,
-        listOf(0 to R.string.hold_default, 1 to R.string.hold_shorter, 2 to R.string.hold_shortest),
+        HoldDurationChoices,
         current = raw?.shr(4)) { v -> raw?.let { model.setOption(BudsOption.PRESS_TIMING, BudsOption.pressTiming(it and 0x0F, v)) } }
 }
 

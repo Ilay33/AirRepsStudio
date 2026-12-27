@@ -12,6 +12,9 @@ object HR {
     /** Classic Serial Port Profile, where BullSuper talks AT. */
     const val SPP_UUID = "00001101-0000-1000-8000-00805f9b34fb"
 
+    /** Airoha/TigerBuilder SPP service HR builds also list, but never answer on (Studio 2.1.4). */
+    const val TIGERBUILDER_UUID = "00000000-0000-0000-0099-aabbccddeeff"
+
     /** The read test: status of the buds. Nothing else is ever sent. */
     val READ_STATUS: ByteArray = "AT+CB\r\n".toByteArray(Charsets.US_ASCII)
 
@@ -33,6 +36,20 @@ object HR {
      */
     fun mightBeHR(chipName: String?, uuids: List<String>?): Boolean =
         chipName != null && CHIP_FAMILIES.any { chipName.uppercase().startsWith(it) } && canProbe(uuids)
+
+    /**
+     * Studio 2.1.4 auto-fallback: the TigerBuilder channel is listed but stayed
+     * silent ([raceSilent]), and the classic SPP channel is listed too, so the
+     * other channel may be tried without asking. A chip already read must be an
+     * HR family; an unread chip (the silent case) is exactly what this is for.
+     * Both channels must be listed — an unknown SDP cache never auto-probes.
+     */
+    fun shouldAutoTryOtherChannel(chipName: String?, uuids: List<String>?, raceSilent: Boolean): Boolean {
+        if (!raceSilent) return false
+        val set = uuids?.map(UnknownDevice::normalizedUUID)?.toSet() ?: return false
+        if (SPP_UUID !in set || TIGERBUILDER_UUID !in set) return false
+        return chipName == null || CHIP_FAMILIES.any { chipName.uppercase().startsWith(it) }
+    }
 
     /** Connected Airoha buds with a classic SPP channel too: the HR check may be offered. */
     fun canProbe(uuids: List<String>?): Boolean {

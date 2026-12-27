@@ -21,10 +21,19 @@ data class UnknownDevicesReport(
     /** The user's answer to "Are these AirPods-style earbuds?" (`yes`, `unsure`; a `no` opens no issue). */
     val clone: String? = null,
 ) {
+    /** The earbuds the report is about: no Airoha RACE channel. */
+    val unknownDevices: List<UnknownDevice> get() = devices.filter { !it.race }
+
+    /** Known/supported earbuds (they offer RACE), kept apart from [unknownDevices] in the UI and the report. */
+    val knownDevices: List<UnknownDevice> get() = devices.filter { it.race }
+
     fun json(): JsonObject = buildJsonObject {
+        // Sorted keys like RaceKit's encoder. Known/supported devices go under their own key (FlyEQ 0.9.20),
+        // so `devices` is only the unknown earbuds the report is about; omitted when there are none.
         clone?.let { put("clone", it) }
-        putJsonArray("devices") { devices.forEach { add(it.json()) } }
+        putJsonArray("devices") { unknownDevices.forEach { add(it.json()) } }
         earbuds?.let { put("earbuds", it) }
+        if (knownDevices.isNotEmpty()) putJsonArray("knownDevices") { knownDevices.forEach { add(it.json()) } }
         putJsonArray("methods") { methods.forEach { add(JsonPrimitive(it)) } }
     }
 
@@ -96,6 +105,11 @@ data class UnknownDevice(
     val guess: String? = null,
     /** Harmless read test (Huilian `C0` reads): command → answer hex, or "no answer". */
     val probe: Map<String, String>? = null,
+    /**
+     * Which read test [probe] came from: `huilian`, `bes`, `bluetrum` or `hr` (FlyEQ 0.9.20 report kinds).
+     * Null when the caller did not record it; [json] then derives it from the probe keys and [guess].
+     */
+    val probeKind: String? = null,
 ) {
     fun json(): JsonObject = buildJsonObject {
         // Sorted keys like RaceKit's encoder.
@@ -105,9 +119,13 @@ data class UnknownDevice(
         error?.let { put("error", it) }
         guess?.let { put("guess", it) }
         manufacturerData?.let { put("manufacturerData", it) }
-        name?.let { put("name", it) }
         probe?.let { p -> putJsonObject("probe") { p.toSortedMap().forEach { (k, v) -> put(k, v) } } }
+        (probeKind ?: deriveProbeKind(probe, guess))?.let { put("probeKind", it) }
         put("race", race)
+        // Studio 2.1.4: which kind of row was picked, never its name — a custom
+        // Bluetooth name is the owner's, and the kind tells a wrong pick from
+        // earbuds that would not connect.
+        put("rowKind", pickedRowKind(name))
         rssi?.let { put("rssi", it) }
         services?.let { list -> putJsonArray("services") { list.forEach { add(it.json()) } } }
         put("source", source)
@@ -116,6 +134,39 @@ data class UnknownDevice(
     }
 
     companion object {
+        /**
+         * Which read test a [probe] map came from, from its keys (and the [guess] the report builder set after
+         * a BES/Bluetrum probe), for reports built before [probeKind] was recorded: Huilian keys are
+         * `C0 <cmd> <label>`, BES keys are `<label> [<frame hex>]` (or `GATT` when it could not connect),
+         * Bluetrum keys start with one of its ASCII queries, HR with `AT+CB`. A bare `SPP` failure is only
+         * Huilian when the SDP guess says so; otherwise the family stays unknown rather than guessed.
+         */
+        fun deriveProbeKind(probe: Map<String, String>?, guess: String?): String? {
+            val keys = probe?.keys.orEmpty()
+            if (keys.isEmpty()) return null
+            return when {
+                keys.any { it.startsWith("C0 ") } -> "huilian"
+                keys.any { it.startsWith("AT+CB") } -> "hr"
+                "GATT" in keys || guess == "bes" -> "bes"
+                keys.any { k -> BLUETRUM_QUERIES.any { k.startsWith(it) } } || guess == "xiaobai" -> "bluetrum"
+                guess == "huilian" -> "huilian"
+                else -> null
+            }
+        }
+
+        private val BLUETRUM_QUERIES = listOf("EQ?#", "ANC?", "DR?#", "aec?")
+
+        /**
+         * What kind of row was picked, without the name itself (Studio 2.1.4
+         * `pickedDeviceNote`): `airpods-like`, `other-name` or `no-name`.
+         * Safe for reports; the name itself never goes in.
+         */
+        fun pickedRowKind(name: String?): String = when {
+            name.isNullOrBlank() -> "no-name"
+            name.trim().startsWith("airpods", ignoreCase = true) -> "airpods-like"
+            else -> "other-name"
+        }
+
         /** Own service of the XiaoBai earbuds (Jenny Pro 3 SE, issue #6): no RACE, no companion app, not supported. */
         const val XIAOBAI_SERVICE = "4715650b-5e9d-4ac2-b898-a4fc0aa5df78"
 

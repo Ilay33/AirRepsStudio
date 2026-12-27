@@ -42,6 +42,26 @@ data class EarbudSettingsBackup(
     val ancGain: DspControls.AncGain? = null,
     val a2dpLatency: DspControls.A2dpLatency? = null,
 ) {
+    /**
+     * How this backup stands against the connected earbuds (Studio 2.1.4:
+     * a matching name alone is not proof the backup is theirs). Project or
+     * chip corroboration counts; the model/name matching by itself does not,
+     * and a different project/chip is a mismatch. Firmware is not judged:
+     * an update changes it on the same pair.
+     */
+    fun matchAgainst(
+        currentModel: String?, currentProject: String?, currentChip: String?,
+    ): BackupMatch {
+        if (project != null && currentProject != null) {
+            return if (project == currentProject) BackupMatch.CORROBORATED else BackupMatch.MISMATCH
+        }
+        if (chip != null && currentChip != null) {
+            if (chip != currentChip) return BackupMatch.MISMATCH
+            if (model != null && model == currentModel) return BackupMatch.CORROBORATED
+        }
+        return if (model != null && model == currentModel) BackupMatch.NAME_ONLY else BackupMatch.UNKNOWN
+    }
+
     val itemCount: Int
         get() = options.size + (if (noiseControl != null) 1 else 0) + (if (eqPreset != null) 1 else 0) +
             (if (chimeLevel != null) 1 else 0) + (if (ancGain != null) 1 else 0) +
@@ -333,6 +353,9 @@ data class EarbudSettingsBackup(
         }
     }
 }
+
+/** See [EarbudSettingsBackup.matchAgainst]. [NAME_ONLY] must never be shown as proof of ownership. */
+enum class BackupMatch { CORROBORATED, NAME_ONLY, MISMATCH, UNKNOWN }
 
 /** One backed-up item. Values travel as ints (see [BackupChange]). */
 sealed interface BackupItem {

@@ -238,6 +238,11 @@ internal fun EarbudRestoreDialog(model: AppModel, backup: EarbudSettingsBackup, 
         if (model.earbudBackupProjectMismatch(backup)) {
             Text(stringResource(R.string.panel_earbud_mismatch),
                 color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)
+        } else if (model.earbudBackupMatch(backup) ==
+            io.github.ilay33.airrepsstudio.race.BackupMatch.NAME_ONLY) {
+            // Studio 2.1.4: only the name matches — not proof it is theirs.
+            Text(stringResource(R.string.panel_earbud_name_only),
+                color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)
         }
         val currentResults = results
         val currentPreview = preview

@@ -208,7 +208,7 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            listOf(R.string.gallery_newest, R.string.gallery_best_match).forEachIndexed { i, title ->
+                            GallerySortTitles.forEachIndexed { i, title ->
                                 SegmentedButton(bestMatch == (i == 1), {
                                     bestMatch = i == 1
                                     ui.edit { putBoolean("gallery.bestMatch", bestMatch) }
@@ -263,6 +263,8 @@ fun GalleryScreen(model: AppModel, onBack: () -> Unit, onFindSound: () -> Unit) 
 }
 
 private val GalleryTileShape = RoundedCornerShape(22.dp)
+
+private val GallerySortTitles = listOf(R.string.gallery_newest, R.string.gallery_best_match)
 
 /** A tile: badge (community or studio), the curve, name, what it is for, and who shared it. */
 @Composable

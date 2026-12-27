@@ -68,7 +68,8 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var earbuds by rememberSaveable { mutableStateOf("") }
     // Preview of what goes into the file; built from the system's cache, so it is cheap.
-    val entries = remember { model.unknownDeviceEntries() }
+    // Unknown earbuds first, known/supported (RACE) ones apart below them (FlyEQ 0.9.20).
+    val entries = remember { model.unknownDeviceEntries().sortedBy { it.second.race } }
     val preview = remember(entries) { entries.map { it.second } }
     val scope = rememberCoroutineScope()
     // Huilian read test: which device is asked about / running, and the readable answers per address.
@@ -119,7 +120,25 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.error)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (entries.none { !it.second.race }) {
+                            Text(stringResource(R.string.unknown_no_unknown), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        var lastRace: Boolean? = null
                         entries.forEach { (address, d) ->
+                            if (d.race != lastRace) {
+                                lastRace = d.race
+                                Text(
+                                    stringResource(if (d.race) R.string.unknown_section_known else R.string.unknown_section_unknown),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                                if (d.race) {
+                                    Text(stringResource(R.string.unknown_known_note), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             val uuids = d.uuids?.size ?: 0
                             val parts = listOfNotNull(
                                 if (d.connected == true) stringResource(R.string.unknown_connected) else null,
@@ -159,28 +178,32 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                                         Text(stringResource(R.string.unknown_bluetrum_probe))
                                     }
                                 }
-                                probeLines[address]?.forEach { line ->
-                                    Text(line, style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
                                 // Experimental controls appear only after a read-only probe
                                 // identified a known family; locked behind their confirm dialog.
                                 HuilianExperimentalPanel(model, address)
                                 BluetrumExperimentalPanel(model, address)
-                            } else if (d.connected == true && !d.race) {
-                                // Best-effort BES2600 read test over BLE GATT (issue #13), for a connected non-Airoha device.
+                            }
+                            if (d.connected == true && !d.race) {
+                                // Best-effort BES2600 read test over BLE GATT (issue #13), for a connected non-Airoha
+                                // device. Offered beside the SPP tests, not only when SPP is absent: a BES clone can
+                                // publish both, and only the GATT service tells it apart.
                                 if (besRunning == address) {
                                     Text(stringResource(R.string.unknown_probe_running), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 } else {
-                                    OutlinedButton(enabled = besRunning == null && probeRunning == null, onClick = { besAsk = address }) {
+                                    OutlinedButton(
+                                        enabled = besRunning == null && probeRunning == null && bluetrumRunning == null,
+                                        onClick = { besAsk = address },
+                                    ) {
                                         Text(stringResource(R.string.unknown_bes_probe))
                                     }
                                 }
-                                probeLines[address]?.forEach { line ->
-                                    Text(line, style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                            }
+                            // Read-test answers, kept apart per family (key is "address|kind") so running a second
+                            // family's test does not erase the first one's lines.
+                            probeLines.filterKeys { it.startsWith("$address|") }.values.flatten().forEach { line ->
+                                Text(line, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (preview.any { it.guess == "huilian" }) {
@@ -258,7 +281,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                         } catch (e: Exception) {
                             listOf(context.getString(R.string.unknown_probe_failed, e.message ?: e.javaClass.simpleName))
                         }
-                        probeLines = probeLines + (address to lines)
+                        probeLines = probeLines + ("$address|huilian" to lines)
                         probeRunning = null
                     }
                 }) { Text(stringResource(R.string.unknown_probe_start)) }
@@ -289,7 +312,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                         } catch (e: Exception) {
                             listOf(context.getString(R.string.unknown_probe_failed, e.message ?: e.javaClass.simpleName))
                         }
-                        probeLines = probeLines + (address to lines)
+                        probeLines = probeLines + ("$address|bes" to lines)
                         besRunning = null
                     }
                 }) { Text(stringResource(R.string.unknown_probe_start)) }
@@ -318,7 +341,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                         } catch (e: Exception) {
                             listOf(context.getString(R.string.unknown_probe_failed, e.message ?: e.javaClass.simpleName))
                         }
-                        probeLines = probeLines + (address to lines)
+                        probeLines = probeLines + ("$address|bluetrum" to lines)
                         bluetrumRunning = null
                     }
                 }) { Text(stringResource(R.string.unknown_probe_start)) }

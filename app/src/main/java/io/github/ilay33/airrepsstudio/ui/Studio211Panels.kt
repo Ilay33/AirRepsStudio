@@ -179,6 +179,10 @@ internal fun S52GuidedPanel(model: AppModel, buds: BudsState) {
             NoteText(stringResource(R.string.panel211_s52_sub))
             Spacer(Modifier.height(4.dp))
             NoteText(stringResource(R.string.panel211_s52_second_pair))
+            Spacer(Modifier.height(4.dp))
+            // Studio v2.1.5: .11 experimental-eligible like .128; warning
+            // always visible, install below stays gated/disabled.
+            NoteText(stringResource(R.string.panel211_s52_11_warning))
             Spacer(Modifier.height(8.dp))
             ActionPill(
                 stringResource(if (open) R.string.panel211_s52_hide else R.string.panel211_s52_see_how),
@@ -274,12 +278,13 @@ internal fun S52GuidedPanel(model: AppModel, buds: BudsState) {
 internal fun TestBuildLabPanels(model: AppModel, ready: Boolean) {
     val buds by model.buds.collectAsStateWithLifecycle()
     val firmware = buds.chip?.firmware
-    if (TestBuilds.isNodFirmware(firmware)) NodPanel(model, ready)
+    if (TestBuilds.isNodFirmware(firmware)) NodPanel(model, ready, firmware)
     if (TestBuilds.isTwoDevicesFirmware(firmware)) TwoDevicesPanel(model, ready)
 }
 
 @Composable
-private fun NodPanel(model: AppModel, ready: Boolean) {
+private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
+    val canSave = TestBuilds.savesNods(firmware)
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var upright by remember { mutableStateOf(false) }
@@ -306,6 +311,7 @@ private fun NodPanel(model: AppModel, ready: Boolean) {
     Text(stringResource(R.string.panel211_nod_title), color = StudioDesign.text,
         fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     NoteText(stringResource(R.string.panel211_nod_sub))
+    if (canSave) NoteText(stringResource(R.string.panel230_nod_sub_save))
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
@@ -337,6 +343,21 @@ private fun NodPanel(model: AppModel, ready: Boolean) {
                 primary = false, enabled = ready && !busy, compact = true)
         }
     }
+    if (canSave) {
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                ActionPill(stringResource(R.string.panel230_nod_save),
+                    { run { model.session.saveNod() } },
+                    primary = true, enabled = ready && !busy, compact = true)
+            }
+            Column(Modifier.weight(1f)) {
+                ActionPill(stringResource(R.string.panel230_nod_clear),
+                    { run { model.session.clearNod() } },
+                    primary = false, enabled = ready && !busy, compact = true)
+            }
+        }
+    }
     report?.let { r ->
         Spacer(Modifier.height(8.dp))
         BodyText(stringResource(
@@ -347,6 +368,15 @@ private fun NodPanel(model: AppModel, ready: Boolean) {
             stringResource(if (r.settled) R.string.panel211_nod_settled else R.string.panel211_nod_not_settled),
             r.changed,
         ))
+        if (canSave) r.savedOwn?.let { own ->
+            val other = r.savedOther
+            BodyText(stringResource(when {
+                own.failed || other?.failed == true -> R.string.panel230_nod_saved_failed
+                own.any && own.same && other?.any == true && other.same ->
+                    R.string.panel230_nod_saved_both
+                else -> R.string.panel230_nod_saved_missing
+            }))
+        }
     }
     status?.let {
         Spacer(Modifier.height(8.dp))

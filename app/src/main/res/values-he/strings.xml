@@ -231,27 +231,27 @@
     <string name="transfer_file">שיתוף כקובץ</string>
     <string name="done">סיום</string>
     <plurals name="import_added">
-        <item quantity="one">נוסף EQ אחד</item>
+        <item quantity="one">נוסף %d EQ</item>
         <item quantity="two">נוספו %d EQ</item>
         <item quantity="other">נוספו %d EQ</item>
     </plurals>
     <plurals name="library_title">
-        <item quantity="one">להוסיף EQ אחד?</item>
+        <item quantity="one">להוסיף %d EQ?</item>
         <item quantity="two">להוסיף %d EQ?</item>
         <item quantity="other">להוסיף %d EQ?</item>
     </plurals>
     <plurals name="library_existing">
-        <item quantity="one">אחד מהם כבר באפליקציה וידולג.</item>
+        <item quantity="one">%d מהם כבר באפליקציה וידולג.</item>
         <item quantity="two">%d מהם כבר באפליקציה וידולגו.</item>
         <item quantity="other">%d מהם כבר באפליקציה וידולגו.</item>
     </plurals>
     <plurals name="library_confirm">
-        <item quantity="one">הוספת EQ אחד</item>
+        <item quantity="one">הוספת %d EQ</item>
         <item quantity="two">הוספת %d EQ</item>
         <item quantity="other">הוספת %d EQ</item>
     </plurals>
     <plurals name="transfer_count">
-        <item quantity="one">EQ אחד</item>
+        <item quantity="one">%d EQ</item>
         <item quantity="two">%d EQ</item>
         <item quantity="other">%d EQ</item>
     </plurals>
@@ -300,6 +300,10 @@
     <string name="import_paste">הדבקת קישור</string>
     <string name="import_no_link">אין קישור AirReps Studio בלוח. הדביקו אותו כאן.</string>
     <string name="unknown_title">אוזניות לא ידועות</string>
+    <string name="unknown_section_unknown">לא ידועות / לא נתמכות</string>
+    <string name="unknown_section_known">ידועות / נתמכות</string>
+    <string name="unknown_known_note">אלה כבר מדברות Airoha RACE, אז הדוח לא עוסק בהן; בקובץ הדוח הן מופיעות בנפרד.</string>
+    <string name="unknown_no_unknown">לא נמצאו אוזניות לא ידועות — למטה רק מכשירים ידועים/נתמכים.</string>
     <string name="unknown_button">אוזניות לא ידועות: יצירת דוח</string>
     <string name="unknown_offer">AirReps Studio מוצא רק אוזניות עם ערוץ הבקרה של Airoha. חיקויים אחרים בסגנון AirPods (למשל עם שבב Huilian) ניתן לרשום בדוח, שעוזר להחליט אם ניתן לתמוך בהם. אוזניות מותג אינן נתמכות.</string>
     <string name="unknown_intro">הדוח מפרט את מכשירי השמע המצומדים שלך עם שירותי ה-Bluetooth שהטלפון מכיר עבורם. צרפו אותו לבעיית GitHub.</string>
@@ -308,7 +312,7 @@
     <string name="unknown_connected">מחובר</string>
     <string name="unknown_no_sdp">שירותים לא ידועים</string>
     <plurals name="unknown_services">
-        <item quantity="one">שירות אחד</item>
+        <item quantity="one">%d שירות</item>
         <item quantity="two">%d שירותים</item>
         <item quantity="other">%d שירותים</item>
     </plurals>
@@ -441,7 +445,7 @@
     <string name="update_failed_signature">ההורדה אינה חתומה במפתח של AirReps Studio. שום דבר לא הותקן.</string>
     <string name="update_failed_install">ההתקנה לא הסתיימה.</string>
 
-    <string name="section_hearing">צליל</string>
+    <string name="section_hearing">התאם לשמיעה שלי</string>
     <string name="hearing_test">מבחן שמיעה</string>
     <string name="hearing_test_detail">מבחן קצר מוצא את הצלילים שאתם שומעים פחות טוב. AirReps Studio אז משלב הגבר עבורם בכל EQ.</string>
     <string name="hearing_adjust">התאמה או חזרה</string>
@@ -650,7 +654,7 @@
     <string name="library_tuning_foreign">הוא גם מכיל כוונון אישי (תוצאת מבחן שמיעה). קחו אותו רק אם הוא שלכם.</string>
     <string name="import_added_with_tuning">נוספו %d EQ וכוונון אישי</string>
     <plurals name="slots_old_tuning">
-        <item quantity="one">EQ אחד באוזניות עדיין יש לו את הכוונון האישי הקודם. בלי AirReps Studio הוא מתנגן כך.</item>
+        <item quantity="one">%1$d EQ באוזניות עדיין יש לו את הכוונון האישי הקודם. בלי AirReps Studio הוא מתנגן כך.</item>
         <item quantity="two">%1$d EQ באוזניות עדיין יש להם את הכוונון האישי הקודם. בלי AirReps Studio הם מתנגנים כך.</item>
         <item quantity="other">%1$d EQ באוזניות עדיין יש להם את הכוונון האישי הקודם. בלי AirReps Studio הם מתנגנים כך.</item>
     </plurals>
@@ -713,6 +717,7 @@
     <string name="ft_watch">צפייה</string>
     <string name="ft_check">בדיקה</string>
     <string name="ft_send">שליחה</string>
+    <string name="ft_swipe_hint">החליקו לאישור — שלב זה משנה הגדרה באוזניות. הקשה לא עושה כלום.</string>
     <string name="ft_q_battery">האם הערכים בערך נכונים?</string>
     <string name="ft_q_noise">אתם שומעים את המעבר ל“%1$s”?</string>
     <string name="ft_q_preset">זה נשמע שונה מקודם?</string>
@@ -738,17 +743,17 @@
     <string name="band_on">פס פעיל</string>
     <string name="band_filter_help">שיא מרים או חותך סביב התדר; מדף מרים או חותך הכל מתחתיו (נמוך) או מעליו (גבוה).</string>
     <plurals name="eq_text_dropped">
-        <item quantity="one">מסנן אחד אחרי העשירי הושמט.</item>
+        <item quantity="one">%d מסנן אחרי העשירי הושמט.</item>
         <item quantity="two">%d מסננים אחרי העשירי הושמטו.</item>
         <item quantity="other">%d מסננים אחרי העשירי הושמטו.</item>
     </plurals>
     <plurals name="eq_text_unsupported">
-        <item quantity="one">מסנן אחד מסוג שהאוזניות לא יכולות לנגן הושמט.</item>
+        <item quantity="one">%d מסנן מסוג שהאוזניות לא יכולות לנגן הושמט.</item>
         <item quantity="two">%d מסננים מסוג שהאוזניות לא יכולות לנגן הושמטו.</item>
         <item quantity="other">%d מסננים מסוג שהאוזניות לא יכולות לנגן הושמטו.</item>
     </plurals>
     <plurals name="eq_text_off">
-        <item quantity="one">מסנן כבוי אחד הושמט.</item>
+        <item quantity="one">%d מסנן כבוי הושמט.</item>
         <item quantity="two">%d מסננים כבויים הושמטו.</item>
         <item quantity="other">%d מסננים כבויים הושמטו.</item>
     </plurals>
@@ -1018,8 +1023,8 @@
     <string name="panel_install_tester_q">להתקין קושחת TESTER?</string>
     <string name="panel_max_warning">⚠ גרסת Max ניסיונית לבודקים. אי אפשר לשחזר Max מצריבה שנכשלה — בדוק רק אם אתה יכול לקבל את זה.</string>
     <plurals name="panel_fw_packages">
-        <item quantity="one">חבילת קושחה אחת — הקש להצגה</item>
-        <item quantity="two">שתי חבילות קושחה — הקש להצגה</item>
+        <item quantity="one">%d חבילת קושחה — הקש להצגה</item>
+        <item quantity="two">%d חבילות קושחה — הקש להצגה</item>
         <item quantity="other">%d חבילות קושחה — הקש להצגה</item>
     </plurals>
     <string name="panel_auto_switch_lr">החלפת שמאל/ימין אוטומטית</string>
@@ -1178,6 +1183,7 @@
     <string name="panel_earbud_restore_title">לשחזר את הגדרות האוזניות?</string>
     <string name="panel_earbud_restore_meta">גיבוי מ-%1$s · %2$s</string>
     <string name="panel_earbud_mismatch">אזהרה: הגיבוי נעשה על דגם/פרויקט אחר מהאוזניות המחוברות.</string>
+    <string name="panel_earbud_name_only">אזהרה: רק שם הדגם תואם לאוזניות האלה. זה לבד לא מוכיח שהגיבוי שלהן.</string>
     <string name="panel_earbud_restore_intro">%1$d פריטים שונים. נוכחי ← גיבוי:</string>
     <string name="panel_earbud_no_changes">האוזניות כבר תואמות לגיבוי. אין מה לשחזר.</string>
     <string name="panel_earbud_unsupported">לא זמין באוזניות האלה, יידלג</string>
@@ -1546,8 +1552,14 @@
     <string name="panel211_s52_found_missing">צלילים חסרים</string>
     <string name="panel211_s52_found_damaged">צלילים פגומים — חלק מהצלילים לא תקינים</string>
     <string name="panel211_s52_found_other">סט שלם לא ידוע — לא ״לא מקורי״, לא נוגעים בו</string>
-    <string name="panel211_nod_title">תיקון הנהון (בניית מבחן v1.8T8)</string>
-    <string name="panel211_nod_sub">רק על ULTRA v1.8T8. זוויות במעלות; נשמר ב־RAM בלבד — נעלם בקייס או בכיבוי. רענון קורא את ההגדרה הנוכחית בלי לשנות כלום.</string>
+    <string name="panel211_nod_title">מבחן מחוות ראש</string>
+    <string name="panel211_nod_sub">רק על ULTRA v1.8 Test 8 / v1.9 Test 1, לזוגות שהאייפון מפספס את ההנהון הישר שלהם. זוויות במעלות; הכל כבוי עד שמגדירים. רענון קורא את ההגדרה הנוכחית בלי לשנות כלום.</string>
+    <string name="panel230_nod_sub_save">Test 1 שומר את זה: לוחצים Save in the earbuds ושתי האוזניות שומרות את הערכים גם אחרי הקייס, בלי האפליקציה. עדכון קושחה מאפס — מגדירים ושומרים שוב. אפשר לחזור ל־v1.8.0 בכל זמן.</string>
+    <string name="panel230_nod_save">Save in the earbuds</string>
+    <string name="panel230_nod_clear">נקה שמירה</string>
+    <string name="panel230_nod_saved_both">נשמר בשתי האוזניות</string>
+    <string name="panel230_nod_saved_missing">עדיין לא נשמר בשתיהן</string>
+    <string name="panel230_nod_saved_failed">השמירה נכשלה באוזנייה — נסה שוב</string>
     <string name="panel211_nod_refresh">רענן</string>
     <string name="panel211_nod_upright">זקוף</string>
     <string name="panel211_nod_left">שמאל %1$d°</string>
@@ -1566,4 +1578,64 @@
     <string name="panel211_two_copied">הועתק</string>
     <string name="panel211_two_clear">נקה</string>
     <string name="panel211_two_log_empty">עדיין אין שורות — בחר סבב או בקש שורה.</string>
+    <string name="panel_max_slot_title">שמירת EQ באוזניות — ניסיוני</string>
+    <string name="panel_max_slot_desc">רק ל־Max V3 TB, עדיין לא אומת על אוזניות אמיתיות. השמירה דורסת את משבצת 1 או 2 באוזניות כך שה־EQ ינוגן בלי האפליקציה. לפני כל כתיבה נשמר גיבוי מדויק של תוכן המשבצת ושל הפריסט שמנוגן עכשיו; כל כתיבה נקראת בחזרה לאימות, ושחזור מחזיר את הגיבוי בדיוק. אם משהו נראה לא תקין, שום דבר לא משתנה.</string>
+    <string name="panel_max_slot_pick">משבצת באוזניות</string>
+    <string name="panel_max_slot_n">משבצת %1$d</string>
+    <string name="panel_max_slot_eq">EQ לשמירה</string>
+    <string name="panel_max_slot_no_eq">צור קודם EQ מותאם, ואז שמור אותו כאן.</string>
+    <string name="panel_max_slot_save">שמור EQ למשבצת %1$d באוזניות</string>
+    <string name="panel_max_bass_desc">תיקון באס (ניסיוני): שומר Clean Bass מעל כוונון המפעל שמנוגן עכשיו — 60 הרץ ‎+3 dB, ‏120 הרץ ‎+2 dB, ‏250 הרץ ‎−1.5 dB. הערכים המדויקים מהמקור לא אומתו.</string>
+    <string name="panel_max_bass_save">שמור תיקון באס (Clean Bass) למשבצת %1$d</string>
+    <string name="panel_max_backup_info">גיבוי של משבצת %1$d מלפני השמירה האחרונה נשמר באפליקציה.</string>
+    <string name="panel_max_backup_restore">שחזר את גיבוי משבצת %1$d בדיוק</string>
+    <string name="headphones_saved">שמור באוזניות (משבצת %1$d). ה־EQ יישמע כך בלי האפליקציה וגם אחרי הפעלה מחדש של האוזניות.</string>
+    <string name="headphones_outdated">גרסה ישנה יותר נמצאת באוזניות. הקש לעדכון.</string>
+    <string name="headphones_write_hint">רק באפליקציה: מנוגן רק כש־AirReps Studio מחוברת. הקש לכתיבה לאוזניות.</string>
+    <string name="headphones_write">כתוב לאוזניות</string>
+    <string name="headphones_update">עדכן באוזניות</string>
+    <string name="headphones">אוזניות קשת</string>
+    <string name="describe_title">תאר את הצליל שלך</string>
+    <string name="describe_hint">במילים פשוטות, רק במכשיר הזה. למשל ”יותר מדי באס“, ”קולות צורמים“ או ”אני אוהב Pure Voice אבל פחות צורם“.</string>
+    <string name="describe_placeholder">למשל: יותר מדי באס, קולות צורמים</string>
+    <string name="describe_not_understood">עוד לא הבנתי את זה. נסה מילים כמו באס, פאנץ, קולות, צורם, גבוהים, חם או בוצי, עם יותר או פחות.</string>
+    <string name="describe_understood">הבנתי: %1$s</string>
+    <string name="describe_base">מבוסס על %1$s</string>
+    <string name="describe_gentler">עדין יותר</string>
+    <string name="describe_normal">רגיל</string>
+    <string name="describe_stronger">חזק יותר</string>
+    <string name="describe_preview">תצוגה מקדימה</string>
+    <string name="describe_previewing">מתנגן עכשיו</string>
+    <string name="describe_keep">שמור ב־EQ הזה</string>
+    <string name="describe_new_eq">שמור כ־EQ חדש</string>
+    <string name="describe_discard">בטל</string>
+    <string name="describe_kept">נשמר ב־EQ הזה.</string>
+    <string name="describe_created">נשמר כ־EQ חדש ומתנגן עכשיו.</string>
+    <string name="describe_new_name_suffix">(מתואר)</string>
+    <string name="describe_region_bass">באס</string>
+    <string name="describe_region_punch">פאנץ</string>
+    <string name="describe_region_muddy">נמוכים־אמצע בוציים</string>
+    <string name="describe_region_vocals">קולות</string>
+    <string name="describe_region_shrill">נוכחות צורמת</string>
+    <string name="describe_region_treble">גבוהים</string>
+    <string name="describe_region_warm">חמימות</string>
+    <string name="describe_region_thin">גוף</string>
+    <string name="describe_region_dull">בהירות</string>
+    <string name="describe_region_flat">שטוח / טבעי יותר</string>
+    <string name="eq_exact_gain_title">הגבר מדויק · %1$s Hz</string>
+    <string name="eq_exact_gain_label">הגבר (dB)</string>
+    <string name="eq_exact_gain_hint">צעדים של 0.1 dB, מ־%1$s עד %2$s dB.</string>
+    <string name="eq_exact_gain_invalid">הקלד מספר, למשל 3.5 או ‎-2.</string>
+    <string name="import_other_model">נוצר לדגם אחר: %1$s. שלך הוא %2$s, אז זה עלול לא להישמע בדיוק כמתוכנן.</string>
+    <string name="import_adapt_title">התאם לדגם שלי</string>
+    <string name="import_adapt_hint">הערכה ל־Max V3 ↔ Pro 2 V5.3: הטיה עדינה, לא תיקון מדוד.</string>
+    <string name="import_adapt_suffix">(מותאם)</string>
+    <string name="app_name" translatable="false">AirReps Studio</string>
+    <string name="widget_battery_label">סוללת AirReps</string>
+    <string name="widget_battery_description">אוזניות וקייס, עם סוללת שמאל, ימין והקייס.</string>
+    <string name="panel_exp_eq_save_flat">שמירת צליל שטוח</string>
+    <string name="panel_exp_eq_save_bass">שמירת צליל באס</string>
+    <string name="panel_exp_eq_save_note">השמירה כותבת את הצליל שלך כמו ש־StarFun עושה ובודקת אחר כך מה האוזניות שמרו. באוזניות עם רצועות קבועות העקומה מותאמת לרצועות האלה. אף אחד עדיין לא ניסה את הדרך החדשה על אוזניות אמיתיות — אם השמירה נכשלה בעבר, שמור שוב.</string>
+    <string name="panel211_s52_second_pair">זה עכשיו עבד על שלושה זוגות אמיתיים — שניים מגרסה .128 ואחד מ־.11 (130.6.52.11): האייפון מתחבר והצלילים חזרו לשתי האוזניים. זה עדיין ניסיוני, ואף אחד עדיין לא התחיל מ־.29.</string>
+    <string name="panel211_s52_11_warning">⚠ בהתחלה מ־.29 תהיה הראשון; .11 עכשיו עבד על זוג אמיתי אחד. במקרה הגרוע אוזניה עלולה לא להידלק אחר כך ואי אפשר לתקן אותה. הצלילים הישנים יותר שלך יוחלפו בסט הצלילים החדש יותר של .128 — שמור עותק קודם. אי אפשר לשחזר את הצלילים הישנים יותר, ואין דרך חזרה ל־.11.</string>
 </resources>

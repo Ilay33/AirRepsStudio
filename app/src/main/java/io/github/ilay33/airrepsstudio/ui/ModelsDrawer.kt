@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -83,6 +84,12 @@ private val allCaps = listOf(
     CloneModels.F.pressureSensitivity, CloneModels.F.headTracking, CloneModels.F.ancBalance,
 )
 
+// Hoisted so recomposition allocates none of these per card / per frame.
+private val allCapRows = allCaps.chunked(2)
+private val drawerBuilders = listOf("TigerBuilder", "Huilian", "HR", "Jenny")
+private val modelCardShape = RoundedCornerShape(16.dp)
+private val allModels by lazy { CloneModels.all + extraModels }
+
 /** Catalog packages for a model group, same matching as the Firmware selector filter. */
 private val groupProjects = mapOf(
     "Pro 3 V7 TB" to setOf("S865"),
@@ -95,14 +102,24 @@ private val groupProjects = mapOf(
     "Max V3 / V2 TB" to setOf("H20", "H230", "H23", "H25"),
 )
 
-private fun packageCount(group: String?, catalogNames: List<String>): Int {
-    val visible = catalogNames.filter { !FirmwareCatalog.isWithheld(it) && !FirmwareCatalog.isSuperseded(it) }
-    return when {
-        group == null -> 0
-        group == "Pro 2 HR" -> visible.count { it.startsWith("HR") }
-        group == "Huilian" -> visible.count { it.startsWith("huilian") }
-        else -> visible.count { FirmwareFileVerify.extractProjectCode(it) in groupProjects[group].orEmpty() }
+/**
+ * Package count per firmware group, computed in one catalog pass.
+ * Previously every model card re-filtered the whole catalog (withheld /
+ * superseded checks) and re-scanned it on each recomposition.
+ */
+private fun packageCounts(catalogNames: List<String>): Map<String, Int> {
+    val counts = HashMap<String, Int>()
+    fun inc(group: String) { counts[group] = (counts[group] ?: 0) + 1 }
+    for (name in catalogNames) {
+        if (FirmwareCatalog.isWithheld(name) || FirmwareCatalog.isSuperseded(name)) continue
+        if (name.startsWith("HR")) inc("Pro 2 HR")
+        if (name.startsWith("huilian")) inc("Huilian")
+        val project = FirmwareFileVerify.extractProjectCode(name) ?: continue
+        for ((group, projects) in groupProjects) {
+            if (project in projects) inc(group)
+        }
     }
+    return counts
 }
 
 @Composable
@@ -113,7 +130,8 @@ internal fun ModelsDrawer(
     onSelectGroup: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val models = CloneModels.all + extraModels
+    val counts = remember(catalogNames) { packageCounts(catalogNames) }
+    val grouped = remember { drawerBuilders.map { builder -> builder to allModels.filter { it.builder == builder } } }
     GlassDialog(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -126,13 +144,12 @@ internal fun ModelsDrawer(
             Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            listOf("TigerBuilder", "Huilian", "HR", "Jenny").forEach { builder ->
-                val group = models.filter { it.builder == builder }
+            grouped.forEach { (builder, group) ->
                 if (group.isEmpty()) return@forEach
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(builder, color = StudioDesign.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     group.forEach { m ->
-                        ModelCard(m, catalogNames, activeGroup, m.id == currentModelId, onSelectGroup)
+                        ModelCard(m, counts, activeGroup, m.id == currentModelId, onSelectGroup)
                     }
                 }
             }
@@ -146,19 +163,20 @@ internal fun ModelsDrawer(
 @Composable
 private fun ModelCard(
     m: CloneModel,
-    catalogNames: List<String>,
+    counts: Map<String, Int>,
     activeGroup: String,
     isCurrent: Boolean,
     onSelectGroup: (String) -> Unit,
 ) {
-    val group = firmwareGroup(m)
-    val count = packageCount(group, catalogNames)
+    val group = remember(m.id) { firmwareGroup(m) }
+    val count = group?.let { counts[it] } ?: 0
+    val features = remember(m.features) { m.features.toSet() }
     val selected = group != null && group == activeGroup
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().clip(modelCardShape)
             .background(StudioDesign.glassFill)
             .border(1.dp, if (isCurrent || selected) StudioDesign.accent.copy(alpha = .55f) else StudioDesign.glassEdge,
-                RoundedCornerShape(16.dp))
+                modelCardShape)
             .clickable(enabled = group != null, role = Role.Button) { group?.let(onSelectGroup) }
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -179,10 +197,10 @@ private fun ModelCard(
         )
         if (m.features.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                allCaps.chunked(2).forEach { pair ->
+                allCapRows.forEach { pair ->
                     Row(Modifier.fillMaxWidth()) {
                         pair.forEach { cap ->
-                            val on = cap in m.features
+                            val on = cap in features
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 if (on) {
                                     Icon(Icons.Rounded.Check, null, tint = StudioDesign.good, modifier = Modifier.size(13.dp))

@@ -3,7 +3,9 @@ package io.github.ilay33.airrepsstudio
 import io.github.ilay33.airrepsstudio.race.CloneModel
 import io.github.ilay33.airrepsstudio.race.BackupChange
 import io.github.ilay33.airrepsstudio.race.BackupItem
+import io.github.ilay33.airrepsstudio.race.BackupMatch
 import io.github.ilay33.airrepsstudio.race.EarbudSettingsBackup
+import io.github.ilay33.airrepsstudio.race.UnknownDevice
 import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
 import io.github.ilay33.airrepsstudio.race.RestoreItemResult
 import io.github.ilay33.airrepsstudio.race.RestoreStatus
@@ -42,6 +44,7 @@ import io.github.ilay33.airrepsstudio.race.PreferenceSearch
 import io.github.ilay33.airrepsstudio.race.EQMode
 import io.github.ilay33.airrepsstudio.race.CustomSlot
 import io.github.ilay33.airrepsstudio.race.CustomSlotContent
+import io.github.ilay33.airrepsstudio.race.OldLayoutSlots
 import io.github.ilay33.airrepsstudio.race.PEQSlots
 import io.github.ilay33.airrepsstudio.race.DemoBuds
 import io.github.ilay33.airrepsstudio.race.PEQBand
@@ -384,6 +387,8 @@ class AppModel(private val app: Application) {
 
     private val _hrResult = MutableStateFlow<HRResult?>(null)
     val hrResult: StateFlow<HRResult?> = _hrResult
+    /** Address the HR other-channel auto-fallback already ran for on this link. */
+    private var hrAutoTriedFor: String? = null
     private val hrResultValue get() = _hrResult.value
 
     // Experimental family controls (Huilian/HR/Bluetrum): settings from the read-only
@@ -405,17 +410,25 @@ class AppModel(private val app: Application) {
     /** Chip name and SDP cache fit an HR build (nothing sent): the check is offered. */
     fun mightBeHR(chipName: String?): Boolean = HR.mightBeHR(chipName, link?.connectedUuids)
 
-    suspend fun probeHR(): HRResult {
+    suspend fun probeHR(autoFallback: Boolean = false): HRResult {
+        // Report row kind, never the name (Studio 2.1.4).
+        val rowKind = UnknownDevice.pickedRowKind(
+            (link?.state?.value as? SppLink.State.Ready)?.name)
         val text = try {
             if (DemoMode.hr) { delay(800); demoHrBuds.answer().entries.joinToString("") { "${it.key}=${it.value}\r\n" } }
+            else if (autoFallback) session.probeHrOtherChannel(link?.connectedUuids).raw
             else session.probeHr(link?.connectedUuids).raw
         } catch (e: Exception) {
-            _hrResult.value = HRResult(false, emptyMap(), mapOf("AT+CB" to "channel not open: ${e.message ?: e.javaClass.simpleName}"))
+            _hrResult.value = HRResult(false, emptyMap(), mapOf(
+                "AT+CB" to "channel not open: ${e.message ?: e.javaClass.simpleName}",
+                "rowKind" to rowKind))
             throw e
         }
         val answer = io.github.ilay33.airrepsstudio.race.HR.parse(text)
         val result = HRResult(io.github.ilay33.airrepsstudio.race.HR.isHR(answer), answer,
-            answer.ifEmpty { mapOf("AT+CB" to if (text.isBlank()) "no answer" else "no KEY=value lines") })
+            answer.ifEmpty { mapOf(
+                "AT+CB" to if (text.isBlank()) "no answer" else "no KEY=value lines",
+                "rowKind" to rowKind) })
         _hrResult.value = result
         _hrSettings.value = HRControls.parseSettings(buds.value.chip?.name, answer)
         return result
@@ -530,15 +543,15 @@ class AppModel(private val app: Application) {
         val report = io.github.ilay33.airrepsstudio.race.UnknownDevicesReport(
             methods = buildList {
                 add("bonded")
-                if (entries.any { probeResults.containsKey(it.first) && it.first !in besProbed && it.first !in bluetrumProbed }) add("huilian-read")
-                if (entries.any { it.first in bluetrumProbed }) add("bluetrum-read")
-                if (entries.any { it.first in besProbed }) add("bes-read")
+                if (entries.any { probeKinds[it.first] == "huilian" }) add("huilian-read")
+                if (entries.any { probeKinds[it.first] == "bluetrum" }) add("bluetrum-read")
+                if (entries.any { probeKinds[it.first] == "bes" }) add("bes-read")
             },
             devices = entries.map { (address, d) ->
-                val withProbe = probeResults[address]?.let { d.copy(probe = it) } ?: d
+                val withProbe = probeResults[address]?.let { d.copy(probe = it, probeKind = probeKinds[address]) } ?: d
                 when {
-                    address in besProbed && withProbe.probe != null -> withProbe.copy(guess = "bes")
-                    address in bluetrumProbed && withProbe.probe != null -> withProbe.copy(guess = "xiaobai")
+                    probeKinds[address] == "bes" && withProbe.probe != null -> withProbe.copy(guess = "bes")
+                    probeKinds[address] == "bluetrum" && withProbe.probe != null -> withProbe.copy(guess = "xiaobai")
                     else -> withProbe
                 }
             },
@@ -561,17 +574,17 @@ class AppModel(private val app: Application) {
     /** Results of a read test (Huilian or BES) by device address; memory only, merged into the report as `probe`. */
     private val probeResults = mutableMapOf<String, Map<String, String>>()
 
-    /** Addresses that were probed over BLE GATT as BES (issue #13), so the report records `bes-read`, not `huilian-read`. */
-    private val besProbed = mutableSetOf<String>()
-
-    /** Addresses probed as Bluetrum (Pro 3 SE / XiaoBai, issue #11), so the report records `bluetrum-read`. */
-    private val bluetrumProbed = mutableSetOf<String>()
+    /** Which family ran last per address (`huilian`/`bes`/`bluetrum`): probeResults holds only that run's answers. */
+    private val probeKinds = mutableMapOf<String, String>()
 
     /**
      * Runs the harmless Huilian read test on one connected device (user's tap, serialized by [session]) and keeps
      * the answers for the report. Returns them readable for the dialog, or throws with the reason.
      */
     suspend fun probeHuilian(address: String): List<SppLink.ProbeAnswer> {
+        // Report row kind, never the name (Studio 2.1.4).
+        val rowKind = UnknownDevice.pickedRowKind(
+            link?.unknownDeviceEntries()?.firstOrNull { it.first == address }?.second?.name)
         val answers = try {
             if (DemoMode.huilian && address == DemoHuilian.ADDRESS) DemoHuilian.probe()
             else {
@@ -583,12 +596,15 @@ class AppModel(private val app: Application) {
                 session.probeHuilian(address, ids).map { SppLink.ProbeAnswer(it.cmd, it.label, it.raw, it.payload) }
             }
         } catch (e: Exception) {
-            probeResults[address] = mapOf("SPP" to "could not connect: ${e.message ?: e.javaClass.simpleName}")
+            probeResults[address] = mapOf(
+                "SPP" to "could not connect: ${e.message ?: e.javaClass.simpleName}",
+                "rowKind" to rowKind)
             throw e
         }
         probeResults[address] = answers.associate { a ->
             "C0 %02X %s".format(a.cmd, a.label) to (a.raw?.joinToString(" ") { "%02X".format(it) } ?: "no answer")
         }
+        probeKinds[address] = "huilian"
         _huilianSettings.value = Huilian.parseSettings(answers.associate { it.cmd to it.payload })
         return answers
     }
@@ -603,14 +619,14 @@ class AppModel(private val app: Application) {
             link.probeBes(address)
         } catch (e: Exception) {
             probeResults[address] = mapOf("GATT" to "could not connect: ${e.message ?: e.javaClass.simpleName}")
-            besProbed.add(address)
+            probeKinds[address] = "bes"
             throw e
         }
         probeResults[address] = result.answers.associate { a ->
             val frameHex = a.read.frame.joinToString(" ") { "%02X".format(it) }
             "${a.read.label} [$frameHex]" to (a.raw?.joinToString(" ") { "%02X".format(it) } ?: "no answer")
         }
-        besProbed.add(address)
+        probeKinds[address] = "bes"
         return result
     }
 
@@ -634,13 +650,13 @@ class AppModel(private val app: Application) {
             }
         } catch (e: Exception) {
             probeResults[address] = mapOf("SPP" to "could not connect: ${e.message ?: e.javaClass.simpleName}")
-            bluetrumProbed.add(address)
+            probeKinds[address] = "bluetrum"
             throw e
         }
         probeResults[address] = answers.associate { a ->
             "${a.query} ${a.label}" to (a.raw?.joinToString(" ") { "%02X".format(it) } ?: "no answer")
         }
-        bluetrumProbed.add(address)
+        probeKinds[address] = "bluetrum"
         fun raw(label: String) = answers.firstOrNull { it.label == label }?.raw
         _bluetrumSettings.value = BluetrumControls.parseSettings(
             raw("EQ"), raw("Noise control"), raw("Dynamic range (DRC)"), raw("Call mic / AEC"))
@@ -1127,7 +1143,10 @@ class AppModel(private val app: Application) {
         if (!checkRoom()) return
         val copy = CustomEQ(name = getApplication<Application>().getString(R.string.eq_copy, eq.name), bands = eq.bands,
             mode = eq.mode, tone = eq.tone, base = eq.base, theme = eq.theme)
-        setList(_customEQs.value + copy)
+        // FlyEQ: the copy lands directly below the original, not at the end of the list.
+        val list = _customEQs.value
+        val at = list.indexOfFirst { it.id == id }
+        setList(if (at < 0) list + copy else list.toMutableList().apply { add(at + 1, copy) })
     }
 
     /** Deletes a curve; undoable for a while. If it was playing, the buds go back to its factory tuning. */
@@ -1713,6 +1732,151 @@ class AppModel(private val app: Application) {
         }
     }
 
+    // ---- Experimental Max V3 TB slot save / Bass Fix (old layout, slots 1–2)
+    //
+    // Narrow on purpose: only the picked Max V3 TB model with its live EQ unlocked, only with the user's explicit
+    // experimental confirmation for this identity, and the session re-checks the old layout (`0xF233` → `0xF234`)
+    // at the point of execution. General slot writes ([canUseSlots]) stay verified-chip-only. The exact backup is
+    // persisted before the first write, so Restore stays available after a failure or an app restart.
+
+    /** The user explicitly picked the Max V3 TB in the model table for the connected chip (not merely detected). */
+    fun maxV3Picked(): Boolean =
+        cloneModelKey(buds.value.chip?.name)?.let { _cloneModels.value[it] } == MAX_V3_MODEL_ID
+
+    /**
+     * Identity the experimental confirmation binds to, or null when the Max save gate is not met: picked Max V3 TB,
+     * writable, live EQ unlocked, and not a verified chip (those use the normal slots).
+     */
+    fun maxSlotIdentity(s: BudsState = buds.value): String? {
+        val chip = s.chip ?: return null
+        if (!maxV3Picked() || !canWrite(s) || !s.liveEQUnlocked || chip.isVerified) return null
+        return "$MAX_V3_MODEL_ID:${chip.name}"
+    }
+
+    fun canMaxSlotSave(s: BudsState = buds.value): Boolean =
+        maxSlotIdentity(s) != null && _pendingSlot.value == null
+
+    private val _maxSlotBackup = MutableStateFlow(loadMaxSlotBackup())
+    /** The last Max slot backup (exact group list + coefficients + previous selection), for Restore. */
+    val maxSlotBackup: StateFlow<OldLayoutSlots.Backup?> = _maxSlotBackup.asStateFlow()
+
+    private fun loadMaxSlotBackup(): OldLayoutSlots.Backup? {
+        val raw = ui.getString(MAX_SLOT_BACKUP_KEY, null) ?: return null
+        val parts = raw.split("|")
+        if (parts.size != 8) return null
+        val slot = parts[0].toIntOrNull() ?: return null
+        val group = parts[2].toIntOrNull() ?: return null
+        val backup = OldLayoutSlots.Backup(
+            slot = slot,
+            identity = parts[3],
+            groupList = hexBytes(parts[4]) ?: return null,
+            coef = hexBytes(parts[5]) ?: return null,
+            previousGroup = parts[1].toIntOrNull(),
+            group = group,
+            groupListAfter = hexBytes(parts[6]) ?: return null,
+            writtenCoef = parts[7].takeIf { it.isNotEmpty() }?.let(::hexBytes),
+        )
+        return backup.takeIf { it.refusal() == null }
+    }
+
+    private fun storeMaxSlotBackup(backup: OldLayoutSlots.Backup?) {
+        _maxSlotBackup.value = backup
+        ui.edit {
+            if (backup == null) remove(MAX_SLOT_BACKUP_KEY)
+            else putString(
+                MAX_SLOT_BACKUP_KEY,
+                listOf(
+                    backup.slot.toString(),
+                    backup.previousGroup?.toString() ?: "",
+                    backup.group.toString(),
+                    backup.identity,
+                    backup.groupList.hex(),
+                    backup.coef.hex(),
+                    backup.groupListAfter.hex(),
+                    backup.writtenCoef?.hex() ?: "",
+                ).joinToString("|"),
+            )
+        }
+    }
+
+    /**
+     * Saves [eq] (as it sounds now: factory base + own bands + hearing compensation, fitted like a live send) to
+     * Max slot [slot] (0 or 1) and selects it. Throws with nothing changed when the gate, the backup, or the
+     * read-back checks refuse; a failure after writing restores the exact backup first (see BudsSession).
+     */
+    suspend fun saveEqToMaxSlot(id: String, slot: Int, confirmation: ExperimentalConfirmation) {
+        val eq = customEQ(id) ?: throw BudsError.Blocked("EQ not found")
+        val base = eq.base?.let { _stockCurves.value[it] }
+        if (eq.base != null && base == null) {
+            throw BudsError.Blocked("factory tuning not read yet — nothing was changed")
+        }
+        val (fitted, master) = withContext(Dispatchers.Default) {
+            curveToSend(eq.bands + hearingBands(), base, null)
+        }
+        saveBandsToMaxSlot(slot, fitted, master, confirmation)
+    }
+
+    /**
+     * Bass Fix: saves the conservative Clean Bass curve ([OldLayoutSlots.CLEAN_BASS_BANDS]) over the factory tuning
+     * of the preset playing now to Max slot [slot] and selects it. Same gate/backup/restore as [saveEqToMaxSlot].
+     */
+    suspend fun saveCleanBassToMaxSlot(slot: Int, confirmation: ExperimentalConfirmation) {
+        val preset = buds.value.eqPreset
+            ?: throw BudsError.Blocked("no factory preset is playing — nothing was changed")
+        val base = _stockCurves.value[preset]
+            ?: throw BudsError.Blocked("factory tuning not read yet — nothing was changed")
+        val (fitted, master) = withContext(Dispatchers.Default) {
+            curveToSend(OldLayoutSlots.CLEAN_BASS_BANDS + hearingBands(), base, null)
+        }
+        saveBandsToMaxSlot(slot, fitted, master, confirmation)
+    }
+
+    private suspend fun saveBandsToMaxSlot(
+        slot: Int,
+        bands: List<PEQBand>,
+        master: Double,
+        confirmation: ExperimentalConfirmation,
+    ) {
+        val identity = maxSlotIdentity()
+            ?: throw BudsError.Blocked("Max slot save needs the picked Max V3 TB model with its live EQ unlocked")
+        if (_pendingSlot.value != null) throw BudsError.Blocked("another slot write is running")
+        _pendingSlot.value = slot
+        try {
+            queuedCurve = null
+            sendJob?.join()
+            val backup = session.prepareMaxSlotSave(slot, confirmation, identity)
+            // Persist before the first write: Restore must survive a failure or the app dying mid-save.
+            storeMaxSlotBackup(backup)
+            val written = session.saveMaxSlot(backup, bands, master, confirmation)
+            storeMaxSlotBackup(written)
+            setActive(null)
+            _error.value = null
+        } finally {
+            _pendingSlot.value = null
+        }
+    }
+
+    /** Restores the persisted Max slot backup exactly and clears it. The chip must still be the backup's chip. */
+    suspend fun restoreMaxSlotBackup(confirmation: ExperimentalConfirmation) {
+        val backup = _maxSlotBackup.value ?: throw BudsError.Blocked("no Max slot backup")
+        val chip = buds.value.chip ?: throw BudsError.NotConnected
+        if (backup.identity != "$MAX_V3_MODEL_ID:${chip.name}") {
+            throw BudsError.Blocked("this backup belongs to different headphones — nothing was changed")
+        }
+        if (_pendingSlot.value != null) throw BudsError.Blocked("another slot write is running")
+        _pendingSlot.value = backup.slot
+        try {
+            queuedCurve = null
+            sendJob?.join()
+            session.restoreMaxSlot(backup, confirmation)
+            storeMaxSlotBackup(null)
+            setActive(null)
+            _error.value = null
+        } finally {
+            _pendingSlot.value = null
+        }
+    }
+
     // ---- Undo
 
     /** The last destructive action, undoable for [UNDO_MILLIS]. Only one at a time: a new one finalises the previous. */
@@ -1989,6 +2153,17 @@ class AppModel(private val app: Application) {
         return backup.project != null && current != null && backup.project != current
     }
 
+    /**
+     * How [backup] stands against the connected earbuds. [BackupMatch.NAME_ONLY]
+     * (only the model/name matches) is not proof the backup is theirs
+     * (Studio 2.1.4) and must be said so before restoring.
+     */
+    fun earbudBackupMatch(backup: EarbudSettingsBackup): BackupMatch = backup.matchAgainst(
+        currentModel = myModel(),
+        currentProject = FirmwareFileVerify.extractProjectCode(buds.value.chip?.firmware),
+        currentChip = buds.value.chip?.name,
+    )
+
     private suspend fun captureEarbudBackupWithChime(): Pair<EarbudSettingsBackup, ChimeVolume.Config?> {
         val settings = session.readSettings()
         val chime = session.readChimeLevel()
@@ -2165,6 +2340,24 @@ class AppModel(private val app: Application) {
         viewModelScope.launch {
             buds.map { it.isReady && !it.isSilent && (it.chip != null || it.chipUnknown) }.distinctUntilChanged().collect { known ->
                 if (known) resolveProfile() else if (!buds.value.isReady) earbudsGone()
+            }
+        }
+        // Studio 2.1.4: HR earbuds list the TigerBuilder channel but never answer
+        // on it. When the link is silent and both channels are listed, try the
+        // other (SPP) channel by itself, once per link. Read-only probe; a
+        // failure just leaves the manual check as it was.
+        viewModelScope.launch {
+            buds.map { it.isReady to it.isSilent }.distinctUntilChanged().collect { (ready, silent) ->
+                if (!ready) { hrAutoTriedFor = null; return@collect }
+                if (!silent) return@collect
+                val address = link?.connectedAddress ?: return@collect
+                if (hrAutoTriedFor == address) return@collect
+                if (!HR.shouldAutoTryOtherChannel(
+                        buds.value.chip?.name, link?.connectedUuids, raceSilent = true)) {
+                    return@collect
+                }
+                hrAutoTriedFor = address
+                runCatching { probeHR(autoFallback = true) }
             }
         }
     }
@@ -2382,6 +2575,10 @@ class AppModel(private val app: Application) {
         const val UNDO_MILLIS = 10_000L
         const val MAX_NAME_LENGTH = 40
         const val MAX_EQS = 30
+
+        /** CloneModels id of the Max V3 TB: the only model the experimental Max slot save is gated to. */
+        const val MAX_V3_MODEL_ID = "tb-max-v3"
+        private const val MAX_SLOT_BACKUP_KEY = "maxSlotBackup.v1"
 
         fun canWrite(s: BudsState) = s.isReady && s.writeAccess != WriteAccess.READ_ONLY
 

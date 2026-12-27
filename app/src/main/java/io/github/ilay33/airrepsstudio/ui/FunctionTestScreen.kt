@@ -2,18 +2,26 @@ package io.github.ilay33.airrepsstudio.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -45,6 +53,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,10 +62,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -68,6 +87,7 @@ import io.github.ilay33.airrepsstudio.FunctionTest.Outcome
 import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.ui.share.shareFile
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Settings › About row that opens the guided function test (earbuds that are not verified yet). */
 @Composable
@@ -164,13 +184,23 @@ private fun StepPage(model: AppModel, test: FunctionTest) {
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(title(model, buds, step.kind), style = MaterialTheme.typography.headlineSmall)
         Text(instruction(step.kind), style = MaterialTheme.typography.bodyLarge)
-        Button(
-            onClick = { scope.launch { test.run() } },
-            enabled = !test.isRunning,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (test.isRunning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Text(stringResource(if (step.outcome == Outcome.PENDING) actionTitle(step.kind) else R.string.ft_again))
+        // Steps that write to the earbuds need a swipe to confirm (FlyEQ 0.9.20), never a plain tap;
+        // read/watch steps keep the button. Keyed by step + outcome so the thumb resets for "Again".
+        if (step.kind.writesToBuds && !test.isRunning) {
+            key(test.index, step.outcome) {
+                SwipeToConfirm(
+                    label = stringResource(if (step.outcome == Outcome.PENDING) actionTitle(step.kind) else R.string.ft_again),
+                ) { scope.launch { test.run() } }
+            }
+        } else {
+            Button(
+                onClick = { scope.launch { test.run() } },
+                enabled = !test.isRunning,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (test.isRunning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(if (step.outcome == Outcome.PENDING) actionTitle(step.kind) else R.string.ft_again))
+            }
         }
         OutcomeCard(step)
         val q = question(step.kind)
@@ -187,6 +217,68 @@ private fun StepPage(model: AppModel, test: FunctionTest) {
         OutlinedButton(onClick = { test.next() }, enabled = !test.isRunning, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (done) R.string.ft_continue else R.string.ft_skip))
         }
+    }
+}
+
+/**
+ * Swipe-to-confirm for a function-test step that writes to the earbuds: drag the thumb at least three quarters
+ * across the track and let go. A tap does nothing; a short drag snaps back. Direction follows the layout
+ * (start to end, so right-to-left in Hebrew). Accessibility services get an explicit click action instead,
+ * which a stray touch cannot trigger.
+ */
+@Composable
+private fun SwipeToConfirm(label: String, onConfirm: () -> Unit) {
+    val hint = stringResource(R.string.ft_swipe_hint)
+    var drag by remember { mutableFloatStateOf(0f) }
+    var confirmed by remember { mutableStateOf(false) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val confirm = {
+        if (!confirmed) {
+            confirmed = true
+            onConfirm()
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(56.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .semantics {
+                    contentDescription = hint
+                    onClick(label) { confirm(); true }
+                },
+        ) {
+            val maxDrag = with(LocalDensity.current) { (maxWidth - 56.dp).toPx() }.coerceAtLeast(0f)
+            Text(
+                label,
+                Modifier.align(Alignment.Center),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Box(
+                Modifier.align(Alignment.CenterStart)
+                    .offset { IntOffset((if (rtl) -drag else drag).roundToInt(), 0) }
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .pointerInput(maxDrag, rtl) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                if (!confirmed && maxDrag > 0f && drag >= maxDrag * 0.75f) confirm() else drag = 0f
+                            },
+                            onDragCancel = { if (!confirmed) drag = 0f },
+                        ) { change, amount ->
+                            change.consume()
+                            if (!confirmed) drag = (drag + if (rtl) -amount else amount).coerceIn(0f, maxDrag)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+        Text(hint, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -298,7 +390,7 @@ private fun instruction(kind: Kind): String = when (kind) {
 private fun actionTitle(kind: Kind): Int = when (kind) {
     Kind.Battery -> R.string.ft_read
     Kind.TouchNoise, Kind.CaseLid -> R.string.ft_watch
-    Kind.Options -> R.string.ft_check
+    // Options toggles settings on the earbuds, so it is a write step behind the swipe, labelled as sending.
     else -> R.string.ft_send
 }
 

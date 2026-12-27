@@ -2,7 +2,9 @@ package io.github.ilay33.airrepsstudio.race
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,8 +51,8 @@ class UnknownDevicesTest {
     fun raceReportsStayUnchanged() {
         val report = Diagnostics(Instant.EPOCH, "AB1571AM", "1.0", "verified")
         assertFalse("unknownDevices" in report.json())
-        assertTrue(report.fileName.startsWith("FlyEQ-Diagnostics-AB1571AM-"))
-        assertTrue(sample.fileName.startsWith("FlyEQ-Diagnostics-no-RACE-"))
+        assertTrue(report.fileName.startsWith("AirRepsStudio-Diagnostics-AB1571AM-"))
+        assertTrue(sample.fileName.startsWith("AirRepsStudio-Diagnostics-no-RACE-"))
     }
 
     @Test
@@ -93,5 +95,43 @@ class UnknownDevicesTest {
             r.gate(listOf(tracer), UnknownDevicesReport.CloneAnswer.YES, setOf("tracer xtremebeat lite")))
         val unnamed = UnknownDevice(name = null, source = "connected", connected = true)
         assertEquals(UnknownDevicesReport.Gate.Open, r.gate(listOf(unnamed), UnknownDevicesReport.CloneAnswer.YES, emptySet()))
+    }
+
+    /** Known/supported (RACE) devices are separate from the unknown ones, in the model and in the JSON. */
+    @Test fun knownDevicesAreSeparateInReport() {
+        val unknown = UnknownDevice(name = "Mystery Buds", source = "bonded", connected = true)
+        val known = UnknownDevice(name = "Pro 2 Clone", source = "bonded", connected = true, race = true)
+        val report = UnknownDevicesReport(listOf("bonded"), listOf(known, unknown))
+        assertEquals(listOf(unknown), report.unknownDevices)
+        assertEquals(listOf(known), report.knownDevices)
+        val json = report.json()
+        // Studio 2.1.4: row kind only, the device name never goes in the report.
+        val unknownJson = json["devices"]!!.jsonArray[0].jsonObject
+        assertFalse("name" in unknownJson)
+        assertEquals("other-name", unknownJson["rowKind"]!!.jsonPrimitive.content)
+        assertEquals(1, json["devices"]!!.jsonArray.size)
+        val knownJson = json["knownDevices"]!!.jsonArray[0].jsonObject
+        assertFalse("name" in knownJson)
+        assertEquals("other-name", knownJson["rowKind"]!!.jsonPrimitive.content)
+        // No known devices: the key is omitted, so older reports keep their shape.
+        assertFalse("knownDevices" in UnknownDevicesReport(listOf("bonded"), listOf(unknown)).json())
+    }
+
+    /** Each read test records its kind in the report, derived from the probe keys when not set explicitly. */
+    @Test fun probeKindPerFamily() {
+        fun kind(probe: Map<String, String>, guess: String? = null, explicit: String? = null) =
+            UnknownDevice(name = "Buds", source = "bonded", guess = guess, probe = probe, probeKind = explicit)
+                .json()["probeKind"]?.jsonPrimitive?.content
+        assertEquals("huilian", kind(mapOf("C0 03 Model" to "no answer")))
+        assertEquals("bes", kind(mapOf("Battery [A5 00 06 0F 01 27 00 00]" to "no answer"), guess = "bes"))
+        assertEquals("bes", kind(mapOf("GATT" to "could not connect: x")))
+        assertEquals("bluetrum", kind(mapOf("EQ?# EQ" to "no answer")))
+        assertEquals("bluetrum", kind(mapOf("SPP" to "could not connect: x"), guess = "xiaobai"))
+        assertEquals("hr", kind(mapOf("AT+CB" to "no answer")))
+        assertEquals("huilian", kind(mapOf("SPP" to "could not connect: x"), guess = "huilian"))
+        // A bare SPP failure with no guess stays unlabelled rather than guessed.
+        assertEquals(null, kind(mapOf("SPP" to "could not connect: x")))
+        // An explicit kind wins over derivation.
+        assertEquals("bes", kind(mapOf("C0 03 Model" to "no answer"), explicit = "bes"))
     }
 }

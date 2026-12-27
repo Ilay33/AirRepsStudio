@@ -410,11 +410,19 @@ internal fun StudioPalette(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, shapes = StudioShapes, content = content)
 }
 
-/** Liquid-glass dialog: translucent surface, specular edge, pill buttons via content. */
+/** Dialog on an opaque surface: the glass fill (.34 alpha in dark) let the page
+ * text show straight through the install confirmation, so dialogs are solid. */
 @Composable
 internal fun GlassDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(28.dp)) {
+        val shape = RoundedCornerShape(28.dp)
+        Box(
+            Modifier.fillMaxWidth()
+                .shadow(16.dp, shape, clip = false)
+                .clip(shape)
+                .background(if (StudioDesign.dark) Color(0xFF141619) else Color(0xFFF7F9FA))
+                .border(1.dp, StudioDesign.glassEdge, shape)
+        ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
         }
     }

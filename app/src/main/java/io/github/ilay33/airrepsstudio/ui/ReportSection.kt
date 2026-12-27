@@ -41,6 +41,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+// Hoisted: typing in the report fields recomposes this section per keystroke.
+private val reportCategories = listOf(
+    "connect" to R.string.panel_report_cat_connect,
+    "firmware" to R.string.panel_report_cat_firmware,
+    "settings" to R.string.panel_report_cat_settings,
+    "sound" to R.string.panel_report_cat_sound,
+    "app" to R.string.panel_report_cat_app,
+    "other" to R.string.panel_report_cat_other,
+)
+private val reportCategoryRows = reportCategories.chunked(3)
+
 /**
  * "Report a problem" (Advanced): category, description, optional contact and
  * an auto summary (model/chip/firmware/battery/listening/QC verdict — never
@@ -53,14 +64,6 @@ fun ReportSection(model: AppModel) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val categories = listOf(
-        "connect" to R.string.panel_report_cat_connect,
-        "firmware" to R.string.panel_report_cat_firmware,
-        "settings" to R.string.panel_report_cat_settings,
-        "sound" to R.string.panel_report_cat_sound,
-        "app" to R.string.panel_report_cat_app,
-        "other" to R.string.panel_report_cat_other,
-    )
     // Saveable: switching tabs or rotating must not throw away a typed report.
     var category by rememberSaveable { mutableStateOf("other") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -81,8 +84,8 @@ fun ReportSection(model: AppModel) {
     val errServer = stringResource(R.string.panel_report_err_server)
     val qcVerdictText = qcVerdict
 
-    val detected = model.detectedModel()
-    val summary = ReportSubmission.Summary(
+    val detected = remember(buds) { model.detectedModel() }
+    val summary = remember(buds, qcVerdictText, detected) { ReportSubmission.Summary(
         appVersion = BuildConfig.VERSION_NAME,
         platform = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
             "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -99,8 +102,8 @@ fun ReportSection(model: AppModel) {
         batteryCase = buds.battery?.case?.percent,
         listeningMode = buds.noiseControl?.logName,
         qcVerdict = qcVerdictText,
-    )
-    val summaryLines = listOfNotNull(
+    ) }
+    val summaryLines = remember(summary) { listOfNotNull(
         summary.model?.let { "Model: $it" },
         summary.chip?.let { "Chip: $it" },
         summary.firmware?.let { "Firmware: $it" },
@@ -110,8 +113,16 @@ fun ReportSection(model: AppModel) {
         summary.listeningMode?.let { "Listening: $it" },
         qcVerdictText?.let { "QC: $it" },
         "App: ${summary.appVersion}${if (summary.demo) " (demo)" else ""}",
-    )
-    val valid = ReportSubmission.validate(category, description, contact) == null
+    ) }
+    val valid = remember(category, description, contact) {
+        ReportSubmission.validate(category, description, contact) == null
+    }
+    // Preview JSON only when shown; copy/submit still build it on tap.
+    val previewJson = remember(showPreview, valid, category, description, contact, summary) {
+        if (!showPreview || !valid) null else runCatching {
+            ReportSubmission.payloadJson(category, description, contact, summary)
+        }.getOrNull()
+    }
     fun payloadJson(): String? = if (!valid) null else runCatching {
         ReportSubmission.payloadJson(category, description, contact, summary)
     }.getOrNull()
@@ -121,7 +132,7 @@ fun ReportSection(model: AppModel) {
             Text(stringResource(R.string.panel_report_desc),
                 color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(10.dp))
-            categories.chunked(3).forEach { row ->
+            reportCategoryRows.forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (id, label) ->
                         Column(Modifier.weight(1f)) {
@@ -177,7 +188,7 @@ fun ReportSection(model: AppModel) {
             }
             if (showPreview) {
                 Spacer(Modifier.height(8.dp))
-                Text(payloadJson() ?: stringResource(R.string.panel_report_err_invalid),
+                Text(previewJson ?: stringResource(R.string.panel_report_err_invalid),
                     color = StudioDesign.text, fontSize = 10.sp, lineHeight = 14.sp,
                     fontFamily = FontFamily.Monospace)
             }

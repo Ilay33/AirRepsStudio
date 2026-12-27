@@ -35,4 +35,84 @@ class OldLayoutSlotsTest {
         )
         for (f in refused) assertFalse(OutgoingGuard.check(f).allowed)
     }
+
+    /** Max save group lists: slot 2 appends, an already-listed slot keeps its group, malformed lists refuse. */
+    @Test fun maxSaveGroupList() {
+        // Slot 2 (index 1) appended after the four factory groups.
+        val slot2 = OldLayoutSlots.groupListForSave(list, 1)!!
+        assertEquals(5, slot2.second)
+        assertEquals(5, OldLayoutSlots.slotGroupIndex(slot2.first, 1))
+        assertNull(OldLayoutSlots.slotGroupIndex(slot2.first, 0))
+        assertTrue(OldLayoutSlots.isWellFormedGroupList(slot2.first))
+        // Saving slot 2 again overwrites in place: list and group unchanged.
+        val again = OldLayoutSlots.groupListForSave(slot2.first, 1)!!
+        assertTrue(again.first.contentEquals(slot2.first))
+        assertEquals(5, again.second)
+        // Slot 1 then slot 2: groups 5 and 6.
+        val slot1 = OldLayoutSlots.groupListForSave(list, 0)!!
+        val both = OldLayoutSlots.groupListForSave(slot1.first, 1)!!
+        assertEquals(5, OldLayoutSlots.slotGroupIndex(both.first, 0))
+        assertEquals(6, OldLayoutSlots.slotGroupIndex(both.first, 1))
+        // Malformed: foreign key, duplicate key, wrong path, truncated.
+        val foreign = list.copyOf().also { it[it.size - 1] = 0xE4.toByte() }
+        assertFalse(OldLayoutSlots.isWellFormedGroupList(foreign))
+        assertNull(OldLayoutSlots.groupListForSave(foreign, 0))
+        val duplicate = hexBytes("0200" + "0100000060f2" + "0100000060f2")!!
+        assertNull(OldLayoutSlots.groupListForSave(duplicate, 0))
+        val wrongPath = hexBytes("0100" + "0100010060f2")!!
+        assertNull(OldLayoutSlots.groupListForSave(wrongPath, 0))
+        assertNull(OldLayoutSlots.groupListForSave(list.copyOf(list.size - 1), 0))
+        assertNull(OldLayoutSlots.groupListForSave(ByteArray(0), 0))
+    }
+
+    /** Backup validation and the restore decision: exact bytes only, anything else refuses. */
+    @Test fun maxBackupRestoreDecision() {
+        val coef = OldLayoutSlots.coefficientData(listOf(PEQBand(80.0, 3.0, 0.8)), -3.0)
+        val written = OldLayoutSlots.coefficientData(OldLayoutSlots.CLEAN_BASS_BANDS, -3.0)
+        val after = OldLayoutSlots.groupListForSave(list, 1)!!
+        val backup = OldLayoutSlots.Backup(
+            slot = 1, identity = "tb-max-v3:AB1562AE_Earbuds", groupList = list,
+            coef = OldLayoutSlots.EMPTY, previousGroup = 2, group = after.second,
+            groupListAfter = after.first, writtenCoef = written,
+        )
+        assertNull(backup.refusal())
+        // After the save: restore. Before it / already restored: already there. Changed by someone else: refuse.
+        assertEquals(
+            OldLayoutSlots.RestoreDecision.Restore,
+            OldLayoutSlots.restoreDecision(after.first, written, backup))
+        assertEquals(
+            OldLayoutSlots.RestoreDecision.AlreadyRestored,
+            OldLayoutSlots.restoreDecision(list, OldLayoutSlots.EMPTY, backup))
+        assertTrue(OldLayoutSlots.restoreDecision(after.first, coef, backup)
+            is OldLayoutSlots.RestoreDecision.Refuse)
+        assertTrue(OldLayoutSlots.restoreDecision(list, written, backup)
+            is OldLayoutSlots.RestoreDecision.Restore)
+        val otherList = OldLayoutSlots.groupListForSave(list, 0)!!.first
+        assertTrue(OldLayoutSlots.restoreDecision(otherList, written, backup)
+            is OldLayoutSlots.RestoreDecision.Refuse)
+        // Occupied slot: its exact coefficients are the backup and restore back.
+        val occupiedAfter = OldLayoutSlots.groupListForSave(after.first, 1)!!
+        val occupied = OldLayoutSlots.Backup(
+            slot = 1, identity = backup.identity, groupList = after.first, coef = coef,
+            previousGroup = 5, group = occupiedAfter.second, groupListAfter = occupiedAfter.first,
+            writtenCoef = written,
+        )
+        assertNull(occupied.refusal())
+        assertEquals(
+            OldLayoutSlots.RestoreDecision.Restore,
+            OldLayoutSlots.restoreDecision(after.first, written, occupied))
+        // Refusals: slot 3, malformed backed-up coefficients, selection outside the list, mismatched after-list.
+        assertTrue(OldLayoutSlots.Backup(2, backup.identity, list, OldLayoutSlots.EMPTY, 1,
+            after.second, after.first).refusal() != null)
+        assertTrue(OldLayoutSlots.Backup(1, backup.identity, list, bytesOf(1, 2, 3), 1,
+            after.second, after.first).refusal() != null)
+        assertTrue(OldLayoutSlots.Backup(1, backup.identity, list, OldLayoutSlots.EMPTY, 9,
+            after.second, after.first).refusal() != null)
+        assertTrue(OldLayoutSlots.Backup(1, backup.identity, list, OldLayoutSlots.EMPTY, 1,
+            after.second, list).refusal() != null)
+        assertTrue(OldLayoutSlots.isRestorableCoef(OldLayoutSlots.EMPTY))
+        assertTrue(OldLayoutSlots.isRestorableCoef(coef))
+        assertFalse(OldLayoutSlots.isRestorableCoef(bytesOf(1, 2, 3)))
+        assertFalse(OldLayoutSlots.isRestorableCoef(ByteArray(0)))
+    }
 }

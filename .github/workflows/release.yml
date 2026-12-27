@@ -58,32 +58,24 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.1.3 — synced with AirReps Studio 2.1.3.** Save your own sound on Huilian earbuds, a new battery widget, and five more languages.
+            **Version 2.2.5 — synced with AirReps Studio 2.3.0 and FlyEQ 0.9.22b1.**
+
+            ### New
+
+            - **ULTRA v1.8.0 recommended for Pro 2 V5.3 TB** — iPhone recording, dictation, Apple TV volume, Conversation Awareness. Forget and pair again if needed; name/settings reset. Pro 3 V7 TB stays v1.7.0.
+            - **ULTRA v1.9.0 Test 1** (tester): nods saved in both earbuds. Nobody has run it yet.
+            - **Firmware like the site:** download, ready checks, risk checkbox, Install now — or use your own .bin file.
+            - **Flashing tested and worked:** ULTRA v1.8.0 installed through the app on Pro 2 V5.3 TB.
+            - **Describe your sound**, preview before keeping; Clean Punch in the gallery.
+            - **Battery widget** and five more languages.
+            - **Max V3 TB (experimental):** EQ slots and Bass Fix with backup/restore. Untried on real headphones.
 
             ### Fixed
 
-            - **Saving a sound on Huilian earbuds.** Written the way StarFun does, every part sent, then checked what the earbuds kept. If saving failed before, save again. Nobody has tried the new way on real earbuds yet — please report how it goes, also when it works.
-            - **The sound matches the curve.** All 14 fixed Huilian bands are worked out, so 1 kHz stays at 1 kHz instead of landing at 600 Hz.
-            - **Name after an update.** If putting the name back was cut short, the pair is still recognised, and a restored name is not asked for again.
-            - **Both-buds writes** re-check the second earbud before writing and read-back, instead of changing only one.
-
-            ### Widgets
-
-            - **New battery widget.** Buds and case artwork over left / right / case rings, charging bolt while charging.
-            - **Both widgets** sit on a solid dark background, show a picker preview, keep left / right / case order matching the app language, and do not clip the battery line.
-
-            ### Firmware
-
-            - **ULTRA v1.8.0 final for Pro 2 V5.3 TB, listed for testing — not recommended yet.** Fixes iPhone recording, Apple TV volume and Mac recording. Needs a real install and roll back first; **v1.7.0 stays recommended.**
-            - **Test 8** (nod correction) and **Test 10** (two-device diagnostic, only if asked) for Pro 2 V5.3 TB. **Test 9 withdrawn** for Pro 2 V5.3 TB and Pro 3 V7 TB — do not install it.
-            - **S52 chime restore (experimental).** Check both earbuds, write the maker's chimes back, compare afterwards. Installing the iOS 27 pack stays gated — no safe guided dual-file install yet. On the site it has worked on a second pair; nobody has started from .29.
-
-            ### Also new
-
-            - **Five more languages:** Simplified Chinese, Spanish, Italian, Russian and Vietnamese, alongside English and German.
-            - Clearer help: spatial audio, chime check, firmware date, renaming (including Bluetrum), iPhone still showing Unknown, and BES/Realtek earbuds.
-
-            Hardware-verified on Pro 2 V5.3 TB (AB1571AM). Firmware flashing is not yet hardware-verified. Test builds reset name and settings; pairing stays. To go back, flash ULTRA v1.7.0.
+            - Huilian EQ saving, name restore, HR channel, H2S naming, backup matching, EQ tap/exact/duplicate/adapt.
+            - Solid install dialog, full-size QC firmware, firmware on one line, AirReps diagnostics name.
+            - Home artwork/battery only; Controls plain battery first; hearing under Find my sound.
+            - S52 worked on three pairs incl. .11; nobody from .29; install stays gated.
 
             Built by Ilay33.
 

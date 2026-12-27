@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Earbuds
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NoiseAware
@@ -201,7 +202,7 @@ private fun StatusCard(model: AppModel, c: Connection, buds: BudsState, onReques
         is Connection.Ready -> c.name
         is Connection.Connecting -> c.name
         is Connection.Reconnecting -> c.name
-        else -> stringResource(R.string.earbuds)
+        else -> stringResource(if (model.isHeadphones()) R.string.headphones else R.string.earbuds)
     }
     val offline = c is Connection.Ready && !shows && (newEarbuds != null || profileName != null)
     val status = if (offline || (profileName != null && c !is Connection.Ready && c !is Connection.Connecting)) offlineStatus(model) else statusText(c, buds)
@@ -222,7 +223,7 @@ private fun StatusCard(model: AppModel, c: Connection, buds: BudsState, onReques
                             .clip(cookieShape)
                             .background(if (ready) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest),
                     )
-                    Icon(Icons.Rounded.Earbuds, null, Modifier.size(26.dp),
+                    Icon(if (model.isHeadphones()) Icons.Rounded.Headphones else Icons.Rounded.Earbuds, null, Modifier.size(26.dp),
                         tint = if (ready) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(Modifier.weight(1f)) {
@@ -277,7 +278,11 @@ private fun Hint(model: AppModel, c: Connection, buds: BudsState, onRequestPermi
     if (offersUnknown && c !is Connection.Ready) UnknownDevicesOffer(model)
     // Other earbuds: a read-only report helps to unlock them (GitHub issue).
     // Unverified buds whose chip name and SDP cache fit an HR build (BullSuper app, AT commands): offer the check.
-    if (c is Connection.Ready && !buds.isSilent && buds.writeAccess != WriteAccess.VERIFIED && model.mightBeHR(buds.chip?.name)) HRCheck(model)
+    // Studio 2.1.4: also when the auto other-channel probe already found HR
+    // while the TigerBuilder channel stays silent.
+    val hrResult by model.hrResult.collectAsStateWithLifecycle()
+    if (c is Connection.Ready && buds.writeAccess != WriteAccess.VERIFIED &&
+        ((!buds.isSilent && model.mightBeHR(buds.chip?.name)) || hrResult?.isHR == true)) HRCheck(model)
     if (c is Connection.Ready && !buds.isSilent && buds.writeAccess != WriteAccess.VERIFIED) {
         val chip = buds.chip?.name
         cloneModelKey(chip)?.let { ModelPicker(model, it, CloneModels.candidates(chip), model.detectedModel()) }

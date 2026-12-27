@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
+import io.github.ilay33.airrepsstudio.race.BatteryIndicators
 import io.github.ilay33.airrepsstudio.race.BudsOption
 import io.github.ilay33.airrepsstudio.race.BudsState
 import io.github.ilay33.airrepsstudio.race.HelpCheck
@@ -66,25 +67,8 @@ internal fun HomeGlanceCard(buds: BudsState) {
                     fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            val battery = buds.battery
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlanceCell(
-                    battery?.let { stringResource(R.string.panel_home_left, it.left.percent) }
-                        ?: stringResource(R.string.panel_home_left_unknown),
-                    battery?.left?.charging == true, Modifier.weight(1f),
-                )
-                GlanceCell(
-                    battery?.let { stringResource(R.string.panel_home_right, it.right.percent) }
-                        ?: stringResource(R.string.panel_home_right_unknown),
-                    battery?.right?.charging == true, Modifier.weight(1f),
-                )
-                GlanceCell(
-                    battery?.let { stringResource(R.string.panel_home_case, it.case.percent) }
-                        ?: stringResource(R.string.panel_home_case_unknown),
-                    battery?.case?.charging == true, Modifier.weight(1f),
-                )
-            }
+            // Battery lives in BatteryOverview above (artwork + rings);
+            // no second battery row here.
             Spacer(Modifier.height(8.dp))
             Text(
                 buds.noiseControl?.let {
@@ -96,11 +80,27 @@ internal fun HomeGlanceCard(buds: BudsState) {
     }
 }
 
+/** Battery without artwork, at the top of Controls. Home keeps artwork + rings. */
 @Composable
-private fun GlanceCell(label: String, charging: Boolean, modifier: Modifier = Modifier) {
+internal fun ControlsBatteryCard(buds: BudsState) {
+    val battery = BatteryIndicators.from(buds.battery)
+    StudioGlassSurface(Modifier.fillMaxWidth(), PanelShape) {
+        Row(Modifier.padding(16.dp), GlanceSpacing) {
+            GlanceCell(R.string.panel_home_left, R.string.panel_home_left_unknown, battery.left, Modifier.weight(1f))
+            GlanceCell(R.string.panel_home_right, R.string.panel_home_right_unknown, battery.right, Modifier.weight(1f))
+            GlanceCell(R.string.panel_home_case, R.string.panel_home_case_unknown, battery.case, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun GlanceCell(labelRes: Int, unknownRes: Int, indicator: BatteryIndicators.Indicator, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(label, color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        if (charging) {
+        Text(
+            indicator.percent?.let { stringResource(labelRes, it) } ?: stringResource(unknownRes),
+            color = StudioDesign.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        )
+        if (indicator.charging && indicator.percent != null) {
             Text(stringResource(R.string.panel_home_charging),
                 color = StudioDesign.good, fontSize = 11.sp)
         }

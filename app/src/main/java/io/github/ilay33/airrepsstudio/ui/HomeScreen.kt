@@ -222,9 +222,7 @@ private fun Page(
     when {
         page == "studio-settings" -> StudioPalette { StudioSettingsScreen(onBack = close) }
         page == "advanced" -> StudioPalette { AdvancedScreen(model, onBack = close,
-            onShowLog = { open("log") }, onOpen = { open("settings:${it.name}") },
-            onHearing = { openTask(if (it) "hearing:adjust" else "hearing") },
-            onFindSound = { openTask("sound") }) }
+            onShowLog = { open("log") }, onOpen = { open("settings:${it.name}") }) }
         page == "log" -> StudioPalette { LogScreen(model, onBack = close) }
         page == "battery" -> StudioPalette { BatteryScreen(model, onBack = close) }
         page == "gallery" -> StudioPalette { io.github.ilay33.airrepsstudio.ui.share.GalleryScreen(model, onBack = close, onFindSound = { openTask("sound") }) }
@@ -286,7 +284,8 @@ private fun Page(
                         EqualizerScreen(model, padding, onShowLog = showLog, onEdit = { open("eq:$it") },
                             onNew = { open("new:$it") }, onShare = { open("share:$it") }, onScan = { open("scan") },
                             onFindSound = { openTask("sound") }, onGallery = { open("gallery") },
-                            onSoundCheck = { openTask("soundcheck") })
+                            onSoundCheck = { openTask("soundcheck") },
+                            onHearing = { openTask(if (it) "hearing:adjust" else "hearing") })
                         }
                     }
                     Tab.FIRMWARE -> StudioPalette { StudioFirmwareScreen(model, connection, padding) }

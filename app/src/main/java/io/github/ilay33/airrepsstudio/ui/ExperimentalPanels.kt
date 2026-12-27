@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -137,6 +141,8 @@ private fun ExpChoiceRow(
 fun HuilianExperimentalPanel(model: AppModel, address: String) {
     val settings by model.huilianSettings.collectAsStateWithLifecycle()
     val s = settings ?: return
+    // Studio 2.1.4 naming (display only; identity/gates unchanged).
+    s.displayModelName?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
     ExperimentalGateUi(ExperimentalFamily.HUILIAN, s.identity) { confirmation, enabled, run ->
         fun write(spec: Huilian.WriteSpec) = run { model.writeHuilian(address, confirmation, spec) }
         ExpChoiceRow(stringResource(R.string.panel_exp_noise),
@@ -326,6 +332,90 @@ fun BluetrumExperimentalPanel(model: AppModel, address: String) {
                 write(BluetrumControls.aecFrame(aec.copy(
                     micAnalogGain = analog.roundToInt(), micDigitalGain = digital.roundToInt())))
             }) { Text(stringResource(R.string.panel_exp_apply)) }
+        }
+    }
+}
+
+/**
+ * Experimental Max V3 TB slot save + Bass Fix (Sound tab). Shown only when the Max V3 TB is the picked model with
+ * its live EQ unlocked, or while a backup waits to be restored. Saving overwrites headphone slot 1 or 2 after an
+ * exact backup (group list, coefficients, previous selection) that Restore writes back byte for byte; the
+ * session re-checks the old layout (`0xF233` → `0xF234`) before any write. Not verified on real Max hardware.
+ */
+@Composable
+fun MaxHeadphoneExperimentalPanel(model: AppModel) {
+    val buds by model.buds.collectAsStateWithLifecycle()
+    val cloneModels by model.cloneModels.collectAsStateWithLifecycle()
+    val custom by model.customEQs.collectAsStateWithLifecycle()
+    val active by model.activeCustomID.collectAsStateWithLifecycle()
+    val backup by model.maxSlotBackup.collectAsStateWithLifecycle()
+    val pendingSlot by model.pendingSlot.collectAsStateWithLifecycle()
+    // Recomputed when the picked model or the connection changes.
+    val identity = model.maxSlotIdentity(buds).also { cloneModels }
+    if (identity == null && backup == null) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Rounded.Headphones, contentDescription = null, modifier = Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.panel_max_slot_title),
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+        }
+        ExperimentalGateUi(ExperimentalFamily.MAX, identity ?: backup?.identity) { confirmation, enabled, run ->
+            var slot by remember { mutableStateOf(0) }
+            var eqId by remember(custom, active) {
+                mutableStateOf(active?.takeIf { id -> custom.any { it.id == id } } ?: custom.firstOrNull()?.id)
+            }
+            val canSave = enabled && identity != null && pendingSlot == null
+            Text(stringResource(R.string.panel_max_slot_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ExpChoiceRow(
+                stringResource(R.string.panel_max_slot_pick),
+                listOf(0 to stringResource(R.string.panel_max_slot_n, 1),
+                    1 to stringResource(R.string.panel_max_slot_n, 2)),
+                slot, canSave,
+            ) { slot = it }
+            if (custom.isEmpty()) {
+                Text(stringResource(R.string.panel_max_slot_no_eq),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(stringResource(R.string.panel_max_slot_eq),
+                    style = MaterialTheme.typography.bodyMedium)
+                custom.forEach { eq ->
+                    OutlinedButton(
+                        enabled = canSave && eq.id != eqId,
+                        onClick = { eqId = eq.id },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (eq.id == eqId) "● ${eq.name}" else eq.name, modifier = Modifier.weight(1f))
+                    }
+                }
+                OutlinedButton(
+                    enabled = canSave && eqId != null,
+                    onClick = { eqId?.let { id -> run { model.saveEqToMaxSlot(id, slot, confirmation) } } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.panel_max_slot_save, slot + 1)) }
+            }
+            Text(stringResource(R.string.panel_max_bass_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(
+                enabled = canSave,
+                onClick = { run { model.saveCleanBassToMaxSlot(slot, confirmation) } },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.panel_max_bass_save, slot + 1)) }
+            backup?.let { b ->
+                Text(stringResource(R.string.panel_max_backup_info, b.slot + 1),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(
+                    enabled = enabled && pendingSlot == null,
+                    onClick = { run { model.restoreMaxSlotBackup(confirmation) } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.panel_max_backup_restore, b.slot + 1)) }
+            }
         }
     }
 }

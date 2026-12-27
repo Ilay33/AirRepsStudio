@@ -185,8 +185,27 @@ object Huilian {
         val loudSoundReduction: Boolean? = null, val eqPresetCurrent: Int? = null,
         val eqPresetIds: List<Int> = emptyList(), val customEqBands: Int? = null,
         val customEqParamTypes: List<Int> = emptyList(),
+        /** `C0 08` product type (3 = AirPods Pro shell), when answered. Last: positional callers keep their shape. */
+        val productType: Int? = null,
     ) {
         val identity: String? get() = knownFamily(model, product)
+
+        /**
+         * Display name only (Studio 2.1.4): the 277 that calls itself
+         * "H2S Ultra." (dot included) is shown as AirPods Pro 2 V5.4 / V5.3,
+         * like the catalog "H2S Ultra". The dot variant is not the catalog
+         * SL6801 build, so this never changes [identity] or any firmware gate.
+         */
+        val displayModelName: String?
+            get() {
+                val mode = product?.trim()?.lowercase()?.replace(" ", "")
+                return when {
+                    mode == "h2sultra" -> "AirPods Pro 2 V5.4 / V5.3"
+                    mode == "h2sultra." && productType == 3 && model?.trim() == "277" ->
+                        "AirPods Pro 2 V5.4 / V5.3"
+                    else -> null
+                }
+            }
         val customEqCaps: HuilianEq.Caps?
             get() = customEqBands?.let { HuilianEq.Caps(it, customEqParamTypes) }
     }
@@ -197,8 +216,13 @@ object Huilian {
         fun byte(cmd: Int) = payloads[cmd]?.firstOrNull()?.let { it.toInt() and 0xFF }
         fun bool(cmd: Int) = byte(cmd)?.let { it != 0 }
         val eq = payloads[0x90]?.takeIf { it.size >= 2 }
+        // C0 08 answers as one byte (3) on some builds, as text ("03") on others.
+        val productType = payloads[0x08]?.let { p ->
+            text(0x08)?.toIntOrNull() ?: p.firstOrNull()?.let { it.toInt() and 0xFF }
+        }
         return Settings(
             model = text(0x03), product = text(0x04), firmware = text(0x05),
+            productType = productType,
             battery = payloads[0x09]?.let { battery(it) },
             noiseMode = payloads[0x59]?.let { noiseMode(it) },
             popup = byte(0x50)?.let { it == 1 }, voiceWake = bool(0x52),

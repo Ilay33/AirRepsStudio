@@ -46,10 +46,12 @@ class IssueLinkTest {
         val link = IssueLink.unknownEarbuds(report(devices))
         assertTrue(link.shortened)
         assertTrue(link.url.length <= IssueLink.MAX_LENGTH)
-        assertTrue(link.body.contains("attach the saved file `FlyEQ-Diagnostics-no-RACE-"))
+        assertTrue(link.body.contains("attach the saved file `AirRepsStudio-Diagnostics-no-RACE-"))
         assertEquals(link.body, query(link)["body"])
         val first = Json.parseToJsonElement(jsonBlock(link.body)).jsonObject["unknownDevices"]!!.jsonObject["devices"]!!.jsonArray[0].jsonObject
-        assertEquals("Device 0", first["name"]!!.jsonPrimitive.content)
+        // Studio 2.1.4: the row kind goes in the report, never the device name.
+        assertFalse("name" in first)
+        assertEquals("other-name", first["rowKind"]!!.jsonPrimitive.content)
         assertTrue(first["services"]!!.jsonArray[0].jsonObject["characteristics"]!!.jsonArray.isEmpty())
     }
 

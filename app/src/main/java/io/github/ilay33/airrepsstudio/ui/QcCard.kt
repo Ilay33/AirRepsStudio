@@ -162,15 +162,13 @@ internal fun QcCard(model: AppModel, buds: BudsState, connectedName: String?) {
     }
 }
 
-/** One QC label/value line: value gets the width and shrinks so long
- *  firmware strings stay on a single line instead of wrapping mid-string. */
+/** One QC label/value line: same 13sp for every value, firmware included. */
 @Composable
 private fun QcRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(0.8f), color = StudioDesign.secondary, fontSize = 13.sp,
             maxLines = 1, softWrap = false)
-        Text(value, Modifier.weight(1.6f), color = StudioDesign.text,
-            fontSize = when { value.length > 24 -> 10.5.sp; value.length > 18 -> 11.5.sp; else -> 13.sp },
+        Text(value, Modifier.weight(1.6f), color = StudioDesign.text, fontSize = 13.sp,
             textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
 }

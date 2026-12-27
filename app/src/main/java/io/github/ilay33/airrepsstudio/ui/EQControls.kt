@@ -3,6 +3,9 @@ package io.github.ilay33.airrepsstudio.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +38,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -41,7 +50,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ilay33.airrepsstudio.race.AirohaPEQ
+import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.race.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.GraphicGain
 import io.github.ilay33.airrepsstudio.race.PEQBand
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -178,27 +189,56 @@ fun EQGraph(
     }
 }
 
-/** Ten upright sliders like a classic graphic EQ: fill from 0 dB, whole-dB steps with a haptic tick. */
+/**
+ * Ten upright sliders like a classic graphic EQ: fill from 0 dB, whole-dB steps with a haptic tick.
+ * A tap sets and selects the band; a double-tap (or tapping the value) types an exact gain in
+ * 0.1 dB steps, shown with one decimal.
+ */
 @Composable
-fun GraphicSliders(gains: List<Double>, onChange: (Int, Double) -> Unit, onFocus: (Int) -> Unit) {
+fun GraphicSliders(
+    gains: List<Double>,
+    onChange: (Int, Double) -> Unit,
+    onFocus: (Int) -> Unit,
+    selected: Int = -1,
+    onExact: (Int, Double) -> Unit = onChange,
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         GraphicEQ.labels.forEachIndexed { i, label ->
-            GainBar(gains.getOrNull(i) ?: 0.0, label, { onChange(i, it) }, { onFocus(i) }, Modifier.weight(1f))
+            GainBar(gains.getOrNull(i) ?: 0.0, label, i == selected, { onChange(i, it) }, { onExact(i, it) },
+                { onFocus(i) }, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onFocus: () -> Unit, modifier: Modifier) {
-        val haptics = LocalHapticFeedback.current
+private fun GainBar(
+    gain: Double,
+    label: String,
+    selected: Boolean,
+    onChange: (Double) -> Unit,
+    onExact: (Double) -> Unit,
+    onFocus: () -> Unit,
+    modifier: Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
     val latest by rememberUpdatedState(gain)
     val latestOnChange by rememberUpdatedState(onChange)
+    val latestOnExact by rememberUpdatedState(onExact)
     val latestOnFocus by rememberUpdatedState(onFocus)
     var active by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val g = gain.roundToInt()
-        Text(if (g == 0) "0" else "${if (g > 0) "+" else "−"}${abs(g)}", style = MaterialTheme.typography.labelMedium,
-            color = if (g == 0) StudioDesign.secondary else StudioDesign.text)
+        val exact = gain != gain.roundToInt().toDouble()
+        Text(
+            if (exact) GraphicGain.text(gain) else gain.roundToInt().let { g ->
+                if (g == 0) "0" else "${if (g > 0) "+" else "−"}${abs(g)}"
+            },
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) StudioDesign.accent else if (gain == 0.0) StudioDesign.secondary else StudioDesign.text,
+            modifier = Modifier.clickable { latestOnFocus(); typing = true }
+                .semantics { contentDescription = "$label Hz ${GraphicGain.text(gain)} dB" },
+        )
         Canvas(
             Modifier.width(36.dp).height(200.dp).semantics { contentDescription = "$label Hz" }.pointerInput(Unit) {
                 fun set(y: Float) {
@@ -214,12 +254,21 @@ private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onF
                     onDragCancel = { active = false },
                 ) { change, _ -> change.consume(); set(change.position.y) }
             }.pointerInput(Unit) {
-                detectTapGestures { latestOnFocus() }
+                // Tap sets the band where tapped and selects it; double-tap types the exact gain.
+                detectTapGestures(
+                    onTap = { latestOnFocus(); setFromTap(it.y, size.height.toFloat(), latest, latestOnChange, haptics) },
+                    onDoubleTap = { latestOnFocus(); typing = true },
+                )
             },
         ) {
             val trackW = 14.dp.toPx()
             val left = (size.width - trackW) / 2
             drawRoundRect(StudioDesign.glassFill, Offset(left, 0f), Size(trackW, size.height), CornerRadius(trackW / 2))
+            if (selected) {
+                drawRoundRect(StudioDesign.accent.copy(alpha = 0.35f), Offset(left - 3.dp.toPx(), 0f),
+                    Size(trackW + 6.dp.toPx(), size.height), CornerRadius((trackW + 6.dp.toPx()) / 2),
+                    style = Stroke(1.5.dp.toPx()))
+            }
             val zero = size.height / 2
             val y = zero - (gain / GraphicEQ.MAX).toFloat() * (size.height / 2)
             val top = minOf(zero, y); val bottom = max(zero, y)
@@ -229,6 +278,59 @@ private fun GainBar(gain: Double, label: String, onChange: (Double) -> Unit, onF
             val hw = (if (active) 30 else 26).dp.toPx(); val hh = (if (active) 8 else 6).dp.toPx()
             drawRoundRect(StudioDesign.accent, Offset(size.width / 2 - hw / 2, y - hh / 2), Size(hw, hh), CornerRadius(hh / 2))
         }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = StudioDesign.secondary, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall,
+            color = if (selected) StudioDesign.accent else StudioDesign.secondary, maxLines = 1)
+    }
+    if (typing) {
+        var text by remember { mutableStateOf(GraphicGain.text(gain)) }
+        val parsed = GraphicGain.parse(text)
+        fun apply() {
+            parsed?.let { latestOnExact(it); typing = false }
+        }
+        AlertDialog(
+            onDismissRequest = { typing = false },
+            title = { Text(stringResource(R.string.eq_exact_gain_title, label)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text(stringResource(R.string.eq_exact_gain_label)) },
+                        singleLine = true,
+                        isError = parsed == null,
+                        supportingText = {
+                            Text(stringResource(
+                                if (parsed == null) R.string.eq_exact_gain_invalid else R.string.eq_exact_gain_hint,
+                                GraphicGain.text(GraphicEQ.MIN), GraphicGain.text(GraphicEQ.MAX),
+                            ))
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { apply() }),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = ::apply, enabled = parsed != null) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { typing = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+private fun setFromTap(
+    y: Float,
+    height: Float,
+    current: Double,
+    onChange: (Double) -> Unit,
+    haptics: androidx.compose.ui.hapticfeedback.HapticFeedback,
+) {
+    if (height <= 0f) return
+    val v = ((0.5f - y / height) * 2 * GraphicEQ.MAX).roundToInt().toDouble()
+        .coerceIn(GraphicEQ.MIN, GraphicEQ.MAX)
+    if (v != current) {
+        onChange(v)
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
     }
 }

@@ -186,7 +186,7 @@ object ToneEQ {
     fun represents(bands: List<PEQBand>): Boolean = GraphicEQ.matches(bands) && bands(fit(bands)) == bands
 }
 
-/** Ten octave bands at fixed frequencies, gain in whole dB. */
+/** Ten octave bands at fixed frequencies; sliders step in whole dB, exact values in 0.1 dB. */
 object GraphicEQ {
     val frequencies = doubleArrayOf(32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
     val labels = listOf("32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
@@ -196,13 +196,14 @@ object GraphicEQ {
     const val MIN = -12.0
     const val MAX = 12.0
 
-    /** Ten bands from the given gains (missing ones are 0 dB). */
+    /** Ten bands from the given gains (missing ones are 0 dB), snapped to 0.1 dB exact steps. */
     fun bands(gains: List<Double>): List<PEQBand> =
-        frequencies.mapIndexed { i, f -> PEQBand(f, (gains.getOrNull(i) ?: 0.0).coerceIn(MIN, MAX), Q) }
+        frequencies.mapIndexed { i, f -> PEQBand(f, GraphicGain.exact(gains.getOrNull(i) ?: 0.0), Q) }
 
     fun matches(bands: List<PEQBand>): Boolean =
         bands.size == frequencies.size && bands.zip(frequencies.toList()).all { (b, f) ->
-            b.isPlainPeaking && b.frequency == f && b.q == Q && b.gain in MIN..MAX && b.gain == b.gain.whole()
+            // Whole dB from the sliders, or an exact 0.1 dB value typed / described: both stay graphic.
+            b.isPlainPeaking && b.frequency == f && b.q == Q && b.gain in MIN..MAX && b.gain == GraphicGain.exact(b.gain)
         }
 
     /**

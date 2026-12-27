@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Earbuds
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
@@ -122,7 +123,8 @@ fun EQPreset.icon(): ImageVector = when (this) {
 @Composable
 fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Unit, onEdit: (String) -> Unit, onNew: (String) -> Unit,
                     onShare: (String) -> Unit, onScan: () -> Unit,
-                    onFindSound: () -> Unit, onGallery: () -> Unit, onSoundCheck: () -> Unit) {
+                    onFindSound: () -> Unit, onGallery: () -> Unit, onSoundCheck: () -> Unit,
+                    onHearing: (adjust: Boolean) -> Unit) {
     val buds by model.buds.collectAsStateWithLifecycle()
     // "New EQ" with the list full: pick an EQ to delete first.
     val makeRoom = rememberMakeRoom(model)
@@ -315,17 +317,31 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                         }
                     }
                 }
+                // Experimental Max V3 TB slot save / Bass Fix; the panel hides itself unless its gate is met
+                // (or a backup is waiting to be restored).
+                item(key = "max-slot") { MaxHeadphoneExperimentalPanel(model) }
+                // Find my sound + hearing straight under it, one item so the list's
+                // 12.dp item spacing doesn't add a big gap between the buttons.
                 item(key = "find") {
                     val usable = model.canUseHearing(buds)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.FilledTonalButton(onClick = onFindSound, enabled = usable) {
-                            Icon(Icons.Rounded.LibraryMusic, null)
-                            Text(stringResource(R.string.sound_finder_title), Modifier.padding(start = 8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.FilledTonalButton(
+                                onClick = onFindSound, enabled = usable, modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Icon(Icons.Rounded.LibraryMusic, null, Modifier.size(20.dp))
+                                Text(stringResource(R.string.sound_finder_title), Modifier.padding(start = 8.dp), maxLines = 1, softWrap = false)
+                            }
+                            androidx.compose.material3.FilledTonalButton(
+                                onClick = onSoundCheck, modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Icon(Icons.Rounded.GraphicEq, null, Modifier.size(20.dp))
+                                Text("Sound Check", Modifier.padding(start = 8.dp), maxLines = 1, softWrap = false)
+                            }
                         }
-                        androidx.compose.material3.FilledTonalButton(onClick = onSoundCheck) {
-                            Icon(Icons.Rounded.GraphicEq, null)
-                            Text("Sound Check", Modifier.padding(start = 8.dp))
-                        }
+                        HearingSection(model, buds, onHearing)
                     }
                 }
                 item(key = "gallery") {
@@ -388,7 +404,8 @@ private fun SlotRow(model: AppModel, entry: AppModel.SlotEntry, buds: BudsState,
     }
     Box {
         PresetRow(
-            title = title, icon = Icons.Rounded.Earbuds,
+            title = title,
+            icon = if (model.isHeadphones()) Icons.Rounded.Headphones else Icons.Rounded.Earbuds,
             curve = db, selected = selected, pending = pending, enabled = canUse,
             onClick = { model.playSlot(entry.slot.index) }, onLongClick = { menu = true },
             extra = {
@@ -594,10 +611,13 @@ private fun BudsButton(model: AppModel, eq: CustomEQ, buds: BudsState) {
     val state = model.budsState(eq, buds)
     val tooltip = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
+    val headphones = model.isHeadphones()
     val text = when (state) {
-        is AppModel.BudsSlotState.Saved -> stringResource(R.string.buds_saved, state.slot + 1)
-        is AppModel.BudsSlotState.Outdated -> stringResource(R.string.buds_outdated)
-        else -> stringResource(R.string.buds_write_hint)
+        is AppModel.BudsSlotState.Saved -> stringResource(
+            if (headphones) R.string.headphones_saved else R.string.buds_saved, state.slot + 1)
+        is AppModel.BudsSlotState.Outdated -> stringResource(
+            if (headphones) R.string.headphones_outdated else R.string.buds_outdated)
+        else -> stringResource(if (headphones) R.string.headphones_write_hint else R.string.buds_write_hint)
     }
     when (state) {
         AppModel.BudsSlotState.Unknown -> Unit
@@ -615,7 +635,8 @@ private fun BudsButton(model: AppModel, eq: CustomEQ, buds: BudsState) {
             ) {
                 Icon(
                     when (state) {
-                        is AppModel.BudsSlotState.Saved -> Icons.Rounded.Earbuds
+                        is AppModel.BudsSlotState.Saved ->
+                            if (headphones) Icons.Rounded.Headphones else Icons.Rounded.Earbuds
                         is AppModel.BudsSlotState.Outdated -> Icons.Rounded.Sync
                         else -> Icons.Rounded.Download
                     },
@@ -630,9 +651,12 @@ private fun BudsButton(model: AppModel, eq: CustomEQ, buds: BudsState) {
 /** Menu entry matching the buds icon (null when there is nothing to write). */
 @Composable
 private fun budsMenuAction(model: AppModel, eq: CustomEQ, buds: BudsState): MenuAction? {
+    val headphones = model.isHeadphones()
     val (label, icon) = when (model.budsState(eq, buds)) {
-        AppModel.BudsSlotState.AppOnly -> R.string.buds_write to Icons.Rounded.Download
-        is AppModel.BudsSlotState.Outdated -> R.string.buds_update to Icons.Rounded.Sync
+        AppModel.BudsSlotState.AppOnly ->
+            (if (headphones) R.string.headphones_write else R.string.buds_write) to Icons.Rounded.Download
+        is AppModel.BudsSlotState.Outdated ->
+            (if (headphones) R.string.headphones_update else R.string.buds_update) to Icons.Rounded.Sync
         else -> return null
     }
     return MenuAction(stringResource(label), icon, enabled = model.canUseSlots(buds)) { model.writeToBuds(eq.id) }

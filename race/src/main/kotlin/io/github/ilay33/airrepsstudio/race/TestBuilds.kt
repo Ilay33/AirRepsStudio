@@ -14,14 +14,20 @@ object TestBuilds {
     const val SETTING_ID = 33
 
     const val NOD_FIRMWARE = "V310.1.705.59.ULTRA.v1.8T8"
+    const val NOD_SAVE_FIRMWARE = "V310.1.705.59.ULTRA.v1.9T1"
     const val TWO_DEVICES_FIRMWARE = "V310.1.705.59.ULTRA.v1.8T10"
 
-    private val NOD_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.8T8$""", RegexOption.IGNORE_CASE)
+    private val NOD_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.(8T8|9T1)$""", RegexOption.IGNORE_CASE)
+    private val NOD_SAVE_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.9T1$""", RegexOption.IGNORE_CASE)
     private val TWO_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.8T10$""", RegexOption.IGNORE_CASE)
 
-    /** Exactly ULTRA v1.8T8 (nod correction), nothing else. */
+    /** Exactly ULTRA v1.8T8 or v1.9T1 (nod correction), nothing else. */
     fun isNodFirmware(firmware: String?): Boolean =
         firmware != null && NOD_RE.matches(firmware.trim())
+
+    /** Exactly ULTRA v1.9T1, the only build that can save the correction. */
+    fun savesNods(firmware: String?): Boolean =
+        firmware != null && NOD_SAVE_RE.matches(firmware.trim())
 
     /** Exactly ULTRA v1.8T10 (two-devices measurement), nothing else. */
     fun isTwoDevicesFirmware(firmware: String?): Boolean =
@@ -29,12 +35,24 @@ object TestBuilds {
 }
 
 /**
- * Head-gesture (nod) correction, ULTRA v1.8T8 only. Angles in degrees by
- * the line on the wearer's own clock: 12:30 to 6:30 is +15. Everything is
- * kept in RAM on the buds: in the case, or switched off, it is gone.
+ * Head-gesture (nod) correction, ULTRA v1.8T8 and v1.9T1. Angles in
+ * degrees by the line on the wearer's own clock: 12:30 to 6:30 is +15.
+ * On v1.8T8 everything is kept in RAM: in the case, or switched off, it
+ * is gone. v1.9T1 can also save it in both earbuds ([SAVE]); then only a
+ * firmware update resets it. Everything is off until set.
  */
 object NodCorrection {
     data class Setting(val upright: Boolean, val left: Int, val right: Int)
+
+    /** What one earbud has saved (v1.9T1 report only). */
+    data class Saved(
+        /** There is a saved correction. */
+        val any: Boolean,
+        /** What it uses is what it has saved, which may be nothing. */
+        val same: Boolean,
+        /** The last time it was told to save, it couldn't. */
+        val failed: Boolean,
+    )
 
     data class Report(
         /** The main earbud: it answers, and sends head movement to the phone. */
@@ -46,6 +64,10 @@ object NodCorrection {
         val settled: Boolean,
         /** Movements this earbud changed since the last command of any kind. */
         val changed: Int,
+        /** Null on v1.8T8, which can't save. */
+        val savedOwn: Saved? = null,
+        /** Null while the other earbud has not said anything yet. */
+        val savedOther: Saved? = null,
     ) {
         val setting: Setting get() = Setting(upright, left, right)
     }
@@ -56,13 +78,17 @@ object NodCorrection {
 
     /** Changes nothing, only answers (and re-shares values with the other bud). */
     const val ASK = 0xC0
+    /** Both earbuds save what is in use (v1.9T1 only). */
+    const val SAVE = 0xC1
+    /** Everything off in both earbuds, and nothing saved any more (v1.9T1 only). */
+    const val CLEAR = 0xC2
     const val UPRIGHT_ON = 0x81
     const val UPRIGHT_OFF = 0x80
     private const val RIGHT_ZERO = 0x4C
     private const val LEFT_ZERO = 0x6C
     private const val SETTLED_AT = 8
 
-    /** Every setting-33 value this build knows; the guard allowlists exactly these. */
+    /** Every setting-33 value both nod builds know. */
     val VALUES: Set<Int> = buildSet {
         add(ASK); add(UPRIGHT_ON); add(UPRIGHT_OFF)
         for (deg in -MAX_DEGREES..MAX_DEGREES step STEP_DEGREES) {
@@ -70,6 +96,12 @@ object NodCorrection {
             add(LEFT_ZERO + deg / STEP_DEGREES)
         }
     }
+
+    /** Save/clear, v1.9T1 only; the guard refuses them on v1.8T8 too. */
+    val SAVE_VALUES: Set<Int> = setOf(SAVE, CLEAR)
+
+    /** Every nod value; the guard allowlists exactly these. */
+    val ALL_VALUES: Set<Int> = VALUES + SAVE_VALUES
 
     fun isValidAngle(degrees: Int): Boolean =
         degrees in -MAX_DEGREES..MAX_DEGREES && degrees % STEP_DEGREES == 0
@@ -100,7 +132,15 @@ object NodCorrection {
 
     fun isOff(s: Setting): Boolean = !s.upright && s.left == 0 && s.right == 0
 
-    /** `0D 43 01 <side> <formula> <right> <left> <calm> <changed u16 LE>`, or null. */
+    private fun saved(byte: Int): Saved = Saved(
+        any = byte and 0x01 != 0,
+        same = byte and 0x02 != 0,
+        failed = byte and 0x80 != 0,
+    )
+
+    /** `0D 43 01 <side> <formula> <right> <left> <calm> <changed u16 LE>`,
+     * or null. v1.9T1 adds `<saved here> <saved in the other earbud>`,
+     * where `FF` means nobody knows the other one yet. */
     fun parseReport(payload: ByteArray): Report? {
         if (payload.size < 10) return null
         if (payload.u8(0) != 0x0D || payload.u8(1) != 0x43 || payload.u8(2) != 0x01) return null
@@ -111,6 +151,9 @@ object NodCorrection {
             left = payload[6].toInt(),
             settled = payload.u8(7) >= SETTLED_AT,
             changed = payload.u16(8),
+            savedOwn = if (payload.size < 12) null else saved(payload.u8(10)),
+            savedOther = if (payload.size < 12 || payload.u8(11) == 0xFF) null
+                else saved(payload.u8(11)),
         )
     }
 }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -227,7 +228,9 @@ class BudsSession(
 
     /** One test-build command at a time, or one would take the other's report. */
     private val testCommandLock = Mutex()
-    private var pendingNodReport: CompletableDeferred<NodCorrection.Report>? = null
+    // A channel, not a deferred: on v1.9T1 a second report can follow
+    // once the other earbud has had its say (saved state unknown first).
+    private var pendingNodReports: Channel<NodCorrection.Report>? = null
     private var pendingTwoDevicesLine: CompletableDeferred<TwoDevices.Line>? = null
 
     private val _twoDevicesLog = MutableStateFlow<List<TwoDevices.Line>>(emptyList())
@@ -261,7 +264,16 @@ class BudsSession(
                 ?: throw TransportException("read-only protocol channel unavailable")
             provider.openReadOnlyChannel(address, Huilian.SPP_UUID).use { channel ->
                 Huilian.allProbeReads.map { (cmd, label) ->
-                    val (raw, payload) = huilianExchange(channel, Huilian.readFrame(cmd), cmd)
+                    var (raw, payload) = huilianExchange(channel, Huilian.readFrame(cmd), cmd)
+                    // Studio 2.1.4: ask a second time before giving up. The model
+                    // read is the identification ask; a silent first answer is not
+                    // yet a verdict on these earbuds, so it is asked once more on
+                    // the same channel. Other reads keep their single ask.
+                    if (cmd == 0x03 && payload == null) {
+                        val (rawAgain, payloadAgain) =
+                            huilianExchange(channel, Huilian.readFrame(cmd), cmd)
+                        if (payloadAgain != null) { raw = rawAgain; payload = payloadAgain }
+                    }
                     HuilianProbeAnswer(cmd, label, raw, payload)
                 }
             }
@@ -275,18 +287,28 @@ class BudsSession(
 
     /** StarFun auth (Studio handshakeAndRead steps 1-2). Throws before any write on mismatch. */
     private suspend fun huilianHandshake(channel: ReadOnlyProtocolChannel) {
-        val hs = Huilian.handshake { huilianRandomAscii(it) }
-        if (!Huilian.WriteGuard.check(hs.first) || !Huilian.WriteGuard.check(hs.second)) {
-            throw BudsError.Blocked("Huilian handshake allowlist")
+        // Studio 2.1.4: a silent first ask is asked once more (fresh handshake)
+        // before giving up, and the earbuds are not blamed for it. A wrong or
+        // unverifiable answer is never retried.
+        for (attempt in 0..1) {
+            val hs = Huilian.handshake { huilianRandomAscii(it) }
+            if (!Huilian.WriteGuard.check(hs.first) || !Huilian.WriteGuard.check(hs.second)) {
+                throw BudsError.Blocked("Huilian handshake allowlist")
+            }
+            val firstReply = huilianExchangeFrame(channel, hs.first, 0x01)
+            if (firstReply == null) {
+                if (attempt == 0) continue
+                throw BudsError.Blocked(
+                    "No answer from the earbuds after asking twice. Nothing was modified.")
+            }
+            if (!hs.firstOk(firstReply)) {
+                throw BudsError.Blocked("Device did not answer the Huilian StarFun handshake. Nothing was modified.")
+            }
+            val secondReply = huilianExchangeFrame(channel, hs.second, 0x02)
+                ?: throw BudsError.Blocked("Huilian verification: no answer. Nothing was modified.")
+            if (!hs.verify(secondReply)) throw BudsError.Blocked("Huilian LFSR verification mismatch. Nothing was modified.")
+            return
         }
-        val firstReply = huilianExchangeFrame(channel, hs.first, 0x01)
-            ?: throw BudsError.Blocked("Huilian handshake: no answer. Nothing was modified.")
-        if (!hs.firstOk(firstReply)) {
-            throw BudsError.Blocked("Device did not answer the Huilian StarFun handshake. Nothing was modified.")
-        }
-        val secondReply = huilianExchangeFrame(channel, hs.second, 0x02)
-            ?: throw BudsError.Blocked("Huilian verification: no answer. Nothing was modified.")
-        if (!hs.verify(secondReply)) throw BudsError.Blocked("Huilian LFSR verification mismatch. Nothing was modified.")
     }
 
     /** Sends one guarded Huilian frame; returns raw bytes + reply payload (null = no complete reply). */
@@ -454,11 +476,29 @@ class BudsSession(
     suspend fun probeHr(serviceUuids: List<String>?): HrProbeResult = requestLock.withLock {
         val chipName = _state.value.chip?.name
         if (!HR.mightBeHR(chipName, serviceUuids)) throw BudsError.Blocked("HR chip/SPP eligibility not confirmed")
+        probeHrLocked()
+    }
+
+    /**
+     * Studio 2.1.4 auto-fallback: the TigerBuilder channel is listed but the
+     * earbuds never answered on it ([BudsState.isSilent]), so the other (SPP)
+     * channel is tried by itself. Read-only, same allowlist as [probeHr];
+     * eligibility is re-checked here, not only by the caller.
+     */
+    suspend fun probeHrOtherChannel(serviceUuids: List<String>?): HrProbeResult = requestLock.withLock {
+        val s = _state.value
+        if (!HR.shouldAutoTryOtherChannel(s.chip?.name, serviceUuids, s.isSilent)) {
+            throw BudsError.Blocked("HR other-channel eligibility not confirmed")
+        }
+        probeHrLocked()
+    }
+
+    private suspend fun probeHrLocked(): HrProbeResult {
         val provider = transport as? ReadOnlyProtocolChannelProvider
             ?: throw TransportException("read-only protocol channel unavailable")
         val address = provider.activeAddress
             ?: throw TransportException("connected device address unavailable")
-        provider.openReadOnlyChannel(address, HR.SPP_UUID).use { channel ->
+        return provider.openReadOnlyChannel(address, HR.SPP_UUID).use { channel ->
             val raw = StringBuilder()
             for (cmd in HRControls.probeReads) {
                 val frame = HRControls.readFrame(cmd)
@@ -489,7 +529,12 @@ class BudsSession(
         confirmation: ExperimentalConfirmation?, specs: List<HRControls.WriteSpec>,
     ): Map<String, String> = requestLock.withLock {
         val chipName = _state.value.chip?.name
-        if (!HR.mightBeHR(chipName, serviceUuids)) throw BudsError.Blocked("HR chip/SPP eligibility not confirmed")
+        // Also the 2.1.4 other-channel case: TigerBuilder listed but silent,
+        // HR found on SPP. Identity is still re-probed and confirmed below.
+        if (!HR.mightBeHR(chipName, serviceUuids) &&
+            !HR.shouldAutoTryOtherChannel(chipName, serviceUuids, _state.value.isSilent)) {
+            throw BudsError.Blocked("HR chip/SPP eligibility not confirmed")
+        }
         if (specs.isEmpty() || specs.any { !HRControls.WriteGuard.check(it.frame) }) {
             throw BudsError.Blocked("HR write allowlist")
         }
@@ -941,7 +986,7 @@ class BudsSession(
         return DspControls.parseA2dp(back) ?: throw BudsError.Rejected
     }
 
-    // ---- Test builds (setting 33): nod correction v1.8T8, two devices v1.8T10.
+    // ---- Test builds (setting 33): nod v1.8T8/v1.9T1, two devices v1.8T10.
     // On every other firmware setting 33 is Conversation Awareness, so the
     // exact firmware is checked before any test frame is built, and the
     // guard re-checks it with firmware context on send.
@@ -954,7 +999,7 @@ class BudsSession(
         if (!ok) throw BudsError.Blocked(
             "Refusing a ${if (nod) "nod" else "two-devices"} command on firmware " +
                 "${firmware ?: "unknown"}: only " +
-                "${if (nod) TestBuilds.NOD_FIRMWARE else TestBuilds.TWO_DEVICES_FIRMWARE} " +
+                "${if (nod) TestBuilds.NOD_FIRMWARE + " / " + TestBuilds.NOD_SAVE_FIRMWARE else TestBuilds.TWO_DEVICES_FIRMWARE} " + 
                 "knows it. Nothing was sent.")
     }
 
@@ -967,17 +1012,24 @@ class BudsSession(
     }
 
     private suspend fun nodCommand(code: Int): NodCorrection.Report {
-        require(code in NodCorrection.VALUES) { "No such nod command: $code" }
+        require(code in NodCorrection.ALL_VALUES) { "No such nod command: $code" }
         return testCommandLock.withLock {
-            val pending = CompletableDeferred<NodCorrection.Report>()
-            pendingNodReport = pending
+            val pending = Channel<NodCorrection.Report>(Channel.UNLIMITED)
+            pendingNodReports = pending
             try {
                 sendTestSetting(code)
-                withTimeoutOrNull(500) { pending.await() }
+                val first = withTimeoutOrNull(500) { pending.receive() }
                     ?: throw BudsError.VerificationFailed(
                         "The earbuds took the nod command but sent no report")
+                // v1.9T1, ask/save/clear: the same report comes once more
+                // when the other earbud has had its say, if it was unknown.
+                if (code >= NodCorrection.ASK && first.savedOwn != null &&
+                    first.savedOther == null) {
+                    withTimeoutOrNull(700) { pending.receive() } ?: first
+                } else first
             } finally {
-                if (pendingNodReport === pending) pendingNodReport = null
+                if (pendingNodReports === pending) pendingNodReports = null
+                pending.close()
             }
         }
     }
@@ -998,14 +1050,14 @@ class BudsSession(
         }
     }
 
-    /** Current nod correction (v1.8T8 only); asking changes nothing. */
+    /** Current nod correction (v1.8T8/v1.9T1); asking changes nothing. */
     suspend fun nodState(): NodCorrection.Report {
         checkTestBuild(nod = true)
         return nodCommand(NodCorrection.ASK)
     }
 
     /**
-     * Set nod correction parts (v1.8T8 only, RAM-only on the buds).
+     * Set nod correction parts (v1.8T8/v1.9T1; saved only via [saveNod]).
      * Null parts are left as they are; no parts at all just asks.
      * Angles: -60..60 degrees in 5-degree steps.
      */
@@ -1022,6 +1074,26 @@ class BudsSession(
         var report: NodCorrection.Report? = null
         for (code in commands) report = nodCommand(code)
         return report!!
+    }
+
+    private suspend fun checkNodSave() {
+        checkWritable()
+        val firmware = _state.value.chip?.firmware
+        if (!TestBuilds.savesNods(firmware)) throw BudsError.Blocked(
+            "Refusing a nod save on firmware ${firmware ?: "unknown"}: only " +
+                "${TestBuilds.NOD_SAVE_FIRMWARE} knows it. Nothing was sent.")
+    }
+
+    /** Both earbuds save the nod correction in use (v1.9T1 only). */
+    suspend fun saveNod(): NodCorrection.Report {
+        checkNodSave()
+        return nodCommand(NodCorrection.SAVE)
+    }
+
+    /** Everything off in both earbuds, nothing saved (v1.9T1 only). */
+    suspend fun clearNod(): NodCorrection.Report {
+        checkNodSave()
+        return nodCommand(NodCorrection.CLEAR)
     }
 
     /** Ask for one two-devices line (v1.8T10 only); changes nothing. */
@@ -1254,26 +1326,44 @@ class BudsSession(
     }
 
     /** What the save trial changed, so it can be undone. */
-    data class OldLayoutTrial(val groupList: ByteArray, val coef: ByteArray, val previousGroup: Int?, val group: Int)
+    data class OldLayoutTrial(
+        val groupList: ByteArray, val coef: ByteArray, val previousGroup: Int?, val group: Int,
+        /** 0-based slot the trial writes (slot 1 by default; slot 2 = index 1). */
+        val slot: Int = 0,
+    )
 
     /**
      * Function test on the Max V3 TB, first half: checks and backs up (reads only). Only when `0xF233` points to
-     * `0xF234`, slot 1 is empty and not in the list yet. Keep the result to undo the trial even if saving fails.
+     * `0xF234`, the slot is empty and not in the list yet. Keep the result to undo the trial even if saving fails.
      * Mirror of RaceKit's `prepareOldLayoutTrial`.
      */
-    suspend fun prepareOldLayoutTrial(): OldLayoutTrial {
+    suspend fun prepareOldLayoutTrial(slot: Int = 0): OldLayoutTrial {
         checkWritable()
+        if (slot !in OldLayoutSlots.MAX_SAVE_SLOTS) throw BudsError.Rejected
         val s = _state.value
         if (s.chip?.isVerified == true || s.settings?.hasFullFlyccLayout == true || !s.allowsCustomEQ) throw BudsError.Rejected
+        checkOldLayoutPath()
+        val list = readNVKey(OldLayoutSlots.GROUP_LIST)
+        val added = OldLayoutSlots.groupList(list, slot)
+            ?: throw BudsError.VerificationFailed("EQ group list unreadable or already holds slot ${slot + 1}")
+        val coef = readNVKey(OldLayoutSlots.coefKey(slot))
+        if (!coef.contentEquals(OldLayoutSlots.EMPTY)) {
+            throw BudsError.VerificationFailed("Custom slot ${slot + 1} is not empty")
+        }
+        return OldLayoutTrial(list, coef, readEQSelection(), added.second, slot)
+    }
+
+    /** The old layout is only ever touched when the A2DP audio path `0xF233` really points at the group list `0xF234`. */
+    private suspend fun checkOldLayoutPath() {
         if (StockCurve.oldLayoutGroupList(readNVKey(StockCurve.OLD_AUDIO_PATH_KEY)) != OldLayoutSlots.GROUP_LIST) {
             throw BudsError.VerificationFailed("EQ audio path is not 0xF234")
         }
-        val list = readNVKey(OldLayoutSlots.GROUP_LIST)
-        val added = OldLayoutSlots.groupList(list, 0)
-            ?: throw BudsError.VerificationFailed("EQ group list unreadable or already holds slot 1")
-        val coef = readNVKey(OldLayoutSlots.coefKey(0))
-        if (!coef.contentEquals(OldLayoutSlots.EMPTY)) throw BudsError.VerificationFailed("Custom slot 1 is not empty")
-        return OldLayoutTrial(list, coef, readEQSelection(), added.second)
+    }
+
+    /** NVKEY prepare + group apply (`00 <key>`) for one old-layout coefficient key (headphones: no relay). */
+    private suspend fun applyOldLayoutKey(key: Int) {
+        expect(response(RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_PREPARE, bytesOf(6, 0))), bytesOf(1))
+        expect(response(RaceFrame.encode(RaceType.COMMAND, RaceID.PEQ_GROUP_APPLY, bytesOf(0) + le16(key))), bytesOf(0))
     }
 
     /**
@@ -1284,19 +1374,21 @@ class BudsSession(
     suspend fun oldLayoutTrialSave(trial: OldLayoutTrial, bands: List<PEQBand>, masterGain: Double) {
         checkWritable()
         AirohaPEQ.validate(bands)
-        val key = OldLayoutSlots.coefKey(0)
-        val added = OldLayoutSlots.groupList(trial.groupList, 0)
+        if (trial.slot !in OldLayoutSlots.MAX_SAVE_SLOTS) throw BudsError.Rejected
+        val key = OldLayoutSlots.coefKey(trial.slot)
+        val added = OldLayoutSlots.groupList(trial.groupList, trial.slot)
         if (added == null || added.second != trial.group || !readNVKey(OldLayoutSlots.GROUP_LIST).contentEquals(trial.groupList) ||
             !readNVKey(key).contentEquals(trial.coef)) {
-            throw BudsError.VerificationFailed("Earbuds changed since the backup")
+            throw BudsError.VerificationFailed("Headphones changed since the backup")
         }
         val data = withContext(Dispatchers.Default) { OldLayoutSlots.coefficientData(bands, masterGain) }
         writeNVKey(key, data, null)
-        if (!readNVKey(key).contentEquals(data)) throw BudsError.VerificationFailed("NVKEY 0xF27C not applied")
+        if (!readNVKey(key).contentEquals(data)) {
+            throw BudsError.VerificationFailed("NVKEY 0x%04X not applied".format(key))
+        }
         writeNVKey(OldLayoutSlots.GROUP_LIST, added.first, null)
         if (!readNVKey(OldLayoutSlots.GROUP_LIST).contentEquals(added.first)) throw BudsError.VerificationFailed("NVKEY 0xF234 not applied")
-        expect(response(RaceFrame.encode(RaceType.COMMAND, RaceID.NVKEY_PREPARE, bytesOf(6, 0))), bytesOf(1))
-        expect(response(RaceFrame.encode(RaceType.COMMAND, RaceID.PEQ_GROUP_APPLY, bytesOf(0) + le16(key))), bytesOf(0))
+        applyOldLayoutKey(key)
         selectEQ(added.second)
         _state.update { it.copy(customEQ = null) }
     }
@@ -1314,15 +1406,182 @@ class BudsSession(
         if (_state.value.chip == null) throw BudsError.NotConnected
         val count = _state.value.settings?.eqPresetCount ?: 0
         selectEQ(trial.previousGroup?.takeIf { it in 1..count } ?: 1)
-        val key = OldLayoutSlots.coefKey(0)
+        val key = OldLayoutSlots.coefKey(trial.slot)
         if (!readNVKey(OldLayoutSlots.GROUP_LIST).contentEquals(trial.groupList)) {
             writeNVKey(OldLayoutSlots.GROUP_LIST, trial.groupList, null)
             if (!readNVKey(OldLayoutSlots.GROUP_LIST).contentEquals(trial.groupList)) throw BudsError.VerificationFailed("NVKEY 0xF234 not restored")
         }
         if (!readNVKey(key).contentEquals(trial.coef)) {
             writeNVKey(key, trial.coef, null)
-            if (!readNVKey(key).contentEquals(trial.coef)) throw BudsError.VerificationFailed("NVKEY 0xF27C not restored")
+            if (!readNVKey(key).contentEquals(trial.coef)) {
+                throw BudsError.VerificationFailed("NVKEY 0x%04X not restored".format(key))
+            }
         }
+    }
+
+    // ---- Experimental Max V3 TB slot save / Bass Fix (old layout, slots 1–2 only)
+    //
+    // Safety-first and deliberately narrow: this never ungates general slot writes on unverified chips
+    // ([checkSlotsWritable]/[saveSlot] stay verified-only). A save runs only when the app picked the Max V3 TB
+    // model (its live EQ unlocked, [BudsState.liveEQUnlocked]), the chip is the old layout (not verified, not the
+    // full Flycc layout), `0xF233` points at `0xF234`, and the user explicitly confirmed for this exact identity
+    // ([ExperimentalGate], family MAX). The exact group list, slot coefficients and previous selection are backed
+    // up before any write, every write is read back, and a failure after the first write restores the backup.
+    // Headphones are one unit, so nothing is relayed to a partner; both cups share the one stored curve.
+
+    private suspend fun checkMaxSlotGate(slot: Int, confirmation: ExperimentalConfirmation?, identity: String?) {
+        if (slot !in OldLayoutSlots.MAX_SAVE_SLOTS) {
+            throw BudsError.Blocked("Max save is only for slots 1 and 2")
+        }
+        checkWritable()
+        val s = _state.value
+        if (s.chip?.isVerified == true || s.settings?.hasFullFlyccLayout == true ||
+            !s.liveEQUnlocked || !s.allowsCustomEQ
+        ) {
+            throw BudsError.Blocked("Max slot save needs the picked Max V3 TB model with its live EQ unlocked")
+        }
+        ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.MAX, identity)
+    }
+
+    /**
+     * Reads and backs up everything a Max slot save would change (reads only). Refuses a malformed group list,
+     * malformed slot coefficients (they could not be written back exactly), a full list, or a selection outside
+     * the list. An occupied slot is fine: its exact bytes are the backup. Persist the result before saving.
+     */
+    suspend fun prepareMaxSlotSave(
+        slot: Int,
+        confirmation: ExperimentalConfirmation?,
+        identity: String?,
+    ): OldLayoutSlots.Backup {
+        checkMaxSlotGate(slot, confirmation, identity)
+        checkOldLayoutPath()
+        val list = readNVKey(OldLayoutSlots.GROUP_LIST)
+        if (!OldLayoutSlots.isWellFormedGroupList(list)) {
+            throw BudsError.VerificationFailed("EQ group list is malformed — nothing was changed")
+        }
+        val after = OldLayoutSlots.groupListForSave(list, slot)
+            ?: throw BudsError.VerificationFailed("EQ group list is full — nothing was changed")
+        val coef = readNVKey(OldLayoutSlots.coefKey(slot))
+        if (!OldLayoutSlots.isRestorableCoef(coef)) {
+            throw BudsError.VerificationFailed(
+                "Slot ${slot + 1} holds coefficients that cannot be backed up exactly — nothing was changed")
+        }
+        val backup = OldLayoutSlots.Backup(
+            slot = slot, identity = identity!!, groupList = list, coef = coef,
+            previousGroup = readEQSelection(), group = after.second, groupListAfter = after.first,
+        )
+        backup.refusal()?.let { throw BudsError.VerificationFailed("$it — nothing was changed") }
+        return backup
+    }
+
+    /**
+     * Saves [bands] to the backed-up Max slot and selects it, verifying every write by read-back. The headphones
+     * must still hold exactly the backup; on any failure after the first write the backup is restored (exact
+     * bytes and selection) before the error is reported. Returns the backup with the written bytes recorded.
+     */
+    suspend fun saveMaxSlot(
+        backup: OldLayoutSlots.Backup,
+        bands: List<PEQBand>,
+        masterGain: Double,
+        confirmation: ExperimentalConfirmation?,
+    ): OldLayoutSlots.Backup {
+        checkMaxSlotGate(backup.slot, confirmation, backup.identity)
+        AirohaPEQ.validate(bands)
+        backup.refusal()?.let { throw BudsError.Blocked(it) }
+        checkOldLayoutPath()
+        val key = OldLayoutSlots.coefKey(backup.slot)
+        if (!readNVKey(OldLayoutSlots.GROUP_LIST).contentEquals(backup.groupList) ||
+            !readNVKey(key).contentEquals(backup.coef)
+        ) {
+            throw BudsError.VerificationFailed("Headphones changed since the backup — nothing was changed")
+        }
+        val data = withContext(compute) { OldLayoutSlots.coefficientData(bands, masterGain) }
+        val written = backup.withWrittenCoef(data)
+        var wrote = false
+        try {
+            writeNVKey(key, data, null); wrote = true
+            if (!readNVKey(key).contentEquals(data)) {
+                throw BudsError.VerificationFailed("NVKEY 0x%04X not applied".format(key))
+            }
+            if (!backup.groupListAfter.contentEquals(backup.groupList)) {
+                writeNVKey(OldLayoutSlots.GROUP_LIST, backup.groupListAfter, null)
+                if (!readNVKey(OldLayoutSlots.GROUP_LIST).contentEquals(backup.groupListAfter)) {
+                    throw BudsError.VerificationFailed("NVKEY 0xF234 not applied")
+                }
+            }
+            applyOldLayoutKey(key)
+            selectEQ(backup.group)
+        } catch (e: Exception) {
+            if (wrote) {
+                val restored = withContext(NonCancellable) {
+                    runCatching { restoreMaxSlotLocked(written) }.isSuccess
+                }
+                if (e is CancellationException) throw e
+                throw BudsError.VerificationFailed(
+                    "${e.message ?: "Max slot save failed"}; " +
+                        if (restored) "the exact backup was restored"
+                        else "RESTORE FAILED — use Restore backup before retrying")
+            }
+            throw e
+        }
+        _state.update { it.copy(customEQ = null) }
+        return written
+    }
+
+    /**
+     * Restores a Max slot backup exactly (group list, coefficient bytes, previous selection), each read back.
+     * Refuses when the headphones hold anything other than the backup or the save's bytes. Like the trial undo
+     * this does not ask [checkWritable]/the picked model — a backup must stay restorable — but the profile gate,
+     * the explicit confirmation for the backup's identity, and the `0xF233` → `0xF234` path all still apply.
+     */
+    suspend fun restoreMaxSlot(backup: OldLayoutSlots.Backup, confirmation: ExperimentalConfirmation?) {
+        if (!writesAllowed()) throw BudsError.Blocked("earbuds not recognised yet")
+        ensureChip()
+        val s = _state.value
+        if (s.chip == null) throw BudsError.NotConnected
+        if (s.chip.isVerified || s.settings?.hasFullFlyccLayout == true) {
+            throw BudsError.Blocked("Max slot backup does not belong to this chip layout")
+        }
+        ExperimentalGate.requireConfirmed(confirmation, ExperimentalFamily.MAX, backup.identity)
+        backup.refusal()?.let { throw BudsError.Blocked(it) }
+        checkOldLayoutPath()
+        restoreMaxSlotLocked(backup)
+        _state.update { it.copy(customEQ = null) }
+    }
+
+    private suspend fun restoreMaxSlotLocked(backup: OldLayoutSlots.Backup) {
+        val key = OldLayoutSlots.coefKey(backup.slot)
+        val currentList = readNVKey(OldLayoutSlots.GROUP_LIST)
+        val currentCoef = readNVKey(key)
+        when (val decision = OldLayoutSlots.restoreDecision(currentList, currentCoef, backup)) {
+            is OldLayoutSlots.RestoreDecision.Refuse ->
+                throw BudsError.VerificationFailed("${decision.reason} — nothing was changed")
+            OldLayoutSlots.RestoreDecision.AlreadyRestored, OldLayoutSlots.RestoreDecision.Restore -> Unit
+        }
+        val previous = backup.previousGroup
+        val currentSelection = readEQSelection()
+        // Move off the slot before removing it from the list (appended-slot case); indices of the groups that
+        // were already listed do not move, so the previous selection stays valid throughout.
+        if (previous != null && previous != backup.group && currentSelection == backup.group &&
+            !currentList.contentEquals(backup.groupList)
+        ) {
+            selectEQ(previous)
+        }
+        if (!currentList.contentEquals(backup.groupList)) {
+            writeNVKey(OldLayoutSlots.GROUP_LIST, backup.groupList, null)
+            if (!readNVKey(OldLayoutSlots.GROUP_LIST).contentEquals(backup.groupList)) {
+                throw BudsError.VerificationFailed("NVKEY 0xF234 not restored")
+            }
+        }
+        if (!currentCoef.contentEquals(backup.coef)) {
+            writeNVKey(key, backup.coef, null)
+            if (!readNVKey(key).contentEquals(backup.coef)) {
+                throw BudsError.VerificationFailed("NVKEY 0x%04X not restored".format(key))
+            }
+            // The slot was already listed before the save: reload its restored curve.
+            if (OldLayoutSlots.slotGroupIndex(backup.groupList, backup.slot) != null) applyOldLayoutKey(key)
+        }
+        if (previous != null && readEQSelection() != previous) selectEQ(previous)
     }
 
     private suspend fun readEQSelection(): Int? {
@@ -2084,7 +2343,7 @@ class BudsSession(
                     // which only sees the usual setting ack.
                     if (p.id == RaceID.VENDOR && p.type != RaceType.COMMAND) {
                         NodCorrection.parseReport(p.payload)?.let {
-                            pendingNodReport?.complete(it)
+                            pendingNodReports?.trySend(it)
                         }
                         TwoDevices.parseLine(p.payload)?.let { line ->
                             _twoDevicesLog.update { log ->

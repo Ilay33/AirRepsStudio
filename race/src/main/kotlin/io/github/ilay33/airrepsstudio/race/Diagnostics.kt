@@ -13,8 +13,8 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Read-only snapshot for a bug report or for unlocking other earbuds: chip, firmware, raw answers and log.
- * Holds no RACE commands, only what the buds answered. Same JSON as RaceKit's `Diagnostics` (format
- * `flyeq-diagnose-1`), so reports from every platform read alike.
+ * Holds no RACE commands, only what the buds answered. Same JSON shape as RaceKit's `Diagnostics`
+ * (format `airreps-diagnose-1`).
  */
 data class Diagnostics(
     val created: Instant,
@@ -66,16 +66,16 @@ data class Diagnostics(
 
     fun jsonData(): ByteArray = pretty.encodeToString(JsonObject.serializer(), json()).toByteArray()
 
-    /** File name like `FlyEQ-Diagnostics-AB1571AM-2026-12-04.json`. */
+    /** File name like `AirRepsStudio-Diagnostics-AB1571AM-2026-12-04.json`. */
     val fileName: String
         get() {
             val chipPart = chip?.substringBefore('_') ?: if (unknownDevices != null) "no-RACE" else "unknown"
             val day = DateTimeFormatter.ISO_LOCAL_DATE.format(created.atZone(ZoneId.systemDefault()))
-            return "FlyEQ-Diagnostics-$chipPart-$day.json"
+            return "AirRepsStudio-Diagnostics-$chipPart-$day.json"
         }
 
     companion object {
-        const val FORMAT = "flyeq-diagnose-1"
+        const val FORMAT = "airreps-diagnose-1"
         /** `access` of a report for earbuds without RACE. */
         const val NO_RACE_ACCESS = "noRace"
 

@@ -22,15 +22,17 @@ data class IssueLink(val url: String, val title: String, val body: String, val s
          */
         fun unknownEarbuds(report: Diagnostics, maxLength: Int = MAX_LENGTH): IssueLink {
             val unknown = report.unknownDevices
-            val model = listOf(unknown?.earbuds, unknown?.devices?.firstOrNull()?.name)
+            // The title names an unknown device, never a known/supported one listed beside it.
+            val model = listOf(unknown?.earbuds, unknown?.unknownDevices?.firstOrNull()?.name)
                 .mapNotNull { it?.trim() }.firstOrNull { it.isNotEmpty() }
             val title = "Unknown earbuds: ${model ?: "no Airoha RACE"}"
             val intro = "**Earbuds:** ${unknown?.earbuds ?: "–"}\n**Platform:** ${report.platform ?: "–"}\n\n" +
-                "Report from FlyEQ (\"Unknown earbuds: create report\"), collected read only.\n"
+                "Report from AirReps Studio (\"Unknown earbuds: create report\"), collected read only.\n"
             val note = "> [!NOTE]\n> The report was shortened to fit into the link. Please attach the saved file `${report.fileName}`.\n"
 
             val candidates = mutableListOf(json(report, true) to false, json(report, false) to false)
-            val reducedDevices = unknown?.devices.orEmpty().map { d ->
+            // Shortened candidates keep only unknown devices: known/supported ones are not what the issue is about.
+            val reducedDevices = unknown?.unknownDevices.orEmpty().map { d ->
                 d.copy(services = d.services?.map { it.copy(characteristics = emptyList()) })
             }
             for (n in reducedDevices.size downTo 0) {

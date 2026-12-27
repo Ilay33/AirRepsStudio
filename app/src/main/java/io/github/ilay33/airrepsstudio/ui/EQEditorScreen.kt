@@ -43,11 +43,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,7 +70,11 @@ import io.github.ilay33.airrepsstudio.race.AirohaPEQ
 import io.github.ilay33.airrepsstudio.race.BandText
 import io.github.ilay33.airrepsstudio.race.CustomEQ
 import io.github.ilay33.airrepsstudio.race.EQMode
+import io.github.ilay33.airrepsstudio.race.DescribeRegion
+import io.github.ilay33.airrepsstudio.race.DescribeSound
 import io.github.ilay33.airrepsstudio.race.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.GraphicGain
+import io.github.ilay33.airrepsstudio.race.SharedPreset
 import io.github.ilay33.airrepsstudio.race.PEQBand
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -181,6 +187,7 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
                         EQMode.PARAMETRIC -> ParametricEditor(model, eq)
                     }
                 }
+                DescribeSoundPanel(model, eq, buds)
                 ResetRow(model, eq, buds)
                 }
             }
@@ -409,7 +416,12 @@ private fun GraphicEditor(model: AppModel, eq: CustomEQ) {
                 GraphicSliders(eq.bands.map { it.gain }, onChange = { i, g ->
                     // The sliders are the 10 graphic bands; an EQ with fewer bands must not index past them.
                     if (i in eq.bands.indices) model.updateCustom(eq.copy(bands = eq.bands.toMutableList().also { it[i] = it[i].copy(gain = g) }))
-                }, onFocus = { focused = it })
+                }, onFocus = { focused = it }, selected = focused ?: -1, onExact = { i, g ->
+                    if (i in eq.bands.indices) model.updateCustom(eq.copy(
+                        mode = EQMode.GRAPHIC,
+                        bands = eq.bands.toMutableList().also { it[i] = it[i].copy(gain = GraphicGain.exact(g)) },
+                    ))
+                })
             }
         }
         val region = focused?.let { regions.getOrNull(it) }
@@ -508,6 +520,149 @@ private fun ResetRow(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airre
             modifier = Modifier.weight(1f).padding(start = 4.dp))
         GlassPillButton(stringResource(R.string.reset_0db), primary = false, enabled = eq.bands.any { it.gain != 0.0 }) {
             model.updateCustom(eq.reset())
+        }
+    }
+}
+
+/** Region label for the understood-change summary. */
+@Composable
+private fun describeRegionLabel(region: DescribeRegion): String = stringResource(when (region) {
+    DescribeRegion.BASS -> R.string.describe_region_bass
+    DescribeRegion.PUNCH -> R.string.describe_region_punch
+    DescribeRegion.MUDDY -> R.string.describe_region_muddy
+    DescribeRegion.VOCALS -> R.string.describe_region_vocals
+    DescribeRegion.SHRILL -> R.string.describe_region_shrill
+    DescribeRegion.TREBLE -> R.string.describe_region_treble
+    DescribeRegion.WARM -> R.string.describe_region_warm
+    DescribeRegion.THIN -> R.string.describe_region_thin
+    DescribeRegion.DULL -> R.string.describe_region_dull
+    DescribeRegion.FLAT -> R.string.describe_region_flat
+})
+
+/**
+ * "Describe your sound": plain words ("too much bass", "vocals shrill", "I like Pure Voice but less
+ * shrill") parsed on-device into a candidate curve. Preview plays it live over a snapshot of this EQ;
+ * Keep stores it here, New EQ stores it as its own EQ, Discard (or leaving) restores the snapshot.
+ */
+@Composable
+private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.BudsState) {
+    var text by rememberSaveable(eq.id) { mutableStateOf("") }
+    var strengthIndex by rememberSaveable(eq.id) { mutableIntStateOf(1) }
+    val strengths = listOf(0.6, 1.0, 1.5)
+    val strength = strengths[strengthIndex.coerceIn(strengths.indices)]
+    /** Snapshot of this EQ while a candidate is playing; null when not previewing. */
+    var original by remember(eq.id) { mutableStateOf<CustomEQ?>(null) }
+    var message by remember(eq.id) { mutableStateOf<String?>(null) }
+    val keptText = stringResource(R.string.describe_kept)
+    val createdText = stringResource(R.string.describe_created)
+    val newNameSuffix = stringResource(R.string.describe_new_name_suffix)
+
+    val presetNames = remember(buds, eq.id) {
+        AppModel.availablePresets(buds).associateWith { model.presetName(it, buds) }
+    }
+    val result = remember(text, presetNames) {
+        if (text.isBlank()) null else DescribeSound.parse(text, presetNames)
+    }
+    val candidate = result?.takeIf { it.understood }?.applyTo(original ?: eq, strength)
+
+    // Leaving the editor mid-preview must not silently keep the candidate.
+    val latestOriginal by rememberUpdatedState(original)
+    DisposableEffect(eq.id) {
+        onDispose { latestOriginal?.let { model.updateCustom(it) } }
+    }
+
+    fun playPreview() {
+        val c = candidate ?: return
+        if (original == null) original = eq
+        message = null
+        model.updateCustom(c)
+    }
+    fun pickStrength(index: Int) {
+        strengthIndex = index
+        val snapshot = original
+        if (snapshot != null && result != null && result.understood) {
+            model.updateCustom(result.applyTo(snapshot, strengths[index]))
+        }
+    }
+
+    EditorCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.describe_title), style = MaterialTheme.typography.titleSmall,
+                color = StudioDesign.text)
+            Text(stringResource(R.string.describe_hint), style = MaterialTheme.typography.bodySmall,
+                color = StudioDesign.secondary)
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(200); message = null },
+                placeholder = { Text(stringResource(R.string.describe_placeholder)) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = TextFieldDefaults.colors(focusedContainerColor = StudioDesign.glassFill,
+                    unfocusedContainerColor = StudioDesign.glassFill,
+                    focusedTextColor = StudioDesign.text, unfocusedTextColor = StudioDesign.text,
+                    focusedIndicatorColor = StudioDesign.accent, unfocusedIndicatorColor = StudioDesign.glassEdge,
+                    focusedLabelColor = StudioDesign.accent, unfocusedLabelColor = StudioDesign.secondary,
+                    cursorColor = StudioDesign.accent),
+            )
+            if (text.isNotBlank() && result != null && !result.understood) {
+                Text(stringResource(R.string.describe_not_understood),
+                    style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary)
+            }
+            if (candidate != null && result != null) {
+                val summary = buildList {
+                    result.basePreset?.let {
+                        add(stringResource(R.string.describe_base, presetNames[it] ?: it.displayName))
+                    }
+                    result.intents.forEach { intent ->
+                        add(if (intent.region == DescribeRegion.FLAT) describeRegionLabel(intent.region)
+                            else "${describeRegionLabel(intent.region)} ${GraphicGain.text(intent.deltaDb * strength)} dB")
+                    }
+                }.joinToString(" · ")
+                Text(stringResource(R.string.describe_understood, summary),
+                    style = MaterialTheme.typography.bodySmall, color = StudioDesign.text)
+                EQGraph(candidate.bands, Modifier.fillMaxWidth().height(90.dp).padding(4.dp))
+                GlassSegmented(
+                    listOf(stringResource(R.string.describe_gentler), stringResource(R.string.describe_normal),
+                        stringResource(R.string.describe_stronger)),
+                    selected = strengthIndex, onPick = ::pickStrength,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassPillButton(stringResource(
+                        if (original == null) R.string.describe_preview else R.string.describe_previewing),
+                        primary = original == null) { playPreview() }
+                    GlassPillButton(stringResource(R.string.describe_keep), primary = true) {
+                        model.updateCustom(candidate)
+                        original = null
+                        message = keptText
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassPillButton(stringResource(R.string.describe_new_eq), primary = false) {
+                        // Restore this EQ first, then store the candidate as its own EQ and play that.
+                        original?.let { model.updateCustom(it) }
+                        val shared = SharedPreset(
+                            name = "${eq.name} $newNameSuffix",
+                            base = candidate.base?.raw,
+                            curve = SharedPreset.Curve.Parametric(candidate.bands),
+                            origin = model.presetOrigin(candidate.base),
+                        )
+                        val newId = model.importPreset(shared)
+                        original = null
+                        if (newId != null) {
+                            model.applyCustom(newId)
+                            message = createdText
+                        }
+                    }
+                    if (original != null) {
+                        GlassPillButton(stringResource(R.string.describe_discard), primary = false) {
+                            original?.let { model.updateCustom(it) }
+                            original = null
+                        }
+                    }
+                }
+            }
+            message?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = StudioDesign.accent)
+            }
         }
     }
 }

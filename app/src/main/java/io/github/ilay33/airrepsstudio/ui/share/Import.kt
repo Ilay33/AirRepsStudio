@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
+import io.github.ilay33.airrepsstudio.race.CloneModels
+import io.github.ilay33.airrepsstudio.race.PresetAdapt
 import io.github.ilay33.airrepsstudio.race.PresetLibrary
 import io.github.ilay33.airrepsstudio.race.displayBands
 import io.github.ilay33.airrepsstudio.ui.AppColor
@@ -159,6 +161,12 @@ fun IncomingSheets(model: AppModel, onOpenEQ: (String) -> Unit = {}) {
     val makeRoom = io.github.ilay33.airrepsstudio.ui.rememberMakeRoom(model)
 
     preset?.let { p ->
+        // Made for the other known model (Max V3 <-> Pro 2 V5.3): offer a labelled estimate adapt.
+        val myModel = model.myModel()
+        val adaptApplies = PresetAdapt.applies(p, myModel)
+        var adapt by remember(p) { mutableStateOf(false) }
+        val adaptSuffix = stringResource(R.string.import_adapt_suffix)
+        val effective = if (adapt && adaptApplies) PresetAdapt.adapted(p, myModel, adaptSuffix) else p
         val theme = PresetTheme.at(p.theme)
         val dark = theme.plainDark ?: io.github.ilay33.airrepsstudio.ui.isAppDark()
         val primary = if (dark) Color.White else Color(0xFF111118)
@@ -180,7 +188,7 @@ fun IncomingSheets(model: AppModel, onOpenEQ: (String) -> Unit = {}) {
                     Text(p.name, color = primary, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(listOfNotNull(stringResource(R.string.share_base, p.posterBaseTitle), p.author).joinToString(" · "),
                         color = secondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Canvas(Modifier.fillMaxWidth().height(70.dp).padding(vertical = 4.dp)) { drawPresetCurve(p.displayBands, theme, secondary.copy(alpha = 0.4f)) }
+                    Canvas(Modifier.fillMaxWidth().height(70.dp).padding(vertical = 4.dp)) { drawPresetCurve(effective.displayBands, theme, secondary.copy(alpha = 0.4f)) }
                     CurrentEqMatchChipForShared(model, p) // additive: match % vs the EQ playing now
                     Text(stringResource(R.string.import_note), color = secondary, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     val textNote by model.incomingNote.collectAsStateWithLifecycle()
@@ -210,11 +218,27 @@ fun IncomingSheets(model: AppModel, onOpenEQ: (String) -> Unit = {}) {
                                 modifier = Modifier.padding(start = 6.dp))
                         }
                     }
+                    if (adaptApplies) {
+                        Text(
+                            stringResource(R.string.import_other_model, p.origin?.device.orEmpty(),
+                                CloneModels.model(myModel)?.name ?: myModel.orEmpty()),
+                            color = secondary, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.import_adapt_title), color = primary,
+                                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.import_adapt_hint), color = secondary,
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            androidx.compose.material3.Switch(checked = adapt, onCheckedChange = { adapt = it })
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = model::dismissIncoming, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), maxLines = 1) }
-                        FilledTonalButton(onClick = { makeRoom { model.importPreset(p) } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.import_add), maxLines = 1) }
+                        FilledTonalButton(onClick = { makeRoom { model.importPreset(effective) } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.import_add), maxLines = 1) }
                         Button(
-                            onClick = { makeRoom { model.importPreset(p)?.let(model::applyCustom) } },
+                            onClick = { makeRoom { model.importPreset(effective)?.let(model::applyCustom) } },
                             enabled = AppModel.canWrite(buds),
                             modifier = Modifier.weight(1.15f),
                         ) {

@@ -19,9 +19,24 @@ object InstalledFirmwareVerify {
     const val ROFS_ADDR = 0x0046F000
     const val ROFS_LENGTH = 0x00032000
 
+    /** Studio v2.2.0 recommended builds. S705 v1.8.0 has no known
+     * installed CM4/ROFS hashes yet, so it stays in the pending list
+     * below and classify cannot verify it; this map only names the
+     * recommended build in classify details. S865 stays on v1.7.0
+     * until Test 6 is tried on real earbuds. */
+    val RECOMMENDED: Map<String, String> = mapOf(
+        "S705" to "V310.1.705.59.ULTRA.v1.8.0",
+        "S865" to "V310.1.865.10.ULTRA.v1.7.0",
+    )
+
     val ENTRIES = listOf(
-        Entry("S705", "V310.1.705.59.ULTRA.v1.7.0", "latest", 0x00195000,
+        Entry("S705", "V310.1.705.59.ULTRA.v1.7.0", "older", 0x00195000,
             "1790124e0f7a525acaef616b731d8b06d785f1ecfe1e5bea02f8592f60d9916f",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        // Studio v2.3.0: upstream gave CM4/ROFS hashes for v1.9T1
+        // (ROFS is the v1.7.0 one), so it classifies for real.
+        Entry("S705", "V310.1.705.59.ULTRA.v1.9T1", "tester-build", 0x00195000,
+            "5c08ce347a9c441f68b3dd33b4c88236712227f85cfd6ff09d1bee4b6e889e0a",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
         Entry("S705", "V310.1.705.59.ULTRA.v1.7T1", "tester-build", 0x00195000,
             "05f242de1fc81ac692bca42954215d9f19513ecbd53e08ff7f73fd00e9fa0309",
@@ -71,13 +86,13 @@ object InstalledFirmwareVerify {
      * Test 10 / withdrawn Test 9, S865 withdrawn Test 9, and the S52
      * guide-only iOS 27 TEST1 left/right files. */
     val PENDING_STUDIO_2_1_1 = listOf(
-        PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8.0", "tester-build",
+        PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8.0", "latest",
             "7feae4f88efdd067e04b289b82a9dafe1d0606ccd742e652ee48310cf1fca7aa",
             "04fc31377738504d032fe9cd23b4ea1c5cf8b62463665579ded4454118eb5881",
-            "Test-listed final, not recommended; v1.7.0 stays recommended."),
+            "Recommended since Studio v2.2.0; installed partition hashes not known yet."),
         PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8T8", "tester-build",
             "488f2477f6175d64d696dbf45250aebd38273e355631f2f0ea3b90c5717801a7",
-            null, "Nod correction; never run on real earbuds yet."),
+            null, "Nod correction; works on a first real pair, forgotten in the case."),
         PendingEntry("S705", "V310.1.705.59.ULTRA.v1.8T10", "tester-build",
             "a41cd777bedb5b02f9ec87e61f17059ef660dd558c63026fbf07f0ab6dce76fb",
             null, "Diagnostic only, install only if asked."),
@@ -95,8 +110,8 @@ object InstalledFirmwareVerify {
             null, "AB1562F guide-only right file; not normally installable."),
     )
 
-    /** ENTRIES grouped once, order kept (first per project is the v1.7.0
-     * recommended build classify reports), instead of filtering per call. */
+    /** ENTRIES grouped once, order kept, instead of filtering per call.
+     * The recommended build classify reports comes from [RECOMMENDED]. */
     private val entriesByProject: Map<String, List<Entry>> = ENTRIES.groupBy { it.project }
 
     fun classify(project: String?, cm4Sha: String?, rofsSha: String?): Result {
@@ -107,11 +122,12 @@ object InstalledFirmwareVerify {
         if (cm4Sha == null || rofsSha == null) return Result("unsupported",
             "Earbuds did not return a valid partition SHA-256 over RACE 0x0431.", cm4Sha, rofsSha)
         val match = entries.firstOrNull { it.cm4Sha == cm4Sha && it.rofsSha == rofsSha }
+        val recommended = RECOMMENDED[project] ?: entries.first().version
         if (match != null) return Result(match.channel, when (match.channel) {
             "latest" -> "Verified latest recommended firmware (${match.version})."
-            "tester-build" -> "Verified tester build (${match.version}). Latest recommended: ${entries.first().version}."
-            "stock" -> "Verified stock firmware (${match.version}). Update available: ${entries.first().version}."
-            else -> "Verified older firmware (${match.version}). Latest: ${entries.first().version}."
+            "tester-build" -> "Verified tester build (${match.version}). Latest recommended: $recommended."
+            "stock" -> "Verified stock firmware (${match.version}). Update available: $recommended."
+            else -> "Verified older firmware (${match.version}). Latest recommended: $recommended."
         }, cm4Sha, rofsSha)
         val cm4Only = entries.firstOrNull { it.cm4Sha == cm4Sha }
         return Result("unrecognized", if (cm4Only != null)

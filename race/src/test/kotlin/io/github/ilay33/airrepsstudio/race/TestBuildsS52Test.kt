@@ -129,10 +129,10 @@ class TestBuildGuardTest {
         RaceFrame.encode(RaceType.COMMAND, RaceID.VENDOR, bytesOf(0x0F, 33, 0, 0, value))
 
     @Test fun statelessGuardAllowlistsExactValuesOnly() {
-        for (v in listOf(1, 2, 0xC0, 0x80, 0x81, 0x40, 0x58, 0x60, 0x78, 0xD0, 0xD4)) {
+        for (v in listOf(1, 2, 0xC0, 0xC1, 0xC2, 0x80, 0x81, 0x40, 0x58, 0x60, 0x78, 0xD0, 0xD4)) {
             assertTrue("value $v", OutgoingGuard.check(setting33(v)).allowed)
         }
-        for (v in listOf(0, 3, 0x59, 0x5F, 0x7F, 0x82, 0xBF, 0xC1, 0xCF, 0xD5, 0xFF)) {
+        for (v in listOf(0, 3, 0x59, 0x5F, 0x7F, 0x82, 0xBF, 0xC3, 0xCF, 0xD5, 0xFF)) {
             assertFalse("value $v", OutgoingGuard.check(setting33(v)).allowed)
         }
     }
@@ -141,6 +141,12 @@ class TestBuildGuardTest {
         val nodFw = TestBuilds.NOD_FIRMWARE
         val twoFw = TestBuilds.TWO_DEVICES_FIRMWARE
         assertTrue(OutgoingGuard.check(setting33(0xC0), nodFw).allowed)
+        // Save/clear only on v1.9T1, not even on v1.8T8.
+        assertTrue(OutgoingGuard.check(setting33(0xC1), TestBuilds.NOD_SAVE_FIRMWARE).allowed)
+        assertTrue(OutgoingGuard.check(setting33(0xC2), TestBuilds.NOD_SAVE_FIRMWARE).allowed)
+        assertFalse(OutgoingGuard.check(setting33(0xC1), nodFw).allowed)
+        assertFalse(OutgoingGuard.check(setting33(0xC2), "V310.1.705.59.ULTRA.v1.8.0").allowed)
+        assertTrue(OutgoingGuard.check(setting33(0xC0), TestBuilds.NOD_SAVE_FIRMWARE).allowed)
         assertFalse(OutgoingGuard.check(setting33(0xC0), twoFw).allowed)
         assertFalse(OutgoingGuard.check(setting33(0xC0), "V310.1.705.59.ULTRA.v1.8.0").allowed)
         assertFalse(OutgoingGuard.check(setting33(0x81), null).allowed)

@@ -23,7 +23,7 @@ object OutgoingGuard {
         // the one that knows them (nod v1.8T8 / two-devices v1.8T10), and
         // BudsSession gates on the exact firmware before building them.
         SettingID.CONVERSATION_AWARENESS to
-            (setOf(1, 2) + NodCorrection.VALUES + TwoDevices.VALUES),
+            (setOf(1, 2) + NodCorrection.ALL_VALUES + TwoDevices.VALUES),
         // Flycc Android capture, approved + verified with the CLI 2026-12-05 (tools/test_new_settings.sh).
         BudsOption.PRESS_SENSITIVITY_LEFT.raw to BudsOption.PRESS_SENSITIVITY_RANGE.toSet(),
         BudsOption.PRESS_SENSITIVITY_RIGHT.raw to BudsOption.PRESS_SENSITIVITY_RANGE.toSet(),
@@ -87,8 +87,10 @@ object OutgoingGuard {
         ) {
             val value = p.payload.u8(4)
             when {
+                value in NodCorrection.SAVE_VALUES && !TestBuilds.savesNods(firmware) ->
+                    return Verdict(false, "nod save only on ${TestBuilds.NOD_SAVE_FIRMWARE}")
                 value in NodCorrection.VALUES && !TestBuilds.isNodFirmware(firmware) ->
-                    return Verdict(false, "nod command only on ${TestBuilds.NOD_FIRMWARE}")
+                    return Verdict(false, "nod command only on ${TestBuilds.NOD_FIRMWARE} / ${TestBuilds.NOD_SAVE_FIRMWARE}")
                 value in TwoDevices.VALUES && !TestBuilds.isTwoDevicesFirmware(firmware) ->
                     return Verdict(false, "two-devices command only on ${TestBuilds.TWO_DEVICES_FIRMWARE}")
             }

@@ -37,6 +37,17 @@ class FunctionTest(private val model: AppModel) {
         data object SlotSave : Kind()
         data object Options : Kind()
 
+        /**
+         * Whether running this step writes to the earbuds (FlyEQ 0.9.20): those steps need a swipe to confirm
+         * on screen, so an accidental tap cannot change a setting. Battery/TouchNoise/CaseLid only read or
+         * watch; Options toggles every shown option and back, so it writes too.
+         */
+        val writesToBuds: Boolean
+            get() = when (this) {
+                Battery, TouchNoise, CaseLid -> false
+                is Noise, is Preset, CustomEQ, EqGroups, SlotSave, Options -> true
+            }
+
         val id: String
             get() = when (this) {
                 Battery -> "battery"
