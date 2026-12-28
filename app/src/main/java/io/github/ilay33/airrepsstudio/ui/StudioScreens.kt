@@ -950,7 +950,6 @@ private fun StudioToggleOption(title: String, on: Boolean?, enabled: Boolean, on
     }
 }
 
-@Composable
 /** Tint for a Max colour value 0..9 (setting 27 final table). */
 private fun maxColorTint(value: Int): Color = when (value) {
     0 -> Color(0xFF5A5A5E) // Space Gray
@@ -966,6 +965,7 @@ private fun maxColorTint(value: Int): Color = when (value) {
     else -> Color(0xFF5A5A5E)
 }
 
+@Composable
 private fun StudioCycleOption(
     title: String, value: String, enabled: Boolean, valueKey: Int,
     tint: Color? = null, onClick: () -> Unit,
