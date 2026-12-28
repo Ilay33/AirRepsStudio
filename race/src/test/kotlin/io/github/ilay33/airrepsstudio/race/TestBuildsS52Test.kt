@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** Test builds (nod v1.8T8 / two devices v1.8T10), S52 sound restore, serial restore guard. */
+/** Test builds (nod v1.8T8/v1.9 family / two devices v1.8T12), S52 sound restore, serial restore guard. */
 class TestBuildsTest {
     @Test fun firmwareGatesAreExact() {
         assertTrue(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.8T8"))
@@ -17,7 +17,9 @@ class TestBuildsTest {
         assertFalse(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.8T8x"))
         assertFalse(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.8.0"))
         assertFalse(TestBuilds.isNodFirmware(null))
-        assertTrue(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T10"))
+        assertTrue(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T12"))
+        assertFalse(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T10"))
+        assertFalse(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T11"))
         assertFalse(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T8"))
         assertFalse(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T1"))
     }
@@ -75,23 +77,23 @@ class TestBuildsTest {
     }
 
     @Test fun twoDevicesRoundsAndParse() {
-        assertEquals(listOf(0xD0, 0xD2), TwoDevices.roundCommands(1))
-        assertEquals(listOf(0xD1, 0xD2), TwoDevices.roundCommands(2))
-        assertEquals(listOf(0xD0, 0xD3), TwoDevices.roundCommands(3))
-        assertEquals(listOf(0xD1, 0xD3), TwoDevices.roundCommands(4))
+        assertEquals(listOf(0xD0, 0xD2, 0xD5), TwoDevices.roundCommands(1))
+        assertEquals(listOf(0xD0, 0xD3, 0xD5), TwoDevices.roundCommands(2))
+        assertEquals(listOf(0xD0, 0xD3, 0xD6), TwoDevices.roundCommands(3))
+        assertEquals(listOf(0xD1, 0xD3, 0xD6), TwoDevices.roundCommands(4))
         try {
             TwoDevices.roundCommands(5)
             fail("round 5")
         } catch (_: IllegalArgumentException) {
         }
-        // 0D 44 01 | number ms24 step device detail productId16 states[3]
+        // 0D 44 03 | number ms24 step device detail productId16 states[3]
         // otherFollows|link<<4 hasSound switches
         val payload = bytesOf(
-            0x0D, 0x44, 0x01,
+            0x0D, 0x44, 0x03,
             7, 0x40, 0xE2, 0x01, // number 7, ms 0x01E240
             8, 2, 0x10, 0x20, 0x4C, // answer, device 2, detail, product 0x4C20
             0x80 or 1 or 0x04, 0x80 or 2 or 0x08 or 0x20, 0,
-            1 or (3 shl 4), 2, 0x03,
+            1 or (3 shl 4), 2, 0x07,
         )
         assertEquals(TwoDevices.LINE_BYTES, payload.size)
         val line = TwoDevices.parseLine(payload)!!
@@ -112,7 +114,7 @@ class TestBuildsTest {
         assertEquals(1, line.otherFollows)
         assertEquals(3, line.linkState)
         assertEquals(2, line.hasSound)
-        assertEquals(TwoDevices.Switches(a = true, b = true), line.switches)
+        assertEquals(TwoDevices.Switches(a = true, c = true, d = true), line.switches)
         assertTrue(line.earbudsApart)
         assertNotNull(TwoDevices.parseAnswer(payload))
         assertNull(TwoDevices.parseLine(payload.copyOf(17)))
@@ -129,10 +131,10 @@ class TestBuildGuardTest {
         RaceFrame.encode(RaceType.COMMAND, RaceID.VENDOR, bytesOf(0x0F, 33, 0, 0, value))
 
     @Test fun statelessGuardAllowlistsExactValuesOnly() {
-        for (v in listOf(1, 2, 0xC0, 0xC1, 0xC2, 0x80, 0x81, 0x40, 0x58, 0x60, 0x78, 0xD0, 0xD4)) {
+        for (v in listOf(1, 2, 0xC0, 0xC1, 0xC2, 0x80, 0x81, 0x40, 0x58, 0x60, 0x78, 0xD0, 0xD4, 0xD5, 0xD6)) {
             assertTrue("value $v", OutgoingGuard.check(setting33(v)).allowed)
         }
-        for (v in listOf(0, 3, 0x59, 0x5F, 0x7F, 0x82, 0xBF, 0xC3, 0xCF, 0xD5, 0xFF)) {
+        for (v in listOf(0, 3, 0x59, 0x5F, 0x7F, 0x82, 0xBF, 0xC3, 0xCF, 0xD7, 0xFF)) {
             assertFalse("value $v", OutgoingGuard.check(setting33(v)).allowed)
         }
     }
@@ -141,7 +143,7 @@ class TestBuildGuardTest {
         val nodFw = TestBuilds.NOD_FIRMWARE
         val twoFw = TestBuilds.TWO_DEVICES_FIRMWARE
         assertTrue(OutgoingGuard.check(setting33(0xC0), nodFw).allowed)
-        // Save/clear only on v1.9T1, not even on v1.8T8.
+        // Save/clear only on the v1.9 family, not even on v1.8T8.
         assertTrue(OutgoingGuard.check(setting33(0xC1), TestBuilds.NOD_SAVE_FIRMWARE).allowed)
         assertTrue(OutgoingGuard.check(setting33(0xC2), TestBuilds.NOD_SAVE_FIRMWARE).allowed)
         assertFalse(OutgoingGuard.check(setting33(0xC1), nodFw).allowed)

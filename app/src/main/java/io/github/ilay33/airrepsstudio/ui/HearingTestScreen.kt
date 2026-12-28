@@ -321,7 +321,14 @@ class HearingTestRunner(private val model: AppModel, context: Context, private v
             currentCoroutineContext().ensureActive()
             tapped = false
             val level = search.currentLevel
-            playTone(HearingProfile.frequencies[index], level, e)
+            val played = runCatching { playTone(HearingProfile.frequencies[index], level, e) }
+                .getOrDefault(false)
+            // A step whose tone did not play (for example a call took the
+            // audio) is repeated, never counted as not heard.
+            if (level != null && !played) {
+                if (callActive) hold = Hold.USER
+                continue
+            }
             // Time to react, the Bluetooth delay included, and a pause of random length so the next tone is not
             // predictable. A tap anywhere in it belongs to this tone: near the threshold people often notice only
             // the last pulse, and a late tap must not count for the next, louder step.
@@ -383,6 +390,7 @@ class HearingTestRunner(private val model: AppModel, context: Context, private v
             currentCoroutineContext().ensureActive()
             if (hold == Hold.NONE) {
                 hold = when {
+                    callActive -> Hold.USER
                     !bluetoothOutput -> Hold.OUTPUT
                     !volumeOK -> Hold.VOLUME
                     ancOff -> Hold.NOISE
@@ -404,7 +412,12 @@ class HearingTestRunner(private val model: AppModel, context: Context, private v
         scope.launch { delay(2500); falseTap = false }
     }
 
-    private suspend fun playTone(frequency: Double, level: Double?, ear: Ear) = withContext(Dispatchers.Default) {
+    private val callActive: Boolean
+        get() = audio.mode == AudioManager.MODE_IN_CALL ||
+            audio.mode == AudioManager.MODE_IN_COMMUNICATION
+
+    /** True when the tone actually played; false when the audio path refused it. */
+    private suspend fun playTone(frequency: Double, level: Double?, ear: Ear): Boolean = withContext(Dispatchers.Default) {
         val rate = 48000
         val pulse = 0.225; val gap = 0.15; val ramp = 0.025
         val duration = 3 * pulse + 2 * gap
@@ -433,8 +446,12 @@ class HearingTestRunner(private val model: AppModel, context: Context, private v
         try {
             track.write(data, 0, data.size, AudioTrack.WRITE_BLOCKING)
             track.play()
+            val playing = track.playState == AudioTrack.PLAYSTATE_PLAYING
             delay((duration * 1000).toLong() + 80)
-            track.stop()
+            runCatching { track.stop() }
+            playing && !callActive
+        } catch (_: Exception) {
+            false
         } finally {
             track.release()
         }

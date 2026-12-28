@@ -134,4 +134,9 @@ class UnknownDevicesTest {
         // An explicit kind wins over derivation.
         assertEquals("bes", kind(mapOf("C0 03 Model" to "no answer"), explicit = "bes"))
     }
+
+    @Test fun besNameIsRecognisedByName() {
+        val d = UnknownDevice.fromAndroid("Pro 2 CsPro2 Hyb", true, null, 1, null)
+        assertEquals("bes", d.guess)
+    }
 }

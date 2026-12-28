@@ -97,6 +97,14 @@ fun ReportSection(model: AppModel) {
         modelId = detected?.id ?: model.myModel(),
         chip = buds.chip?.name,
         firmware = buds.chip?.firmware,
+        // Studio 2.4.3: Max H22 owners can include the headset firmware.
+        // Read-only and gated to that board: only a value already known
+        // here is added, nothing is read from or written to the headset.
+        headsetFirmware = buds.chip?.firmware?.takeIf { fw ->
+            model.isHeadphones() &&
+                (fw.contains("H22") || buds.chip?.name?.contains("H22") == true ||
+                    detected?.name?.contains("H22") == true)
+        },
         batteryLeft = buds.battery?.left?.percent,
         batteryRight = buds.battery?.right?.percent,
         batteryCase = buds.battery?.case?.percent,
@@ -107,6 +115,7 @@ fun ReportSection(model: AppModel) {
         summary.model?.let { "Model: $it" },
         summary.chip?.let { "Chip: $it" },
         summary.firmware?.let { "Firmware: $it" },
+        summary.headsetFirmware?.let { "Headset firmware: $it" },
         if (summary.batteryLeft != null || summary.batteryRight != null || summary.batteryCase != null)
             "Battery L/R/Case: ${summary.batteryLeft ?: "—"}% / ${summary.batteryRight ?: "—"}% / ${summary.batteryCase ?: "—"}%"
         else null,

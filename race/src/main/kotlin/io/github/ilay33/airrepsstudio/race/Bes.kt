@@ -58,6 +58,23 @@ object Bes {
         return CloneBattery(level(8), level(9), level(10))
     }
 
+    /**
+     * Whether [data] holds one whole reply frame. HBluetooth masks the
+     * connection once it opened it, so a reply may arrive with the top
+     * bit of the first byte masked off (0xA5 read as 0x25); that masked
+     * form counts too. Read-only recognition, unverified on hardware.
+     */
+    fun replyComplete(data: ByteArray): Boolean {
+        if (data.size < 3) return false
+        val first = data[0].toInt() and 0xFF
+        if (first != 0xA5 && first != (0xA5 and 0x7F)) return false
+        return data.size >= 2 + (data[2].toInt() and 0xFF)
+    }
+
+    /** Bluetooth name of the BES2600 Pro 2 build, recognised by name only. */
+    fun looksLikeBesName(name: String?): Boolean =
+        name?.contains("CsPro2 Hyb", ignoreCase = true) == true
+
     /** GATT shows the BES service: the read test may be offered. Sends nothing. */
     fun canProbe(uuids: List<String>?): Boolean {
         val set = uuids?.map(UnknownDevice::normalizedUUID)?.toSet() ?: return false

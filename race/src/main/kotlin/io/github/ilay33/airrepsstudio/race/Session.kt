@@ -241,6 +241,14 @@ class BudsSession(
     fun clearTwoDevicesLog() {
         _twoDevicesLog.value = emptyList()
     }
+
+    /** Mark this moment in the two-devices log: play was pressed and
+     * the sound did not move. Local only, nothing is sent. */
+    fun markTwoDevicesPlayDidntMove() {
+        _twoDevicesLog.update { log ->
+            (log + TwoDevices.markerLine()).takeLast(TWO_DEVICES_LOG_LIMIT)
+        }
+    }
     private var keepAlive: Job? = null
     private var refreshTask: Deferred<Unit>? = null
     private var batteryTask: Deferred<Unit>? = null
@@ -470,8 +478,10 @@ class BudsSession(
     }
 
     /**
-     * User-started HR identity probe: `AT+CB` first (CB= must be present), then the
-     * extended setting reads. Serials are never requested and are dropped by [HR.parse].
+     * User-started HR identity probe: `AT+CB` first, then the extended setting
+     * reads. Studio 2.3.3: the first correct answer line is accepted even when
+     * the `CB=` version line arrives late (see [HR.isHR]); it is still read
+     * when it comes. Serials are never requested and are dropped by [HR.parse].
      */
     suspend fun probeHr(serviceUuids: List<String>?): HrProbeResult = requestLock.withLock {
         val chipName = _state.value.chip?.name
@@ -511,9 +521,26 @@ class BudsSession(
                     val bytes = channel.read(left) ?: break
                     raw.append(String(bytes, Charsets.US_ASCII))
                     if (HR.parse(raw.toString()).containsKey(key.dropLast(1))) break
-                    if (cmd == "AT+CB" && HR.isHR(HR.parse(raw.toString()))) break
+                    // Studio 2.3.3: do not wait only for the CB= version line;
+                    // the first correct answer line accepts the handshake, and
+                    // a late CB= is picked up by the reads that follow.
+                    if (cmd == "AT+CB" && HR.handshakeAccepted(raw.toString())) break
                 }
-                if (cmd == "AT+CB" && !HR.isHR(HR.parse(raw.toString()))) break
+                if (cmd == "AT+CB" && !HR.handshakeAccepted(raw.toString())) break
+            }
+            // Accepted on another line but CB= still has not arrived: give the
+            // late version line one more window, sending nothing new. Without
+            // it the buds are still HR, only the write identity stays unknown.
+            if (HR.handshakeAccepted(raw.toString()) &&
+                !HR.parse(raw.toString()).containsKey("CB")
+            ) {
+                val deadline = System.nanoTime() + HR.TIMEOUT_MS * 1_000_000
+                while (System.nanoTime() < deadline && raw.length < 8192) {
+                    val left = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+                    val bytes = channel.read(left) ?: break
+                    raw.append(String(bytes, Charsets.US_ASCII))
+                    if (HR.parse(raw.toString()).containsKey("CB")) break
+                }
             }
             HrProbeResult(raw.toString(), HR.parse(raw.toString()))
         }
@@ -986,7 +1013,7 @@ class BudsSession(
         return DspControls.parseA2dp(back) ?: throw BudsError.Rejected
     }
 
-    // ---- Test builds (setting 33): nod v1.8T8/v1.9T1, two devices v1.8T10.
+    // ---- Test builds (setting 33): nod v1.8T8/v1.9 family, two devices v1.8T12.
     // On every other firmware setting 33 is Conversation Awareness, so the
     // exact firmware is checked before any test frame is built, and the
     // guard re-checks it with firmware context on send.
@@ -999,7 +1026,7 @@ class BudsSession(
         if (!ok) throw BudsError.Blocked(
             "Refusing a ${if (nod) "nod" else "two-devices"} command on firmware " +
                 "${firmware ?: "unknown"}: only " +
-                "${if (nod) TestBuilds.NOD_FIRMWARE + " / " + TestBuilds.NOD_SAVE_FIRMWARE else TestBuilds.TWO_DEVICES_FIRMWARE} " + 
+                "${if (nod) TestBuilds.NOD_FIRMWARE + " / " + TestBuilds.NOD_TEST1_FIRMWARE + " / " + TestBuilds.NOD_SAVE_FIRMWARE else TestBuilds.TWO_DEVICES_FIRMWARE} " +
                 "knows it. Nothing was sent.")
     }
 
@@ -1020,8 +1047,8 @@ class BudsSession(
                 sendTestSetting(code)
                 val first = withTimeoutOrNull(500) { pending.receive() }
                     ?: throw BudsError.VerificationFailed(
-                        "The earbuds took the nod command but sent no report")
-                // v1.9T1, ask/save/clear: the same report comes once more
+                        "The earbuds took the command but sent no report")
+                // v1.9 family, ask/save/clear: the same report comes once more
                 // when the other earbud has had its say, if it was unknown.
                 if (code >= NodCorrection.ASK && first.savedOwn != null &&
                     first.savedOther == null) {
@@ -1043,21 +1070,21 @@ class BudsSession(
                 sendTestSetting(code)
                 withTimeoutOrNull(500) { pending.await() }
                     ?: throw BudsError.VerificationFailed(
-                        "The earbuds took the two-devices command but sent no line")
+                        "The earbuds took the command but sent no report")
             } finally {
                 if (pendingTwoDevicesLine === pending) pendingTwoDevicesLine = null
             }
         }
     }
 
-    /** Current nod correction (v1.8T8/v1.9T1); asking changes nothing. */
+    /** Current nod correction (v1.8T8/v1.9 family); asking changes nothing. */
     suspend fun nodState(): NodCorrection.Report {
         checkTestBuild(nod = true)
         return nodCommand(NodCorrection.ASK)
     }
 
     /**
-     * Set nod correction parts (v1.8T8/v1.9T1; saved only via [saveNod]).
+     * Set nod correction parts (v1.8T8/v1.9 family; saved only via [saveNod]).
      * Null parts are left as they are; no parts at all just asks.
      * Angles: -60..60 degrees in 5-degree steps.
      */
@@ -1081,30 +1108,31 @@ class BudsSession(
         val firmware = _state.value.chip?.firmware
         if (!TestBuilds.savesNods(firmware)) throw BudsError.Blocked(
             "Refusing a nod save on firmware ${firmware ?: "unknown"}: only " +
-                "${TestBuilds.NOD_SAVE_FIRMWARE} knows it. Nothing was sent.")
+                "${TestBuilds.NOD_TEST1_FIRMWARE} / ${TestBuilds.NOD_SAVE_FIRMWARE} " +
+                "knows it. Nothing was sent.")
     }
 
-    /** Both earbuds save the nod correction in use (v1.9T1 only). */
+    /** Both earbuds save the nod correction in use (v1.9 family only). */
     suspend fun saveNod(): NodCorrection.Report {
         checkNodSave()
         return nodCommand(NodCorrection.SAVE)
     }
 
-    /** Everything off in both earbuds, nothing saved (v1.9T1 only). */
+    /** Everything off in both earbuds, nothing saved (v1.9 family only). */
     suspend fun clearNod(): NodCorrection.Report {
         checkNodSave()
         return nodCommand(NodCorrection.CLEAR)
     }
 
-    /** Ask for one two-devices line (v1.8T10 only); changes nothing. */
+    /** Ask for one two-devices line (v1.8T12 only); changes nothing. */
     suspend fun twoDevicesState(): TwoDevices.Line {
         checkTestBuild(nod = false)
         return twoDevicesCommand(TwoDevices.ASK_LINE)
     }
 
     /**
-     * Set a two-devices test round 1..4 (v1.8T10 only, RAM-only switches,
-     * per earbud). Returns the answer line of the second switch command;
+     * Set a two-devices test round 1..4 (v1.8T12 only, RAM-only switches,
+     * per earbud). Returns the answer line of the last switch command;
      * every line heard is also captured in [twoDevicesLog].
      */
     suspend fun setTwoDevicesRound(round: Int): TwoDevices.Line {

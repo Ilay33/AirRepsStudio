@@ -9,7 +9,7 @@ import org.junit.Test
 
 /** All AirReps Studio sync tests in one file, by upstream version:
  * v1.19, v1.22, v2.0.0, v2.1.1 (updated for v2.2.0 recommended
- * ULTRA v1.8.0 S705 / S52 three pairs), v2.1.4. Method names keep
+ * ULTRA v1.8.0 S705 / S52 three pairs), v2.1.4, v2.3.3. Method names keep
  * their version prefix so duplicates stay distinct. */
 class StudioSyncTest {
 
@@ -320,11 +320,11 @@ class StudioSyncTest {
             "7feae4f88efdd067e04b289b82a9dafe1d0606ccd742e652ee48310cf1fca7aa"])
         for (f in listOf(t8, t10)) {
             assertTrue(f, f in FirmwareCatalog.packages)
-            // Studio v2.3.1: Test 8 superseded by v1.9.0 Test 1 (not
-            // listed, still tester-gated); Test 10 stays listed.
-            assertEquals(f, f == t10, f in visible)
+            // Studio v2.3.1: Test 8 superseded by v1.9.0 Test 1; v2.4.5:
+            // Test 10 superseded by Test 12. Neither listed, both gated.
+            assertFalse(f, f in visible)
             assertTrue(f, FirmwareCatalog.isTester(f))
-            assertEquals(f, f == t8, FirmwareCatalog.isSuperseded(f))
+            assertTrue(f, FirmwareCatalog.isSuperseded(f))
             assertFalse(f, FirmwareCatalog.isWithheld(f))
             assertEquals(f, listOf("310.1.705.59"), FirmwareCatalog.testerFromVersions[f])
             assertTrue(f, FirmwareCatalog.testerAllowed(f, "V310.1.705.59.ULTRA.v1.7.0"))
@@ -613,9 +613,10 @@ class StudioSyncTest {
     @Test fun v230_v19Test1TesterCatalog() {
         val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
         assertTrue(t1v19 in FirmwareCatalog.packages)
-        assertTrue(t1v19 in visible)
+        // Studio v2.4.1+: finished v1.9.0 supersedes Test 1 (see v245).
+        assertFalse(t1v19 in visible)
         assertTrue(FirmwareCatalog.isTester(t1v19))
-        assertFalse(FirmwareCatalog.isSuperseded(t1v19))
+        assertTrue(FirmwareCatalog.isSuperseded(t1v19))
         assertFalse(FirmwareCatalog.isWithheld(t1v19))
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerFromVersions[t1v19])
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
@@ -672,7 +673,8 @@ class StudioSyncTest {
             "5c08ce347a9c441f68b3dd33b4c88236712227f85cfd6ff09d1bee4b6e889e0a",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a")
         assertEquals("tester-build", c.status)
-        assertTrue(c.detail.contains("v1.9T1"))
+        // Same CM4 as finished v1.9.0, which classify now names first.
+        assertTrue(c.detail.contains("v1.9.0"))
     }
 
     // ---- Studio v2.3.1 sync ----
@@ -684,7 +686,8 @@ class StudioSyncTest {
 
     @Test fun v231_test8SupersededByV19Test1() {
         val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
-        assertTrue(t1v19 in visible)
+        // Since Studio v2.4.1 Test 1 itself is superseded by v1.9.0.
+        assertFalse(t1v19 in visible)
         assertFalse(t8 in visible)
         assertTrue(FirmwareCatalog.isSuperseded(t8))
         // Still tester-gated as a local/renamed file, by name and SHA.
@@ -736,5 +739,268 @@ class StudioSyncTest {
             partnerMode = 1, partnerChecked = true)
         assertTrue(short.verdict.contains("shorter than it has to be"))
         assertFalse(short.appleModeOnlyFault)
+    }
+
+    // ---- Studio v2.3.3 sync ----
+    /** HR earbuds that answer correctly but send the CB= version line late
+     * were turned away as unknown because only that line was waited for.
+     * The first correct line is accepted; CB= is still read when it comes.
+     * Owner has not tried it on those earbuds yet. */
+
+    @Test fun v233_hrLateVersionLineAcceptedOnFirstLine() {
+        // Arrival order: battery first, version line last.
+        var raw = "OK\r\nCC=80,75,40\r\n"
+        assertTrue(HR.handshakeAccepted(raw))
+        assertTrue(HR.isHR(HR.parse(raw)))
+        // No version yet: recognised, but the write identity stays unknown.
+        assertNull(HR.version(HR.parse(raw)))
+        assertNull(HRControls.knownFamily("AB1562AE_Earbuds", HR.parse(raw)))
+        raw += "CE=1\r\n"
+        assertTrue(HR.handshakeAccepted(raw))
+        assertNull(HR.version(HR.parse(raw)))
+        // The late version line is still picked up when it arrives.
+        raw += "CB=03E,1\r\n"
+        assertTrue(HR.handshakeAccepted(raw))
+        assertEquals("03E", HR.version(HR.parse(raw)))
+        assertEquals("hr-AB1562AE-03E,1",
+            HRControls.knownFamily("AB1562AE_Earbuds", HR.parse(raw)))
+        // Version first, as before, still works.
+        assertTrue(HR.handshakeAccepted("CB=03E,1\r\nCC=80,75,40\r\n"))
+        // No correct HR line, no acceptance: errors, unknown keys and a
+        // dropped serial line never count.
+        assertFalse(HR.handshakeAccepted(""))
+        assertFalse(HR.handshakeAccepted("ERROR\r\n"))
+        assertFalse(HR.handshakeAccepted("XX=1\r\n"))
+        assertFalse(HR.handshakeAccepted("SN=ABC123\r\nOK\r\n"))
+    }
+
+    // ---- Studio v2.4.1-v2.4.5 sync ----
+    /** Finished ULTRA v1.9.0 tester-gated (same code as Test 1, which
+     * it supersedes; pulled Test 2 never listed), two-devices Test 12
+     * superseding Test 11/Test 10, nod starting values -35/+15 with
+     * upright off. v1.8.0 stays recommended for S705 throughout. */
+
+    private val v19 = "V310.1.705.59_ultra_v1.9.0_fota.bin"
+    private val t2v19 = "V310.1.705.59_ultra_v1.9T2_TEST2_fota.bin"
+    private val t12 = "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin"
+    private val t11 = "V310.1.705.59_ultra_v1.8T11_TEST11_fota.bin"
+
+    @Test fun v245_finishedV19AndTest12ListedTester() {
+        val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
+        for (f in listOf(v19, t12)) {
+            assertTrue(f, f in FirmwareCatalog.packages)
+            assertTrue(f, f in visible)
+            assertTrue(f, FirmwareCatalog.isTester(f))
+            assertFalse(f, FirmwareCatalog.isSuperseded(f))
+            assertFalse(f, FirmwareCatalog.isWithheld(f))
+            assertEquals(f, listOf("310.1.705.59"),
+                FirmwareCatalog.testerFromVersions[f])
+            assertTrue(f, FirmwareCatalog.testerAllowed(
+                f, "V310.1.705.59.ULTRA.v1.8.0"))
+            assertFalse(f, FirmwareCatalog.testerAllowed(
+                f, "V310.1.865.10.ULTRA.v1.7.0"))
+        }
+        assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
+            "be4794aba0573ad33123b38a7eb958229ef80850deb47cf5a82f6548512da559"])
+        assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
+            "dee00be7ce6b00052c7b1b14e5ba15d400b908d651a4989db939eb833c6304cb"])
+        assertEquals("111d33475c1f503c7d0f7edac78993260f111855347c86abb21b3d6a2c34102c",
+            FirmwareCatalog.packageFileShas[v19])
+        assertEquals("7ef287718288837f97b3d062a6bba825df49e9954c298358084a53f3f6f3018b",
+            FirmwareCatalog.packageFileShas[t12])
+        assertEquals("V310.1.705.59.ULTRA.v1.8.0",
+            InstalledFirmwareVerify.RECOMMENDED["S705"])
+        val n19 = FirmwareNotes.note(v19)!!
+        assertTrue(n19.contains("same code as v1.9.0 Test 1"))
+        assertTrue(n19.contains("misses your nods even sitting still"))
+        assertTrue(n19.contains("second pair"))
+        assertTrue(n19.contains("v1.8.0 stays recommended"))
+        val n12 = FirmwareNotes.note(t12)!!
+        assertTrue(n12.contains("Nobody has run it on real earbuds yet"))
+        assertTrue(n12.contains("Do not use it with an Apple TV"))
+        assertTrue(n12.contains("off until you choose a round"))
+        assertTrue(n12.contains("takes the place of Test 11"))
+        assertTrue(n12.contains("v1.8.0 stays recommended"))
+        // Installed verify: finished v1.9.0 and Test 12 classify.
+        val c19 = InstalledFirmwareVerify.classify("S705",
+            "5c08ce347a9c441f68b3dd33b4c88236712227f85cfd6ff09d1bee4b6e889e0a",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a")
+        assertEquals("tester-build", c19.status)
+        assertTrue(c19.detail.contains("v1.9.0"))
+        val c12 = InstalledFirmwareVerify.classify("S705",
+            "7de9e89ae06326012dcf8e955aa88c685e8933011401393cb8a4a320972bfa24",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a")
+        assertEquals("tester-build", c12.status)
+        assertTrue(c12.detail.contains("v1.8T12"))
+    }
+
+    @Test fun v245_supersededAndPulledStayGatedNotListed() {
+        val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
+        // Test 1 / Test 10 stay in packages but hidden; Test 11 and
+        // pulled Test 2 are never in packages at all. A live catalog
+        // naming any of them is filtered the same way.
+        val live = FirmwareCatalog.visiblePackages(
+            listOf(t1v19, t10, t11, t2v19, v19, t12))
+        assertEquals(listOf(v19, t12), live)
+        for (f in listOf(t1v19, t10, t11, t2v19)) {
+            assertTrue(f, FirmwareCatalog.isSuperseded(f))
+            assertFalse(f, f in visible)
+            assertTrue(f, FirmwareCatalog.isTester(f))
+            assertEquals(f, listOf("310.1.705.59"),
+                FirmwareCatalog.testerFromVersions[f])
+        }
+        assertFalse(t11 in FirmwareCatalog.packages)
+        assertFalse(t2v19 in FirmwareCatalog.packages)
+        assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
+            "0c866fdc7e314d60280e48bd059c165b6b854e66015dcd19805f24d33eb66d11"])
+        assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
+            "e1800e0cf00d6f91c6944d74f443713097f79142df9d5c1f7907780106d33c90"])
+        assertEquals("a110f0246088fe882d66a9cbc9ec9ee5d3dda2c04ab3b47d80a16d52d5633287",
+            FirmwareCatalog.packageFileShas[t11])
+        assertEquals("6a228acf7449cdeba48e60a3e5831ce6dbe84b7044766c0ce445ee1904dc1722",
+            FirmwareCatalog.packageFileShas[t2v19])
+        assertTrue(FirmwareNotes.note(t11)!!.contains("superseded by Test 12"))
+        assertTrue(FirmwareNotes.note(t2v19)!!.contains("Pulled"))
+        assertTrue(FirmwareNotes.note(t2v19)!!.contains("never listed"))
+        assertTrue(FirmwareNotes.note(t10)!!.contains("superseded by Test 12"))
+        // Parallel tester lists stay aligned.
+        assertEquals(FirmwareCatalog.testerFromVersions.size,
+            FirmwareCatalog.testerHeaderShas.size)
+        assertEquals(FirmwareCatalog.testerFromVersions.values.toList(),
+            FirmwareCatalog.testerHeaderShas.values.toList())
+    }
+
+    @Test fun v245_nodFamilyGatesAndDefaults() {
+        assertTrue(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.9.0"))
+        assertTrue(TestBuilds.savesNods("V310.1.705.59.ULTRA.v1.9.0"))
+        assertTrue(TestBuilds.savesNods("V310.1.705.59.ULTRA.v1.9T1"))
+        assertFalse(TestBuilds.savesNods("V310.1.705.59.ULTRA.v1.8T8"))
+        // Pulled Test 2 and near misses get nothing.
+        assertFalse(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.9T2"))
+        assertFalse(TestBuilds.savesNods("V310.1.705.59.ULTRA.v1.9T2"))
+        assertFalse(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.9.0x"))
+        assertFalse(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.9.1"))
+        assertFalse(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.8.0"))
+        assertEquals(
+            NodCorrection.Setting(upright = false, left = -35, right = 15),
+            NodCorrection.DEFAULT)
+        assertTrue(NodCorrection.isValidAngle(NodCorrection.DEFAULT.left))
+        assertTrue(NodCorrection.isValidAngle(NodCorrection.DEFAULT.right))
+        // Guard: save/clear on finished v1.9.0 and Test 1, refused on
+        // Test 8, pulled Test 2, stock and two-devices Test 12.
+        fun setting33(value: Int): ByteArray = RaceFrame.encode(
+            RaceType.COMMAND, RaceID.VENDOR, bytesOf(0x0F, 33, 0, 0, value))
+        for (fw in listOf(TestBuilds.NOD_SAVE_FIRMWARE,
+            TestBuilds.NOD_TEST1_FIRMWARE)) {
+            assertTrue(fw, OutgoingGuard.check(setting33(0xC1), fw).allowed)
+            assertTrue(fw, OutgoingGuard.check(setting33(0xC2), fw).allowed)
+            assertTrue(fw, OutgoingGuard.check(setting33(0xC0), fw).allowed)
+        }
+        for (fw in listOf(TestBuilds.NOD_FIRMWARE,
+            "V310.1.705.59.ULTRA.v1.9T2", "V310.1.705.59.ULTRA.v1.8.0",
+            TestBuilds.TWO_DEVICES_FIRMWARE, null)) {
+            assertFalse("$fw", OutgoingGuard.check(setting33(0xC1), fw).allowed)
+            assertFalse("$fw", OutgoingGuard.check(setting33(0xC2), fw).allowed)
+        }
+    }
+
+    @Test fun v245_twoDevicesTest12RoundsLineAndGuard() {
+        assertTrue(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T12"))
+        assertFalse(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T10"))
+        assertFalse(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T11"))
+        assertFalse(TestBuilds.isTwoDevicesFirmware("V310.1.705.59.ULTRA.v1.8T12x"))
+        // Rounds: 1 all off, 2 C, 3 C+D, 4 A+C+D (A d0/d1, C d2/d3, D d5/d6).
+        assertEquals(listOf(0xD0, 0xD2, 0xD5), TwoDevices.roundCommands(1))
+        assertEquals(listOf(0xD0, 0xD3, 0xD5), TwoDevices.roundCommands(2))
+        assertEquals(listOf(0xD0, 0xD3, 0xD6), TwoDevices.roundCommands(3))
+        assertEquals(listOf(0xD1, 0xD3, 0xD6), TwoDevices.roundCommands(4))
+        assertEquals(setOf(0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6),
+            TwoDevices.VALUES)
+        // 0D 44 03 + 15 bytes; switches byte A=1, C=2, D=4.
+        val payload = bytesOf(
+            0x0D, 0x44, 0x03,
+            9, 0x40, 0xE2, 0x01,
+            8, 2, 0x10, 0x20, 0x4C,
+            0x80 or 1 or 0x04, 0x80 or 2 or 0x08 or 0x20, 0,
+            1 or (3 shl 4), 2, 0x05,
+        )
+        assertEquals(18, payload.size)
+        assertEquals(TwoDevices.LINE_BYTES, payload.size)
+        val line = TwoDevices.parseLine(payload)!!
+        assertEquals(TwoDevices.Switches(a = true, c = false, d = true),
+            line.switches)
+        assertTrue(TwoDevices.switchesInWords(line.switches)
+            .contains("A on, C off, D on"))
+        // Old Test 10/11 line formats are not parsed any more.
+        for (third in listOf(0x01, 0x02)) {
+            val old = payload.copyOf()
+            old[2] = third.toByte()
+            assertNull(TwoDevices.parseLine(old))
+        }
+        assertNull(TwoDevices.parseLine(payload.copyOf(17)))
+        // Play-didnt-move marker is local log text only.
+        assertEquals("MARK: I pressed play, but the sound didn't move",
+            TwoDevices.lineInWords(TwoDevices.markerLine()))
+        // Guard: D commands only on Test 12, exact allowlist.
+        fun setting33(value: Int): ByteArray = RaceFrame.encode(
+            RaceType.COMMAND, RaceID.VENDOR, bytesOf(0x0F, 33, 0, 0, value))
+        for (v in TwoDevices.VALUES) {
+            assertTrue("$v", OutgoingGuard.check(
+                setting33(v), TestBuilds.TWO_DEVICES_FIRMWARE).allowed)
+            assertFalse("$v", OutgoingGuard.check(
+                setting33(v), "V310.1.705.59.ULTRA.v1.8T10").allowed)
+            assertFalse("$v", OutgoingGuard.check(
+                setting33(v), TestBuilds.NOD_SAVE_FIRMWARE).allowed)
+        }
+        assertFalse(OutgoingGuard.check(
+            setting33(0xD7), TestBuilds.TWO_DEVICES_FIRMWARE).allowed)
+    }
+
+    // Recommended like the site: heading + status card, no row badge.
+    // One pick per project; dual L/R packs count as two files.
+    @Test fun recommendedLikeSite() {
+        assertEquals(8, FirmwareCatalog.recommendedByProject.size)
+        assertEquals(12, FirmwareCatalog.recommendedFiles.size)
+        val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
+        for (f in FirmwareCatalog.recommendedFiles) {
+            assertTrue(f, f in FirmwareCatalog.packages)
+            assertTrue(f, f in visible)
+            assertTrue(f, FirmwareCatalog.isRecommended(f))
+            assertFalse(f, FirmwareCatalog.isTester(f))
+            assertFalse(f, FirmwareCatalog.isSuperseded(f))
+            assertFalse(f, FirmwareCatalog.isWithheld(f))
+        }
+        // Tester, superseded and withheld builds are never recommended.
+        for (f in listOf(
+            "V310.1.705.59_ultra_v1.9.0_fota.bin",
+            "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin",
+            "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin",
+            "S52_V130.6.52.128_ios27_TEST1_L_fota.bin",
+            "S62_V31.6.62.15_icloud_beta_L_fota.bin",
+            "V310.1.705.59_ultra_v1.7.0_fota.bin",
+        )) assertFalse(f, FirmwareCatalog.isRecommended(f))
+        assertEquals(listOf("V310.1.705.59_ultra_v1.8.0_fota.bin"),
+            FirmwareCatalog.recommendedForProject("S705"))
+        assertEquals(2, FirmwareCatalog.recommendedForProject("H25").size)
+        assertEquals(2, FirmwareCatalog.recommendedForProject("s45").size)
+        assertTrue(FirmwareCatalog.recommendedForProject(null).isEmpty())
+        assertTrue(FirmwareCatalog.recommendedForProject("S605").isEmpty())
+        assertNull(FirmwareCatalog.recommendedVersionForProject("S605"))
+        // Consistent with the installed-firmware verify map.
+        assertEquals(InstalledFirmwareVerify.RECOMMENDED["S705"],
+            FirmwareCatalog.recommendedVersionForProject("S705"))
+        assertEquals(InstalledFirmwareVerify.RECOMMENDED["S865"],
+            FirmwareCatalog.recommendedVersionForProject("S865"))
+        assertTrue(FirmwareCatalog.isRecommendedInstalled(
+            "S705", "V310.1.705.59.ULTRA.v1.8.0"))
+        assertTrue(FirmwareCatalog.isRecommendedInstalled(
+            "H230", "V152.6.230.5.ULTRA"))
+        assertFalse(FirmwareCatalog.isRecommendedInstalled(
+            "S705", "V310.1.705.59.ULTRA.v1.7.0"))
+        assertFalse(FirmwareCatalog.isRecommendedInstalled("S705", null))
+        assertTrue(FirmwareCatalog.isTesterFirmware("V310.1.705.59.ULTRA.v1.8T6"))
+        assertTrue(FirmwareCatalog.isTesterFirmware("V310.1.705.59.ULTRA.v1.9.0"))
+        assertFalse(FirmwareCatalog.isTesterFirmware("V310.1.705.59.ULTRA.v1.8.0"))
+        assertFalse(FirmwareCatalog.isTesterFirmware(null))
     }
 }

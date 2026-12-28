@@ -115,4 +115,10 @@ class OldLayoutSlotsTest {
         assertFalse(OldLayoutSlots.isRestorableCoef(bytesOf(1, 2, 3)))
         assertFalse(OldLayoutSlots.isRestorableCoef(ByteArray(0)))
     }
+
+    @Test fun cleanBassNeedsNoReductionWithoutBassBoost() {
+        assertFalse(OldLayoutSlots.cleanBassNeedsReduction(listOf(PEQBand(100.0, 0.0, 1.0))))
+        assertFalse(OldLayoutSlots.cleanBassNeedsReduction(listOf(PEQBand(1000.0, 6.0, 1.0))))
+        assertTrue(OldLayoutSlots.cleanBassNeedsReduction(listOf(PEQBand(100.0, 4.0, 1.0))))
+    }
 }

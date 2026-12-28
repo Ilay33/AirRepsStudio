@@ -42,9 +42,9 @@ class BatteryLog(context: Context, private val demo: Boolean, private val scope:
         _history.value = h ?: BatteryHistory()
     }
 
-    fun record(battery: Battery, noise: NoiseControl?, now: Long = System.currentTimeMillis()) {
+    fun record(battery: Battery, noise: NoiseControl?, now: Long = System.currentTimeMillis(), single: Boolean = false) {
         if (device == null) return
-        val sample = BatterySample.of(battery, noise, now)
+        val sample = BatterySample.of(battery, noise, now, single)
         // The model reports every state change, most of them with the same battery: check before copying the log.
         if (!_history.value.accepts(sample)) return
         val next = BatteryHistory(_history.value.samples)

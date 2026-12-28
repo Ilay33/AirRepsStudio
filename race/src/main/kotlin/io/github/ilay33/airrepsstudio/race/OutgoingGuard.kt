@@ -20,7 +20,8 @@ object OutgoingGuard {
         // Setting 33 is Conversation Awareness (1/2) on normal firmware. The
         // test-build values ride on the same id and are allowlisted exactly;
         // the firmware-context check below refuses them on every build but
-        // the one that knows them (nod v1.8T8 / two-devices v1.8T10), and
+        // the one that knows them (nod v1.8T8/v1.9 family, two-devices
+        // v1.8T12 only), and
         // BudsSession gates on the exact firmware before building them.
         SettingID.CONVERSATION_AWARENESS to
             (setOf(1, 2) + NodCorrection.ALL_VALUES + TwoDevices.VALUES),
@@ -88,9 +89,9 @@ object OutgoingGuard {
             val value = p.payload.u8(4)
             when {
                 value in NodCorrection.SAVE_VALUES && !TestBuilds.savesNods(firmware) ->
-                    return Verdict(false, "nod save only on ${TestBuilds.NOD_SAVE_FIRMWARE}")
+                    return Verdict(false, "nod save only on ${TestBuilds.NOD_TEST1_FIRMWARE} / ${TestBuilds.NOD_SAVE_FIRMWARE}")
                 value in NodCorrection.VALUES && !TestBuilds.isNodFirmware(firmware) ->
-                    return Verdict(false, "nod command only on ${TestBuilds.NOD_FIRMWARE} / ${TestBuilds.NOD_SAVE_FIRMWARE}")
+                    return Verdict(false, "nod command only on ${TestBuilds.NOD_FIRMWARE} / ${TestBuilds.NOD_TEST1_FIRMWARE} / ${TestBuilds.NOD_SAVE_FIRMWARE}")
                 value in TwoDevices.VALUES && !TestBuilds.isTwoDevicesFirmware(firmware) ->
                     return Verdict(false, "two-devices command only on ${TestBuilds.TWO_DEVICES_FIRMWARE}")
             }

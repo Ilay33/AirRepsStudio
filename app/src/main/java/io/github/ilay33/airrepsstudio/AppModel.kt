@@ -57,6 +57,8 @@ import io.github.ilay33.airrepsstudio.race.ToneEQ
 import io.github.ilay33.airrepsstudio.race.hex
 import io.github.ilay33.airrepsstudio.race.hexBytes
 import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.NodCorrection
+import io.github.ilay33.airrepsstudio.race.TestBuilds
 import io.github.ilay33.airrepsstudio.race.OutgoingGuard
 import io.github.ilay33.airrepsstudio.race.PEQError
 import io.github.ilay33.airrepsstudio.race.WriteAccess
@@ -313,7 +315,7 @@ class AppModel(private val app: Application) {
                     val profile = currentProfile()
                     if (!ok || battery == null || profile == null) return@collect
                     batteryLog.use("profile:${profile.id}", profile.bluetoothName)
-                    batteryLog.record(battery, noise)
+                    batteryLog.record(battery, noise, single = isHeadphones())
                 }
         }
     }
@@ -746,7 +748,6 @@ class AppModel(private val app: Application) {
     /** "Find my sound" plays its variants live; sent again when audio starts, instead of the active EQ. */
     private var preview: Pair<CustomEQ, Double>? = null
     private var sendJob: Job? = null
-    private var lastFit: List<PEQBand>? = null
 
     fun customEQ(id: String): CustomEQ? = _customEQs.value.firstOrNull { it.id == id }
 
@@ -892,6 +893,75 @@ class AppModel(private val app: Application) {
 
     private val ui = app.getSharedPreferences("ui", 0)
 
+    // ---- Nod correction values kept by the app (Studio v2.4.1-v2.4.5)
+    // A firmware update resets the correction saved in the earbuds, so
+    // the app keeps the last applied/saved values and sends them back
+    // when finished v1.9.0 (or Test 1) connects; with nothing stored
+    // the Studio starting values go back instead, even if this app
+    // never saw these earbuds before. The user then saves again in
+    // the earbuds (hint in the Lab panel). An explicitly stored OFF
+    // is respected and nothing is sent.
+    private val _nodSaveAgainHint = MutableStateFlow(false)
+    val nodSaveAgainHint: StateFlow<Boolean> = _nodSaveAgainHint.asStateFlow()
+
+    /** Values this app last applied/saved, or null if it never did. */
+    fun storedNod(): NodCorrection.Setting? =
+        if (!ui.getBoolean("nodStored", false)) null else NodCorrection.Setting(
+            upright = ui.getBoolean("nodUpright", false),
+            left = ui.getInt("nodLeft", NodCorrection.DEFAULT.left),
+            right = ui.getInt("nodRight", NodCorrection.DEFAULT.right),
+        )
+
+    fun storeNod(setting: NodCorrection.Setting) {
+        ui.edit {
+            putBoolean("nodStored", true)
+            putBoolean("nodUpright", setting.upright)
+            putInt("nodLeft", setting.left)
+            putInt("nodRight", setting.right)
+        }
+        _nodSaveAgainHint.value = false
+    }
+
+    private suspend fun resendStoredNod() {
+        val stored = storedNod()
+        val wanted = stored ?: NodCorrection.DEFAULT
+        if (NodCorrection.isOff(wanted)) return
+        runCatching {
+            val now = session.nodState()
+            val own = now.savedOwn
+            val other = now.savedOther
+            val savedBoth = own != null && own.any && own.same &&
+                other != null && other.any && other.same
+            if (savedBoth && stored == null) {
+                // The earbuds already hold their own saved correction
+                // and this app never saw them: adopt it, never clobber.
+                storeNod(now.setting)
+                return@runCatching
+            }
+            if (savedBoth && now.setting == wanted) return@runCatching
+            if (now.setting != wanted) {
+                session.setNod(
+                    upright = wanted.upright, left = wanted.left, right = wanted.right)
+            }
+            storeNod(wanted)
+            _nodSaveAgainHint.value = true
+        }
+    }
+
+    init {
+        // Once per connection to the v1.9 family, after the earbuds are
+        // recognised and shown (the session refuses writes otherwise).
+        viewModelScope.launch {
+            buds.combine(_showsConnected) { b, shown ->
+                if (shown && canWrite(b) && TestBuilds.savesNods(b.chip?.firmware)) {
+                    b.chip?.firmware
+                } else null
+            }.distinctUntilChanged().filter { it != null }.collect {
+                resendStoredNod()
+            }
+        }
+    }
+
     /**
      * The model the user picked from the community table ([CloneModels]) or [CloneModels.UNKNOWN], per key: the chip
      * family (e.g. "AB1562AE") or the detection guess ("huilian"). Goes into the diagnostics report; on a model marked
@@ -998,6 +1068,9 @@ class AppModel(private val app: Application) {
      * `transfer`: opened from "Transfer to another device"; a collection that arrives any other way comes with a warning.
      */
     fun openLink(link: String, transfer: Boolean = false) = receive(transfer) {
+        if (!transfer && link.contains("#eq=2.", ignoreCase = true)) {
+            importEQText(link); return@receive
+        }
         if (PresetLibrary.isLibraryLink(link)) return@receive receive(PresetLibrary.fromLink(link), transfer)
         if (transfer) throw PresetError.NotAPreset
         offer(SharedPreset.fromLink(link))
@@ -1164,9 +1237,23 @@ class AppModel(private val app: Application) {
      * on the buds: switching while their audio stream starts hung the firmware (AB1571AM, Mac and Android,
      * 2026-12-06). Falls back to the preset switch when the factory curve is unknown.
      */
+    /** The live curve the hearing test laid over the buds, to restore it after a slot write. */
+    private var hearingCurve: CustomEQ? = null
+
     fun playForHearingTest(preset: EQPreset) {
         if (_stockCurves.value[preset] == null) { setEQ(preset); return }
-        send(CustomEQ(name = "", bands = emptyList(), mode = EQMode.GRAPHIC, base = preset))
+        val eq = CustomEQ(name = "", bands = emptyList(), mode = EQMode.GRAPHIC, base = preset)
+        hearingCurve = eq
+        sendWhenSlotFree(eq, 0.0)
+    }
+
+    /** Hearing test / Find my sound wait for a running slot write instead of racing it. */
+    private fun sendWhenSlotFree(eq: CustomEQ, trim: Double) {
+        if (_pendingSlot.value == null) { send(eq, trim); return }
+        viewModelScope.launch {
+            while (_pendingSlot.value != null) delay(100)
+            if (preview?.first == eq || hearingCurve == eq) send(eq, trim)
+        }
     }
 
     // ---- Find my sound
@@ -1178,7 +1265,7 @@ class AppModel(private val app: Application) {
     fun previewSound(tone: List<Double>, base: EQPreset, trim: Double = 0.0) {
         val eq = CustomEQ(name = "", bands = SoundAxes.bands(tone), mode = EQMode.GRAPHIC, base = base)
         preview = eq to trim
-        send(eq, trim)
+        sendWhenSlotFree(eq, trim)
     }
 
     /**
@@ -1192,7 +1279,7 @@ class AppModel(private val app: Application) {
         val trims = PreferenceSearch.levelTrims(AirohaPEQ.responseDB(eq.bands, PEQFit.grid), AirohaPEQ.responseDB(flat.bands, PEQFit.grid))
         val next = if (factory) flat to trims.second else eq to trims.first
         preview = next
-        send(next.first, next.second)
+        sendWhenSlotFree(next.first, next.second)
     }
 
     /** The A/B test is over; what plays next is up to the caller ([restore] or [applyCustom]). */
@@ -1224,6 +1311,7 @@ class AppModel(private val app: Application) {
 
     /** Plays [choice] again (after the hearing test, or when it was cancelled or its result discarded). */
     fun restore(choice: Choice?) {
+        hearingCurve = null
         when (choice) {
             // The buds still have this preset; the test only laid a live curve over it: send it again with the
             // compensation (or back to the plain preset when it is off).
@@ -1345,8 +1433,19 @@ class AppModel(private val app: Application) {
             // More than 10 bands, shelves or switched-off bands: the library takes only peaking bands, so fit.
             else -> PEQFit.fit(PEQFit.targetDB(null, user), AirohaPEQ.MAX_BANDS)
         }
-        val matched = PEQFit.levelMatchedMaster(b, PEQFit.targetDB(base, user))
-        return b to (matched + minOf(0.0, trim)).coerceIn(AirohaPEQ.MASTER_MIN, AirohaPEQ.MASTER_MAX)
+        val target = PEQFit.targetDB(base, user)
+        var bands = b
+        var matched = PEQFit.levelMatchedMaster(bands, target)
+        if (matched <= AirohaPEQ.MASTER_MIN) {
+            // Too loud for the master range: within 5 dB the fit gives
+            // way (gains scale down) instead of playing too loud.
+            val scale = PEQFit.giveWayScale(PEQFit.uncoercedMaster(bands, target))
+            if (scale < 1.0) {
+                bands = bands.map { it.copy(gain = it.gain * scale) }
+                matched = PEQFit.levelMatchedMaster(bands, target)
+            }
+        }
+        return bands to (matched + minOf(0.0, trim)).coerceIn(AirohaPEQ.MASTER_MIN, AirohaPEQ.MASTER_MAX)
     }
 
     /** Sends the newest curve; while one is in flight only the latest waiting curve is kept. */
@@ -1365,10 +1464,10 @@ class AppModel(private val app: Application) {
                     _error.value = getApplication<Application>().getString(
                         if (buds.value.allowsCustomEQ) R.string.error_stock_pending else R.string.error_stock_unknown)
                 }
-                val warm = lastFit
                 val extra = hearingBands()
-                val (bands, master) = withContext(Dispatchers.Default) { curveToSend(next.bands + extra, base, warm, trim) }
-                if (base != null) lastFit = bands
+                // No warm start from the previous EQ: the same EQ always
+                // fits the same way, whatever played before it.
+                val (bands, master) = withContext(Dispatchers.Default) { curveToSend(next.bands + extra, base, null, trim) }
                 try {
                     try {
                         session.setCustomEQ(bands, master)
@@ -1546,6 +1645,7 @@ class AppModel(private val app: Application) {
 
     /** Plays a slot that no EQ of the app owns (stored there by Flycc or another app). */
     fun playSlot(index: Int) {
+        if (preview != null || hearingSuspended) return
         if (_pendingEQ.value != null || !canUseSlots(buds.value)) return
         selectSlot(index)
     }
@@ -1602,6 +1702,7 @@ class AppModel(private val app: Application) {
     fun saveToSlot(id: String, index: Int) {
         val eq = customEQ(id) ?: return
         if (_pendingSlot.value != null) return
+        val activeBefore = _activeCustomID.value
         _slotChoice.value = null
         val replaced = buds.value.customSlots?.firstOrNull { it.index == index }?.let(::slotOwner)?.takeIf { it.id != id }
         _pendingSlot.value = index
@@ -1611,7 +1712,18 @@ class AppModel(private val app: Application) {
                 queuedCurve = null
                 sendJob?.join()
                 storeInSlot(eq, index, select = true)
-                setActive(null)
+                val chosenDuring = _activeCustomID.value
+                when {
+                    // An EQ chosen while the slot was writing wins over
+                    // the slot selection: play it again, keep it active.
+                    chosenDuring != null && chosenDuring != activeBefore ->
+                        applyCustom(chosenDuring)
+                    // Find my sound / hearing test was playing: restore
+                    // that sound, also when it came from a slot.
+                    preview != null -> send(preview!!.first, preview!!.second)
+                    hearingCurve != null -> send(hearingCurve!!)
+                    else -> setActive(null)
+                }
                 _error.value = null
                 if (replaced != null) {
                     offerUndo(getApplication<Application>().getString(R.string.slot_replaced, replaced.name)) {
@@ -2529,6 +2641,9 @@ class AppModel(private val app: Application) {
 
     /** Puts the shown profile's EQs, tuning, factory tunings and model choice in place. Sends nothing. */
     private fun loadProfileData() {
+        // Undo belongs to the profile it was offered on: switching ends it
+        // (finalising it) instead of undoing into the other profile.
+        dismissUndo()
         // DSP/chime readings belong to the previous profile's buds: drop and re-read if shown.
         resetDspState()
         val id = _currentProfileID.value
@@ -2536,7 +2651,6 @@ class AppModel(private val app: Application) {
         store = CustomEQStore(app, isDemo, id ?: "none")
         prefs = profileStore.stockPrefs(id)
         queuedCurve = null
-        lastFit = null
         _customEQs.value = store.load()
         _activeCustomID.value = store.activeID?.takeIf { a -> _customEQs.value.any { it.id == a } }
         _hearing.value = store.hearing

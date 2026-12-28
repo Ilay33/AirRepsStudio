@@ -156,6 +156,15 @@ internal object StudioDesign {
     val accent: Color get() = accentState
     val coral = Color(0xFFF84A32)
     val good = Color(0xFF29A86B)
+    // Status colours in one place (Home buds/case, warnings, errors):
+    // open = case awake/reporting, connected, charging, updating.
+    val statusOpen = Color(0xFF4EC8E8)
+    val statusConnected = good
+    val statusCharging = Color(0xFFED9E21)
+    val statusUpdating = Color(0xFFA184F5)
+    val statusUnknown = Color(0xFF9A9A9D)
+    val warning = Color(0xFFFFB340)
+    val danger = Color(0xFFF2555A)
     var darkState by mutableStateOf(true)
     var auraState by mutableStateOf(false)
     val dark: Boolean get() = darkState
@@ -170,6 +179,9 @@ internal object StudioDesign {
     val glassHighlight: Color get() = text.copy(alpha = .24f)
     val glassEdge: Color get() = text.copy(alpha = .16f)
     val glassInnerGlow: Color get() = text.copy(alpha = .07f)
+    // Battery ring track/label follow light/dark instead of fixed dark greys.
+    val ringTrack: Color get() = if (dark) Color(0xFF29292C) else Color(0xFFD8DEE2)
+    val ringText: Color get() = if (dark) Color(0xFF9A9A9D) else Color(0xFF5B666E)
     val rainbow = listOf(
         Color(0xFF4EC8E8).copy(alpha = .30f), Color(0xFFA184F5).copy(alpha = .24f),
         Color(0xFFFF8495).copy(alpha = .26f), Color(0xFFFFD47E).copy(alpha = .20f),

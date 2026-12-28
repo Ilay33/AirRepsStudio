@@ -155,19 +155,20 @@ internal fun DisconnectedStudioScreen(
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Settings, stringResource(R.string.studio_language_settings), Modifier.size(26.dp), tint = StudioDesign.accent)
+                UpdateSettingsDot(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
             }
         }
         Column(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 25.dp).padding(top = 44.dp, bottom = 112.dp),
+                .padding(horizontal = 25.dp).padding(top = 16.dp, bottom = 112.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(8.dp))
             Image(
                 painterResource(R.drawable.studio_icon), null,
                 Modifier.size(96.dp).clip(RoundedCornerShape(27.dp)),
             )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(14.dp))
             Text("AirReps Studio", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(7.dp))
             Text(
@@ -175,7 +176,7 @@ internal fun DisconnectedStudioScreen(
                 color = Color.White.copy(alpha = .72f), fontSize = 15.sp, lineHeight = 21.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp),
             )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(18.dp))
             if (searching) {
                 Text(stringResource(R.string.studio_searching), color = Color.White, fontSize = 14.sp)
                 Spacer(Modifier.height(14.dp))
@@ -191,13 +192,13 @@ internal fun DisconnectedStudioScreen(
                     Spacer(Modifier.height(14.dp))
                 }
             }
-            Spacer(Modifier.height(56.dp))
+            Spacer(Modifier.height(20.dp))
             SafetyNote(Icons.Rounded.Lock, stringResource(R.string.studio_safety_read_only))
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(10.dp))
             SafetyNote(Icons.Rounded.WifiTethering, stringResource(R.string.studio_safety_audio))
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(10.dp))
             SafetyNote(Icons.Rounded.Bluetooth, stringResource(R.string.panel_help_bes_body))
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(18.dp))
             ActionPill(stringResource(R.string.studio_connect), onConnect, primary = true, enabled = !searching)
             Spacer(Modifier.height(10.dp))
             ActionPill(stringResource(R.string.studio_show_all_devices), onShowAllDevices, primary = false, enabled = !searching)
@@ -274,7 +275,7 @@ internal fun StudioControlsScreen(
                         Icon(Icons.Rounded.Settings, "App settings", Modifier.size(22.dp), tint = StudioDesign.accent)
                     }
                 }
-                Box(Modifier.size(9.dp).align(Alignment.TopEnd).clip(CircleShape).background(StudioDesign.good))
+                UpdateSettingsDot(Modifier.align(Alignment.TopEnd))
             }
         }
         Text(profile, color = StudioDesign.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -1135,13 +1136,13 @@ private fun FirmwareReportView(r: FirmwareFileVerify.Report) {
             FirmwareFileVerify.Verdict.MATCH ->
                 "Project matches these earbuds." to StudioDesign.good
             FirmwareFileVerify.Verdict.MISMATCH ->
-                "⚠ WARNING: This package is for a different model (${r.packageProject ?: "unknown"}) than your earbuds (${r.deviceProject ?: "unknown"}). Flashing it can brick them — Install is blocked." to Color(0xFFF2555A)
+                "⚠ WARNING: This package is for a different model (${r.packageProject ?: "unknown"}) than your earbuds (${r.deviceProject ?: "unknown"}). Flashing it can brick them — Install is blocked." to StudioDesign.danger
             FirmwareFileVerify.Verdict.UNKNOWN_DEVICE ->
                 "Connect the earbuds so the package can be checked against them." to StudioDesign.secondary
             FirmwareFileVerify.Verdict.UNKNOWN_PACKAGE ->
-                "Could not identify this package's project from its name." to Color(0xFFF2555A)
+                "Could not identify this package's project from its name." to StudioDesign.danger
             FirmwareFileVerify.Verdict.EMPTY ->
-                "File is empty." to Color(0xFFF2555A)
+                "File is empty." to StudioDesign.danger
         }
         Text(text, color = color, fontSize = 13.sp, lineHeight = 18.sp)
 }
@@ -1151,7 +1152,7 @@ private fun FirmwareReportView(r: FirmwareFileVerify.Report) {
 private fun FirmwareReadyCheck(ok: Boolean, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(if (ok) "✓" else "✗",
-            color = if (ok) StudioDesign.good else Color(0xFFF2555A),
+            color = if (ok) StudioDesign.good else StudioDesign.danger,
             fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(8.dp))
         Text(label, color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
@@ -1233,9 +1234,105 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                 else -> FirmwareFileVerify.extractProjectCode(name) in activeProjects
             }
         }
-            // Recommended ULTRA v1.8.0 for Pro 2 V5.3 TB first,
-            // so it is not buried mid-list among the test builds.
-            .sortedByDescending { it == "V310.1.705.59_ultra_v1.8.0_fota.bin" }
+    }
+    // Grouped like the site versions list: Recommended first, then
+    // other community versions, experimental tester builds last.
+    // Headings only - no Recommended badge on the rows themselves.
+    val groupedNames = listOf(
+        R.string.panel_recommended_heading to
+            names.filter { FirmwareCatalog.isRecommended(it) },
+        R.string.panel_other_community_versions to
+            names.filter { !FirmwareCatalog.isRecommended(it) && !FirmwareCatalog.isTester(it) },
+        R.string.panel_experimental_testers_wanted to
+            names.filter { !FirmwareCatalog.isRecommended(it) && FirmwareCatalog.isTester(it) },
+    )
+    // One download/verify path for catalog rows and for the status
+    // card Get button (both files of a dual L/R recommended pack).
+    fun downloadPackages(toGet: List<String>) {
+        if (busy != null || toGet.isEmpty()) return
+        error = null
+        scope.launch {
+            for (name in toGet) {
+                busy = name
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val dir = java.io.File(context.filesDir, "firmware").apply { mkdirs() }
+                        require('/' !in name && '\\' !in name && ".." !in name) { "Bad package name" }
+                        val file = java.io.File(dir, name)
+                        if (file.exists() && runCatching { io.github.ilay33.airrepsstudio.race.FotaPackage.parse(file.readBytes()) }.isFailure) file.delete()
+                        if (!file.exists()) {
+                            val tmp = java.io.File(dir, "$name.tmp")
+                            try {
+                                val conn = java.net.URL(FirmwareCatalog.urlFor(name)).openConnection() as java.net.HttpURLConnection
+                                conn.connectTimeout = 15000; conn.readTimeout = 30000
+                                val bytes = conn.inputStream.use { it.readNBytes(16 * 1024 * 1024) }
+                                require(bytes.isNotEmpty()) { "Download was empty" }
+                                io.github.ilay33.airrepsstudio.race.FotaPackage.parse(bytes)
+                                tmp.writeBytes(bytes); tmp.renameTo(file)
+                            } finally { tmp.delete() }
+                        }
+                        file.readBytes().let { b -> FirmwareFileVerify.inspect(name, b, deviceFirmware) to runCatching { io.github.ilay33.airrepsstudio.race.FotaPackage.parse(b) }.getOrNull() }
+                    }
+                }
+                report = result.getOrNull()?.first
+                pickedPkg = result.getOrNull()?.second
+                ownBytes = null; ownName = null
+                riskAccepted = false; flashDone = false; flashStopped = false; flashError = null
+                error = result.exceptionOrNull()?.message
+                if (error != null) break
+            }
+            busy = null
+        }
+    }
+    // Firmware status like the site: now on your earbuds, then the
+    // recommended pick for this project. An unread model recommends
+    // nothing, so no card until the project is known.
+    if (deviceProject != null) {
+        val pickFiles = FirmwareCatalog.recommendedForProject(deviceProject)
+        val pickVersion = FirmwareCatalog.recommendedVersionForProject(deviceProject)
+        Text(stringResource(R.string.panel_now_on_earbuds),
+            color = StudioDesign.secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(deviceFirmware ?: stringResource(R.string.panel_unknown),
+            color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        if (pickVersion == null || pickFiles.isEmpty()) {
+            Text(stringResource(R.string.panel_no_recommended),
+                color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+        } else {
+            val installedPick = FirmwareCatalog.isRecommendedInstalled(deviceProject, deviceFirmware)
+            Text(stringResource(R.string.panel_recommended_for_earbuds),
+                color = StudioDesign.secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(pickVersion,
+                style = androidx.compose.ui.text.TextStyle(
+                    brush = Brush.linearGradient(listOf(Color(0xFF8FD0E1), Color(0xFFF59A94)))),
+                fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.panel_community_version),
+                color = StudioDesign.secondary, fontSize = 12.sp)
+            io.github.ilay33.airrepsstudio.race.FirmwareNotes.note(pickFiles.first())?.let {
+                Text(it, color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            if (installedPick) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("\u2713", color = StudioDesign.good,
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(7.dp))
+                    Text(stringResource(R.string.panel_have_recommended),
+                        color = StudioDesign.good, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold)
+                }
+            } else if (FirmwareCatalog.isTesterFirmware(deviceFirmware)) {
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.panel_tester_go_back),
+                    color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            ActionPill(stringResource(
+                if (installedPick) R.string.panel_install_it_again
+                else R.string.panel_get_this_update),
+                { downloadPackages(pickFiles) }, primary = true, enabled = busy == null)
+        }
+        Spacer(Modifier.height(12.dp))
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -1289,42 +1386,19 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         Spacer(Modifier.height(6.dp))
         Text("⚠ WARNING: $activeModel is not your earbuds' model ($deviceProject). " +
             "Flashing a package for another model can brick your earbuds — Install stays blocked for mismatches.",
-            color = Color(0xFFF2555A), fontSize = 12.sp, lineHeight = 17.sp)
+            color = StudioDesign.danger, fontSize = 12.sp, lineHeight = 17.sp)
     }
     Spacer(Modifier.height(6.dp))
-    names.forEach { name ->
+    groupedNames.forEach { (heading, group) ->
+        if (group.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(heading), color = StudioDesign.secondary,
+                fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            group.forEach { name ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                 .clickable(enabled = busy == null, role = Role.Button) {
-                    busy = name; error = null
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val dir = java.io.File(context.filesDir, "firmware").apply { mkdirs() }
-                                require('/' !in name && '\\' !in name && ".." !in name) { "Bad package name" }
-                                val file = java.io.File(dir, name)
-                                if (file.exists() && runCatching { io.github.ilay33.airrepsstudio.race.FotaPackage.parse(file.readBytes()) }.isFailure) file.delete()
-                                if (!file.exists()) {
-                                    val tmp = java.io.File(dir, "$name.tmp")
-                                    try {
-                                        val conn = java.net.URL(FirmwareCatalog.urlFor(name)).openConnection() as java.net.HttpURLConnection
-                                        conn.connectTimeout = 15000; conn.readTimeout = 30000
-                                        val bytes = conn.inputStream.use { it.readNBytes(16 * 1024 * 1024) }
-                                        require(bytes.isNotEmpty()) { "Download was empty" }
-                                        io.github.ilay33.airrepsstudio.race.FotaPackage.parse(bytes)
-                                        tmp.writeBytes(bytes); tmp.renameTo(file)
-                                    } finally { tmp.delete() }
-                                }
-                                file.readBytes().let { b -> FirmwareFileVerify.inspect(name, b, deviceFirmware) to runCatching { io.github.ilay33.airrepsstudio.race.FotaPackage.parse(b) }.getOrNull() }
-                            }
-                        }
-                        report = result.getOrNull()?.first
-                        pickedPkg = result.getOrNull()?.second
-                        ownBytes = null; ownName = null
-                        riskAccepted = false; flashDone = false; flashStopped = false; flashError = null
-                        error = result.exceptionOrNull()?.message
-                        busy = null
-                    }
+                    downloadPackages(listOf(name))
                 }.padding(vertical = 10.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1332,19 +1406,19 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                 Text(name.removeSuffix("_fota.bin").removeSuffix(".up"), color = StudioDesign.text, fontSize = 13.sp)
                 Text((FirmwareFileVerify.extractProjectCode(name) ?: stringResource(R.string.panel_other_model)) +
                     if (FirmwareCatalog.isTester(name)) stringResource(R.string.panel_tester_row) else "",
-                    color = if (FirmwareCatalog.isTester(name)) Color(0xFFFFB340) else StudioDesign.secondary, fontSize = 11.sp)
+                    color = if (FirmwareCatalog.isTester(name)) StudioDesign.warning else StudioDesign.secondary, fontSize = 11.sp)
                 io.github.ilay33.airrepsstudio.race.FirmwareNotes.note(name)?.let {
                     Text(it, color = StudioDesign.secondary, fontSize = 11.sp, lineHeight = 15.sp)
                 }
                 if (FirmwareCatalog.isMaxPackage(name)) {
-                    Text(stringResource(R.string.panel_max_unrecoverable), color = Color(0xFFF2555A),
+                    Text(stringResource(R.string.panel_max_unrecoverable), color = StudioDesign.danger,
                         fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
                 if (name in FirmwareCatalog.maxUnrecoverableFiles) {
-                    Text(stringResource(R.string.panel_max_warning), color = Color(0xFFF2555A), fontSize = 11.sp, lineHeight = 15.sp)
+                    Text(stringResource(R.string.panel_max_warning), color = StudioDesign.danger, fontSize = 11.sp, lineHeight = 15.sp)
                 }
                 if (FirmwareCatalog.isGuideOnlyPackage(name)) {
-                    Text(stringResource(R.string.panel_guide_only), color = Color(0xFFFFB340),
+                    Text(stringResource(R.string.panel_guide_only), color = StudioDesign.warning,
                         fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -1365,8 +1439,10 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                     if (report?.fileName == name) report = null
                     deleted++
                 }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Rounded.Delete, "Delete download", tint = Color(0xFFF2555A), modifier = Modifier.size(19.dp))
+                    Icon(Icons.Rounded.Delete, "Delete download", tint = StudioDesign.danger, modifier = Modifier.size(19.dp))
                 }
+            }
+        }
             }
         }
     }
@@ -1420,7 +1496,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     ActionPill(if (ownBusy) "Checking your file…" else "Use your own .bin file",
         { ownPicker.launch(arrayOf("*/*")) }, primary = false, enabled = !ownBusy && busy == null)
-    error?.let { Text(it, color = Color(0xFFF2555A), fontSize = 13.sp) }
+    error?.let { Text(it, color = StudioDesign.danger, fontSize = 13.sp) }
     report?.let { FirmwareReportView(it) }
     val testerHeaderFrom = pickedPkg?.let {
         FirmwareCatalog.testerHeaderShas[it.headerSha256.lowercase()]
@@ -1436,7 +1512,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     if (withheldBlocked != null) {
         Spacer(Modifier.height(8.dp))
         Text("This build is held back by AirReps Studio pending hardware confirmation — Install is blocked.",
-            color = Color(0xFFF2555A), fontSize = 13.sp, lineHeight = 18.sp,
+            color = StudioDesign.danger, fontSize = 13.sp, lineHeight = 18.sp,
             fontWeight = FontWeight.SemiBold)
     }
     if (testerBlocked != null) {
@@ -1444,12 +1520,12 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         Text(stringResource(R.string.panel_tester_blocked,
             (FirmwareCatalog.testerFromVersions[testerBlocked.fileName] ?: testerHeaderFrom)?.joinToString(" / ") ?: stringResource(R.string.panel_tester_base),
             deviceFirmware ?: stringResource(R.string.panel_unknown)),
-            color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)
+            color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
     }
     if (report?.packageProject == MaxPreflight.DUAL_CUP_PROJECT ||
         report?.deviceProject == MaxPreflight.DUAL_CUP_PROJECT) {
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.panel_max_dual_cup), color = Color(0xFFF2555A),
+        Text(stringResource(R.string.panel_max_dual_cup), color = StudioDesign.danger,
             fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
     }
     val soundWiping = report?.takeIf {
@@ -1460,7 +1536,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.panel_sound_wiping_blocked,
             soundWiping.packageProject ?: soundWiping.deviceProject ?: ""),
-            color = Color(0xFFF2555A), fontSize = 13.sp, lineHeight = 18.sp,
+            color = StudioDesign.danger, fontSize = 13.sp, lineHeight = 18.sp,
             fontWeight = FontWeight.SemiBold)
     }
     val isMaxByContent = pickedPkg?.targetProject in setOf("H20", "H23", "H230", "H25")
@@ -1538,24 +1614,24 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         if (installable == null) {
             Spacer(Modifier.height(8.dp))
             Text("Install is blocked for this package — see the warning above.",
-                color = Color(0xFFF2555A), fontSize = 13.sp, lineHeight = 18.sp)
+                color = StudioDesign.danger, fontSize = 13.sp, lineHeight = 18.sp)
         } else {
             val name = installable.fileName
             if (FirmwareCatalog.isTester(name) || testerHeaderFrom != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.panel_install_tester_q), color = Color(0xFFFFB340),
+                Text(stringResource(R.string.panel_install_tester_q), color = StudioDesign.warning,
                     fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
             }
             if (isMaxPackage) {
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.panel_max_unrecoverable), color = Color(0xFFF2555A),
+                Text(stringResource(R.string.panel_max_unrecoverable), color = StudioDesign.danger,
                     fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.panel_exp_max_body, name, deviceProject ?: "unknown"),
                     color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
             }
             if (name in FirmwareCatalog.maxUnrecoverableFiles) {
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.panel_max_warning), color = Color(0xFFF2555A),
+                Text(stringResource(R.string.panel_max_warning), color = StudioDesign.danger,
                     fontSize = 13.sp, lineHeight = 18.sp)
             }
             Spacer(Modifier.height(8.dp))
@@ -1595,7 +1671,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         Spacer(Modifier.height(8.dp))
         Text("Stopped before finishing. The earbuds keep their current firmware — " +
             "you can install again from step 2.",
-            color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)
+            color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
     }
     if (flashDone) {
         Spacer(Modifier.height(14.dp))
@@ -1612,7 +1688,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     flashError?.let {
         Spacer(Modifier.height(8.dp))
-        Text(it, color = Color(0xFFF2555A), fontSize = 13.sp, lineHeight = 18.sp)
+        Text(it, color = StudioDesign.danger, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 @Composable
@@ -1647,7 +1723,7 @@ private fun StudioIdentityValue(label: String, value: String, singleLine: Boolea
 
 @Composable
 private fun InfoChip(label: String) {
-    Text(label, Modifier.clip(CircleShape).background(Color.White.copy(alpha = .075f)).padding(horizontal = 9.dp, vertical = 6.dp),
+    Text(label, Modifier.clip(CircleShape).background(StudioDesign.capsule).padding(horizontal = 9.dp, vertical = 6.dp),
         color = StudioDesign.secondary, fontSize = 10.sp, maxLines = 1)
 }
 
@@ -1657,51 +1733,216 @@ private fun SectionTitle(title: String) {
 }
 
 /** Exact Pro-style source artwork and relative positions used by iOS BatteryOverview. */
+private enum class HomeItemStatus { OPEN, CONNECTED, CHARGING, UPDATING, UNKNOWN }
+
+private fun homeItemStatus(indicator: BatteryIndicators.Indicator, isCase: Boolean): HomeItemStatus = when {
+    indicator.percent == null -> HomeItemStatus.UNKNOWN
+    indicator.charging -> HomeItemStatus.CHARGING
+    // A case that reports its battery is awake with the lid open; a bud
+    // that reports is connected. No updating state reaches Home (flashing
+    // state lives in the Firmware tab), so UPDATING is never derived here.
+    isCase -> HomeItemStatus.OPEN
+    else -> HomeItemStatus.CONNECTED
+}
+
 @Composable
-internal fun BatteryOverview(buds: BudsState) {
+private fun homeStatusColor(status: HomeItemStatus): Color = when (status) {
+    HomeItemStatus.OPEN -> StudioDesign.statusOpen
+    HomeItemStatus.CONNECTED -> StudioDesign.statusConnected
+    HomeItemStatus.CHARGING -> StudioDesign.statusCharging
+    HomeItemStatus.UPDATING -> StudioDesign.statusUpdating
+    HomeItemStatus.UNKNOWN -> StudioDesign.statusUnknown
+}
+
+@Composable
+private fun homeStatusLabel(status: HomeItemStatus): String = stringResource(
+    when (status) {
+        HomeItemStatus.OPEN -> R.string.panel_home_status_open
+        HomeItemStatus.CONNECTED -> R.string.panel_home_connected
+        HomeItemStatus.CHARGING -> R.string.panel_home_charging
+        HomeItemStatus.UPDATING -> R.string.panel_home_status_updating
+        HomeItemStatus.UNKNOWN -> R.string.panel_home_status_not_reported
+    },
+)
+
+/**
+ * Home buds/case artwork with battery rings (Home only; Controls keeps the
+ * plain battery card). Placing and sizing are the pre-2.4.0 layout (70dp
+ * items, percent under the ring, L / R / Case under that); only the ring
+ * and bolt colours follow the site status colours. Tapping an item opens
+ * its details below, including the Bluetooth name and address when known.
+ */
+@Composable
+internal fun BatteryOverview(
+    buds: BudsState,
+    bluetoothName: String? = null,
+    bluetoothAddress: String? = null,
+) {
     val battery = BatteryIndicators.from(buds.battery)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(252.dp).padding(top = 12.dp)) {
-        val budsCenter = maxWidth * .25f - 9.dp
-        val caseCenter = maxWidth * .70f + 7.dp
-        Image(
-            painterResource(R.drawable.airpro_buds),
-            contentDescription = "AirPods Pro style earbuds",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.offset(x = budsCenter - 52.dp, y = 21.5.dp).size(width = 104.dp, height = 82.dp),
-        )
-        Image(
-            painterResource(R.drawable.airpro_case),
-            contentDescription = "AirPods Pro style charging case",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.offset(x = caseCenter - 90.35.dp, y = 0.dp).size(width = 180.7.dp, height = 125.dp),
-        )
-        // Each ring sits directly under its artwork: left bud, right bud, case.
-        BatteryUnit("L", battery.left, Modifier.align(Alignment.BottomStart).offset(x = budsCenter - 67.dp).width(70.dp))
-        BatteryUnit("R", battery.right, Modifier.align(Alignment.BottomStart).offset(x = budsCenter - 3.dp).width(70.dp))
-        BatteryUnit("Case", battery.case, Modifier.align(Alignment.BottomStart).offset(x = caseCenter - 35.dp).width(70.dp))
+    var selected by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(252.dp).padding(top = 12.dp)) {
+            // Centres give equal outer margins to the visible artwork
+            // (alpha half-widths: buds 58.44dp at 124.8dp wide, case
+            // 80.1dp), keeping the previous centre distance. The old
+            // .25/.70 centres left the buds side ~11dp wider than the
+            // case side at phone width, so the row looked off-balance.
+            val budsCenter = maxWidth * .275f - 18.83.dp
+            val caseCenter = maxWidth * .725f - 2.83.dp
+            Image(
+                painterResource(R.drawable.airpro_buds),
+                contentDescription = "AirPods Pro style earbuds",
+                contentScale = ContentScale.Fit,
+                // Buds float above the case baseline at y 21.5dp, as
+                // before; Ilay confirmed the float was ok. Artwork is
+                // 20% bigger than the old 104x82dp (124.8x98.4dp, same
+                // aspect); its bottom at 119.9dp still clears the rings.
+                modifier = Modifier.offset(x = budsCenter - 62.4.dp, y = 21.5.dp).size(width = 124.8.dp, height = 98.4.dp),
+            )
+            Image(
+                painterResource(R.drawable.airpro_case),
+                contentDescription = "AirPods Pro style charging case",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.offset(x = caseCenter - 90.35.dp, y = 0.dp).size(width = 180.7.dp, height = 125.dp),
+            )
+            // Each ring sits directly under its artwork: left bud, right
+            // bud, case. Bud centres inside airpro_buds.png are at
+            // 226/920 and 692/920 of the 124.8dp width (same points the
+            // widget uses), i.e. budsCenter -31.74dp and +31.47dp; the
+            // 70dp item offsets below put each ring centre exactly
+            // there. Case alpha centre is the image
+            // centre, so its -35dp offset was already exact. Offsets
+            // mirror with layout direction, so RTL keeps L under the
+            // right-hand bud like the widget.
+            BatteryUnit(
+                "L", R.string.panel_home_item_left, battery.left, isCase = false,
+                selected = selected == "left",
+                onTap = { selected = if (selected == "left") null else "left" },
+                modifier = Modifier.align(Alignment.BottomStart).offset(x = budsCenter - 66.74.dp).width(70.dp),
+            )
+            BatteryUnit(
+                "R", R.string.panel_home_item_right, battery.right, isCase = false,
+                selected = selected == "right",
+                onTap = { selected = if (selected == "right") null else "right" },
+                modifier = Modifier.align(Alignment.BottomStart).offset(x = budsCenter - 3.53.dp).width(70.dp),
+            )
+            BatteryUnit(
+                "Case", R.string.panel_home_item_case, battery.case, isCase = true,
+                selected = selected == "case",
+                onTap = { selected = if (selected == "case") null else "case" },
+                modifier = Modifier.align(Alignment.BottomStart).offset(x = caseCenter - 35.dp).width(70.dp),
+            )
+        }
+        val detail = when (selected) {
+            "left" -> Triple(R.string.panel_home_item_left, battery.left, false)
+            "right" -> Triple(R.string.panel_home_item_right, battery.right, false)
+            "case" -> Triple(R.string.panel_home_item_case, battery.case, true)
+            else -> null
+        }
+        if (detail != null) {
+            val (nameRes, indicator, isCase) = detail
+            val status = homeItemStatus(indicator, isCase)
+            Spacer(Modifier.height(8.dp))
+            StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(9.dp).clip(CircleShape)
+                                .background(homeStatusColor(status)),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(nameRes), color = StudioDesign.text,
+                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    StudioIdentityValue(
+                        stringResource(R.string.panel_home_detail_status),
+                        homeStatusLabel(status),
+                    )
+                    StudioIdentityValue(
+                        stringResource(R.string.panel_home_detail_battery),
+                        indicator.percent?.let { "$it%" }
+                            ?: stringResource(R.string.panel_home_detail_unknown),
+                    )
+                    StudioIdentityValue(
+                        stringResource(R.string.panel_home_detail_bluetooth_name),
+                        bluetoothName?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.panel_home_detail_unknown),
+                    )
+                    StudioIdentityValue(
+                        stringResource(R.string.panel_home_detail_bluetooth_address),
+                        bluetoothAddress?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.panel_home_detail_unknown),
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun BatteryUnit(label: String, indicator: BatteryIndicators.Indicator, modifier: Modifier = Modifier) {
+private fun BatteryUnit(
+    label: String,
+    nameRes: Int,
+    indicator: BatteryIndicators.Indicator,
+    isCase: Boolean,
+    selected: Boolean,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val percent = indicator.percent
     val alpha = if (percent == null) .46f else 1f
-    Column(modifier.height(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val status = homeItemStatus(indicator, isCase)
+    val statusColor = homeStatusColor(status)
+    val name = stringResource(nameRes)
+    val statusLabel = homeStatusLabel(status)
+    Column(
+        modifier.height(104.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) StudioDesign.capsule else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onTap)
+            .semantics {
+                contentDescription =
+                    "$name, $statusLabel, ${percent?.let { "$it percent" } ?: "battery unknown"}"
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                drawCircle(Color(0xFF29292C).copy(alpha = alpha), style = Stroke(width = 3.dp.toPx()))
-                if (percent != null) drawArc(StudioDesign.good, -90f, 360f * percent.coerceIn(0, 100) / 100f, false,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                // Inset by half the stroke: a full-size circle centres the
+                // stroke on the canvas edge and clips its outer half flat.
+                val stroke = 3.dp.toPx()
+                val radius = (size.minDimension - stroke) / 2f
+                drawCircle(
+                    StudioDesign.ringTrack.copy(alpha = alpha), radius, center,
+                    style = Stroke(width = stroke),
+                )
+                if (percent != null) drawArc(
+                    statusColor, -90f, 360f * percent.coerceIn(0, 100) / 100f, false,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = Size(radius * 2f, radius * 2f),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
             }
             if (indicator.charging && percent != null) {
-                Icon(Icons.Rounded.Bolt, contentDescription = "Charging", modifier = Modifier.size(20.dp), tint = StudioDesign.good)
+                Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(20.dp), tint = statusColor)
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text(percent?.let { "$it%" } ?: "–", color = Color(0xFF9A9A9D), fontSize = 16.sp,
-            modifier = Modifier.semantics {
-                contentDescription = "$label battery ${percent?.let { "$it percent" } ?: "unknown"}${if (indicator.charging && percent != null) ", charging" else ""}"
-            })
-        Text(label, color = StudioDesign.secondary.copy(alpha = alpha), fontSize = 11.sp)
+        // Pre-2.4.0 layout: percent under the ring, label under that.
+        // Unknown shows a dash, never a fake 0%.
+        Text(
+            percent?.let { "$it%" } ?: "–",
+            color = StudioDesign.ringText, fontSize = 16.sp, maxLines = 1,
+        )
+        // Same label font as the battery widget: 12sp medium
+        // (sans-serif-medium). Colour stays theme secondary so light
+        // mode and the unknown-battery dimming still work.
+        Text(
+            label, color = StudioDesign.secondary.copy(alpha = alpha),
+            fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        )
     }
 }

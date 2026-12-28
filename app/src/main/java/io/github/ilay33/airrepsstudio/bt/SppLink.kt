@@ -76,6 +76,8 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
     private var listener: EarbudTransport.Listener? = null
     @Volatile private var socket: BluetoothSocket? = null
+    /** Socket whose blocking connect is running, so stop/timeout can free the channel. */
+    @Volatile private var connectingSocket: BluetoothSocket? = null
     /** Address of the buds on the RACE channel right now (memory only; for the HR check). */
     @Volatile var connectedAddress: String? = null
     override val activeAddress: String? get() = connectedAddress
@@ -161,6 +163,10 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
         loop?.cancel()
         writer?.cancel()
         loop = null
+        writer = null
+        // Free the channel even while a connect is still blocking.
+        connectingSocket?.let { runCatching { it.close() } }
+        connectingSocket = null
         runCatching { context.unregisterReceiver(receiver) }
         closeSocket()
         a2dp?.let { adapter?.closeProfileProxy(BluetoothProfile.A2DP, it) }
@@ -198,7 +204,15 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
             for (device in candidates) {
                 val name = displayName(device)
                 _state.value = State.Connecting(name)
-                val s = withContext(Dispatchers.IO) { open(device) }
+                // A connect gives up after 15 s; closing the socket frees
+                // the channel the blocking connect is holding.
+                val s = kotlinx.coroutines.withTimeoutOrNull(15_000) {
+                    withContext(Dispatchers.IO) { open(device) }
+                }
+                if (s == null) {
+                    connectingSocket?.let { runCatching { it.close() } }
+                    connectingSocket = null
+                }
                 if (s != null) { connected = device to s; break }
             }
             if (connected == null) {
@@ -231,10 +245,19 @@ class SppLink(private val context: Context, private val scope: CoroutineScope) :
         } catch (_: Exception) {
             return null
         }
+        connectingSocket = s
         return try {
             s.connect() // blocks until connected or refused (SDP has no Airoha service, channel busy, out of range)
-            s
+            if (connectingSocket !== s) {
+                // Timed out or stopped meanwhile: do not keep the channel.
+                runCatching { s.close() }
+                null
+            } else {
+                connectingSocket = null
+                s
+            }
         } catch (_: Exception) { // IOException, or SecurityException if a permission is missing: never crash
+            if (connectingSocket === s) connectingSocket = null
             runCatching { s.close() }
             null
         }

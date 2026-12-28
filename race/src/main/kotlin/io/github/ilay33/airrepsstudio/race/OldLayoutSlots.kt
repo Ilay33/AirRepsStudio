@@ -35,6 +35,14 @@ object OldLayoutSlots {
         PEQBand(250.0, -1.5, 1.1),
     )
 
+    /**
+     * Whether [bands] boost the bass enough that Clean Bass has something
+     * to reduce. Without a bass boost it would change nothing, and the
+     * UI says so instead of offering a pointless save.
+     */
+    fun cleanBassNeedsReduction(bands: List<PEQBand>): Boolean =
+        bands.any { it.enabled && it.frequency in 40.0..300.0 && it.gain > 0.5 }
+
     /** What an unused slot reads as on the Max V3 TB (one zero byte); the trial writes it back when it undoes itself. */
     val EMPTY: ByteArray = bytesOf(0)
 

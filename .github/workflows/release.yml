@@ -58,17 +58,27 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.2.6 - synced with AirReps Studio 2.3.1.**
+            **Version 2.3.0 - synced with AirReps Studio 2.4.5.**
 
             ### New
 
-            - **ULTRA v1.9.0 Test 1 works on its first real pair** - nods and shakes count, and the earbuds keep the correction in the case. Still a test build, only if your iPhone misses your nods. v1.8.0 stays recommended.
-            - **Huilian on iPhone:** in Bluefy, look for "StarFun BLE", not the usual name.
-            - **Too-short serial or maker name is now found** - the identity check spots it, and the Lab identity write fills it up to the required length.
+            - **Home battery rings use status colors** - orange while charging, blue for the open case, green when connected, and tap a bud or the case for its details, including its Bluetooth address.
+            - **Firmware shows the recommended version first** - like the site, with what is on your earbuds now and whether you already have the recommended one.
+            - **App updates are easier to spot** - opening Settings checks for a new version, a dot on the Settings gear shows when one is waiting, and What's new shows the release notes in the app.
+            - **ULTRA v1.9.0 is finished, still for testers** - it replaces Test 1, and Test 12 is also there for testers, but nobody has run Test 12 yet. v1.8.0 stays recommended.
+            - **Nod values start at -35 left and +15 right** - upright correction is off, your values are saved, and they are sent back after a v1.9 update.
+            - **Help remembers where you were** - the setup guide and help checklists keep their place for about an hour instead of starting over.
+            - **More help for HR and Huilian** - what to do when HR earbuds connect to an iPhone but do not answer, what to try when earbuds are listed twice, and on iPhone Huilian earbuds show as "StarFun BLE" in Bluefy, not their usual name.
+            - **Using two devices** - wait about 10 seconds after pausing before pressing play again.
 
             ### Fixed
 
-            - Test 8 is no longer listed - v1.9.0 Test 1 takes its place.
+            - **HR earbuds that answer late are no longer turned away** - the first correct answer now counts instead of waiting for the version line. The owner who reported it has not tried the fix yet.
+            - **Too-short serial or maker name is now found** - the identity check spots it, and the Lab identity write fills it up to the required length. The fill has not been tried on real earbuds yet.
+            - **No reports is now said out loud** - if the earbuds take a command but no reports come back, the app says so instead of staying quiet.
+            - **Disconnected screen fits one page** - it fits on one page without resizing the artwork.
+            - **FlyEQ profile fix** - a profile problem from the FlyEQ side is fixed.
+            - **Light mode colors** - battery rings and chips that were hard to read in light mode are fixed, and help text uses plainer words.
 
             Built by Ilay33.
 

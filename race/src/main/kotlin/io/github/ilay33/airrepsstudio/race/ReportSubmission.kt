@@ -44,6 +44,8 @@ object ReportSubmission {
         val modelId: String? = null,
         val chip: String? = null,
         val firmware: String? = null,
+        /** Max H22 headset firmware, only when that board is recognised; read-only. */
+        val headsetFirmware: String? = null,
         val batteryLeft: Int? = null,
         val batteryRight: Int? = null,
         val batteryCase: Int? = null,
@@ -141,7 +143,10 @@ object ReportSubmission {
                         put("modelId", summary.modelId)
                         put("modelNumber", null as String?)
                         put("chip", summary.chip)
-                        putJsonObject("firmware") { put("primary", summary.firmware) }
+                        putJsonObject("firmware") {
+                            put("primary", summary.firmware)
+                            summary.headsetFirmware?.let { put("headset", it) }
+                        }
                         put("bluetoothName", null as String?)
                         putJsonObject("identifiers") {}
                         putJsonObject("battery") {

@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -47,7 +48,13 @@ internal fun SetupGuidePanel(model: AppModel, connection: Connection) {
     val newEarbuds by model.newEarbuds.collectAsStateWithLifecycle()
     // Recompose when the picked model changes; myModel() reads this flow.
     model.cloneModels.collectAsStateWithLifecycle()
-    var expanded by remember { mutableStateOf(false) }
+    // Remember the place for about an hour across close/reopen (see ChecklistPlace).
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(ChecklistPlace.loadOpen(context, "setupGuide")) }
+    fun setExpanded(open: Boolean) {
+        expanded = open
+        ChecklistPlace.saveOpen(context, "setupGuide", open)
+    }
 
     val cloneModel = CloneModels.model(model.myModel()) ?: model.detectedModel()
     val input = SetupGuide.Input(
@@ -70,7 +77,7 @@ internal fun SetupGuidePanel(model: AppModel, connection: Connection) {
     StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded },
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { setExpanded(!expanded) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

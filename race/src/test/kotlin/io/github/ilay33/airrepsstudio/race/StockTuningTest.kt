@@ -73,4 +73,11 @@ class StockTuningTest {
             assertTrue("Preset $i level $level", abs(level) < 0.5)
         }
     }
+
+    @Test fun fitGivesWayWithinFiveDbTooLoud() {
+        assertEquals(1.0, PEQFit.giveWayScale(-12.0), 0.0)
+        assertEquals(1.0, PEQFit.giveWayScale(-6.0), 0.0)
+        assertTrue(PEQFit.giveWayScale(-15.0) in 0.7..0.9)
+        assertEquals(1.0, PEQFit.giveWayScale(-20.0), 0.0)
+    }
 }

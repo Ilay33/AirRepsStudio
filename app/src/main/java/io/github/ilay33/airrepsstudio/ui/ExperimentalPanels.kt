@@ -36,6 +36,7 @@ import io.github.ilay33.airrepsstudio.race.ExperimentalFamily
 import io.github.ilay33.airrepsstudio.race.HRControls
 import io.github.ilay33.airrepsstudio.race.GraphicEQ
 import io.github.ilay33.airrepsstudio.race.Huilian
+import io.github.ilay33.airrepsstudio.race.OldLayoutSlots
 import io.github.ilay33.airrepsstudio.race.PEQBand
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -401,6 +402,12 @@ fun MaxHeadphoneExperimentalPanel(model: AppModel) {
             Text(stringResource(R.string.panel_max_bass_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val selectedBands = custom.firstOrNull { it.id == eqId }?.bands
+            if (selectedBands != null && !OldLayoutSlots.cleanBassNeedsReduction(selectedBands)) {
+                Text(stringResource(R.string.panel_max_bass_no_reduction),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             OutlinedButton(
                 enabled = canSave,
                 onClick = { run { model.saveCleanBassToMaxSlot(slot, confirmation) } },

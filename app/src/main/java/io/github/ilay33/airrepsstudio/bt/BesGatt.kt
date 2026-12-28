@@ -124,8 +124,8 @@ class BesGatt(private val context: Context, private val adapter: BluetoothAdapte
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             if (characteristic.uuid != rxUuid) return
             characteristic.value?.let { buffer.addAll(it.toList()) }
-            // Finish once one full A5-framed reply has arrived (frame length = 2 + length byte at offset 2).
-            if (buffer.size >= 3 && buffer[0] == 0xA5.toByte() && buffer.size >= 2 + (buffer[2].toInt() and 0xFF)) {
+            // Finish once one full reply has arrived, masked form included.
+            if (Bes.replyComplete(buffer.toByteArray())) {
                 reply?.completeIfPending(Unit)
             }
         }

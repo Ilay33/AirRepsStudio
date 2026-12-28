@@ -98,4 +98,12 @@ class EQTextImportTest {
         assertEquals(listOf(PEQBand(105.0, 2.3, 0.71, PEQBand.Kind.LOW_SHELF), PEQBand(9900.0, -2.6, 0.68, PEQBand.Kind.HIGH_SHELF)),
             (decoded.preset.curve as SharedPreset.Curve.Parametric).bands)
     }
+
+    @Test fun studioEq2LinkImports() {
+        val source = SharedPreset("Link EQ", null, null,
+            SharedPreset.Curve.Parametric(listOf(PEQBand(100.0, 3.0, 1.0))))
+        val code = EQTextImport.encodeAirReps(source).removePrefix("AIRREPS-EQ1:")
+        val decoded = EQTextImport.parse("https://studio.airpodsreplicas.com/#eq=2." + code)
+        assertEquals("Link EQ", decoded.preset.name)
+    }
 }

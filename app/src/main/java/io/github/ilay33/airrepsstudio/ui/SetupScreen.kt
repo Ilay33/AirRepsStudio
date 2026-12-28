@@ -111,7 +111,10 @@ import io.github.ilay33.airrepsstudio.ui.share.PresetTheme
 /** First launch, as on iOS (SetupView): welcome, look (Standard or Aura), then connect the earbuds and show what works. */
 object Setup {
     private const val KEY = "setup.done"
-    fun finish(context: Context) = context.getSharedPreferences("ui", 0).edit { putBoolean(KEY, true) }
+    fun finish(context: Context) {
+        ChecklistPlace.clear(context, "setupSteps")
+        context.getSharedPreferences("ui", 0).edit { putBoolean(KEY, true) }
+    }
 }
 
 private enum class Step { WELCOME, LOOK, EARBUDS, PERSONALIZE }
@@ -126,9 +129,23 @@ private const val GUIDE_URL = "$REPO_URL/blob/main/CONTRIBUTING.md"
 @Composable
 fun SetupScreen(model: AppModel, onRequestPermission: () -> Unit, onDone: (task: String?) -> Unit) {
     // The steps walked so far, as a back stack: back (button or gesture) returns to the previous one.
+    // The place is remembered for about an hour across close/reopen instead of
+    // resetting to the first step (see ChecklistPlace); finishing clears it.
+    val context = LocalContext.current
     val stack = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<MutableList<Step>, Step>(
-        { it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(Step.WELCOME) }
+        { it.toList() }, { it.toMutableStateList() })) {
+        val saved = ChecklistPlace.loadSteps(context, "setupSteps")
+            .mapNotNull { name -> Step.entries.firstOrNull { it.name == name } }
+        when {
+            saved.isEmpty() -> mutableStateListOf(Step.WELCOME)
+            saved.first() == Step.WELCOME -> saved.toMutableStateList()
+            else -> (listOf(Step.WELCOME) + saved).toMutableStateList()
+        }
+    }
     val step = stack.last()
+    LaunchedEffect(step, stack.size) {
+        ChecklistPlace.saveSteps(context, "setupSteps", stack.map { it.name })
+    }
     val scheme = MaterialTheme.motionScheme
     val distance = sharedAxisDistance()
     val look = LocalAppLook.current

@@ -14,37 +14,40 @@ object TestBuilds {
     const val SETTING_ID = 33
 
     const val NOD_FIRMWARE = "V310.1.705.59.ULTRA.v1.8T8"
-    const val NOD_SAVE_FIRMWARE = "V310.1.705.59.ULTRA.v1.9T1"
-    const val TWO_DEVICES_FIRMWARE = "V310.1.705.59.ULTRA.v1.8T10"
+    const val NOD_TEST1_FIRMWARE = "V310.1.705.59.ULTRA.v1.9T1"
+    const val NOD_SAVE_FIRMWARE = "V310.1.705.59.ULTRA.v1.9.0"
+    const val TWO_DEVICES_FIRMWARE = "V310.1.705.59.ULTRA.v1.8T12"
 
-    private val NOD_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.(8T8|9T1)$""", RegexOption.IGNORE_CASE)
-    private val NOD_SAVE_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.9T1$""", RegexOption.IGNORE_CASE)
-    private val TWO_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.8T10$""", RegexOption.IGNORE_CASE)
+    private val NOD_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.(8T8|9T1|9\.0)$""", RegexOption.IGNORE_CASE)
+    private val NOD_SAVE_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.(9T1|9\.0)$""", RegexOption.IGNORE_CASE)
+    private val TWO_RE = Regex("""^V?310\.1\.705\.59\.ULTRA\.v1\.8T12$""", RegexOption.IGNORE_CASE)
 
-    /** Exactly ULTRA v1.8T8 or v1.9T1 (nod correction), nothing else. */
+    /** Exactly ULTRA v1.8T8, v1.9T1 or finished v1.9.0 (nod), nothing else. */
     fun isNodFirmware(firmware: String?): Boolean =
         firmware != null && NOD_RE.matches(firmware.trim())
 
-    /** Exactly ULTRA v1.9T1, the only build that can save the correction. */
+    /** Exactly the v1.9 family (Test 1 installed, or finished v1.9.0):
+     * the only builds that can save/clear the correction. The pulled
+     * Test 2 (v1.9T2) is not in the family and gets nothing. */
     fun savesNods(firmware: String?): Boolean =
         firmware != null && NOD_SAVE_RE.matches(firmware.trim())
 
-    /** Exactly ULTRA v1.8T10 (two-devices measurement), nothing else. */
+    /** Exactly ULTRA v1.8T12 (two-devices test), nothing else. */
     fun isTwoDevicesFirmware(firmware: String?): Boolean =
         firmware != null && TWO_RE.matches(firmware.trim())
 }
 
 /**
- * Head-gesture (nod) correction, ULTRA v1.8T8 and v1.9T1. Angles in
+ * Head-gesture (nod) correction, ULTRA v1.8T8, v1.9T1 and finished v1.9.0. Angles in
  * degrees by the line on the wearer's own clock: 12:30 to 6:30 is +15.
  * On v1.8T8 everything is kept in RAM: in the case, or switched off, it
- * is gone. v1.9T1 can also save it in both earbuds ([SAVE]); then only a
+ * is gone. The v1.9 family can also save it in both earbuds ([SAVE]); then only a
  * firmware update resets it. Everything is off until set.
  */
 object NodCorrection {
     data class Setting(val upright: Boolean, val left: Int, val right: Int)
 
-    /** What one earbud has saved (v1.9T1 report only). */
+    /** What one earbud has saved (v1.9-family report only). */
     data class Saved(
         /** There is a saved correction. */
         val any: Boolean,
@@ -73,14 +76,17 @@ object NodCorrection {
     }
 
     val OFF = Setting(upright = false, left = 0, right = 0)
+
+    /** Studio starting values (v2.4.2): upright off, left -35, right +15. */
+    val DEFAULT = Setting(upright = false, left = -35, right = 15)
     const val MAX_DEGREES = 60
     const val STEP_DEGREES = 5
 
     /** Changes nothing, only answers (and re-shares values with the other bud). */
     const val ASK = 0xC0
-    /** Both earbuds save what is in use (v1.9T1 only). */
+    /** Both earbuds save what is in use (v1.9 family only). */
     const val SAVE = 0xC1
-    /** Everything off in both earbuds, and nothing saved any more (v1.9T1 only). */
+    /** Everything off in both earbuds, and nothing saved any more (v1.9 family only). */
     const val CLEAR = 0xC2
     const val UPRIGHT_ON = 0x81
     const val UPRIGHT_OFF = 0x80
@@ -88,7 +94,7 @@ object NodCorrection {
     private const val LEFT_ZERO = 0x6C
     private const val SETTLED_AT = 8
 
-    /** Every setting-33 value both nod builds know. */
+    /** Every setting-33 value the nod builds know. */
     val VALUES: Set<Int> = buildSet {
         add(ASK); add(UPRIGHT_ON); add(UPRIGHT_OFF)
         for (deg in -MAX_DEGREES..MAX_DEGREES step STEP_DEGREES) {
@@ -97,7 +103,7 @@ object NodCorrection {
         }
     }
 
-    /** Save/clear, v1.9T1 only; the guard refuses them on v1.8T8 too. */
+    /** Save/clear, v1.9 family only; the guard refuses them on v1.8T8 too. */
     val SAVE_VALUES: Set<Int> = setOf(SAVE, CLEAR)
 
     /** Every nod value; the guard allowlists exactly these. */
@@ -139,7 +145,7 @@ object NodCorrection {
     )
 
     /** `0D 43 01 <side> <formula> <right> <left> <calm> <changed u16 LE>`,
-     * or null. v1.9T1 adds `<saved here> <saved in the other earbud>`,
+     * or null. The v1.9 family adds `<saved here> <saved in the other earbud>`,
      * where `FF` means nobody knows the other one yet. */
     fun parseReport(payload: ByteArray): Report? {
         if (payload.size < 10) return null
@@ -159,26 +165,44 @@ object NodCorrection {
 }
 
 /**
- * Two-devices measurement, ULTRA v1.8T10 only. The buds send a `0D 44`
- * line for every step; the two changes of v1.8T9 can be switched one by
- * one while they run. Switches are RAM-only and per earbud.
+ * Two-devices test, ULTRA v1.8T12 (Test 12) only; the Test 10/11 page
+ * and line formats are gone. The buds send a `0D 44 03` line for every
+ * step; three repairs can be switched one by one while they run:
+ * A (kept from Test 11) asks a playing device again after one failure,
+ * C gives the sound at once to play pressed on a still-open stream,
+ * D stops a paused device resuming at a notification sound. Repair B
+ * was removed and its letter is not reused. Switches are RAM-only and
+ * per earbud: gone in the case, everything off until a round is chosen.
  */
 object TwoDevices {
-    data class Switches(val a: Boolean, val b: Boolean)
+    data class Switches(val a: Boolean, val c: Boolean, val d: Boolean)
 
-    /** The four test rounds. Round 1 is v1.8.0 behaviour, round 4 is v1.8T9. */
+    /** The four rounds. Round 1 is v1.8.0 behaviour (all off). */
     val ROUNDS: Map<Int, Switches> = mapOf(
-        1 to Switches(a = false, b = false),
-        2 to Switches(a = true, b = false),
-        3 to Switches(a = false, b = true),
-        4 to Switches(a = true, b = true),
+        1 to Switches(a = false, c = false, d = false),
+        2 to Switches(a = false, c = true, d = false),
+        3 to Switches(a = false, c = true, d = true),
+        4 to Switches(a = true, c = true, d = true),
     )
 
     /** Changes nothing, only asks for a line. */
     const val ASK_LINE = 0xD4
 
-    /** Every setting-33 value this build knows; the guard allowlists exactly these. */
-    val VALUES: Set<Int> = setOf(0xD0, 0xD1, 0xD2, 0xD3, ASK_LINE)
+    /** Every setting-33 value this build knows (A d0/d1, C d2/d3,
+     * ask d4, D d5/d6); the guard allowlists exactly these. */
+    val VALUES: Set<Int> = setOf(0xD0, 0xD1, 0xD2, 0xD3, ASK_LINE, 0xD5, 0xD6)
+
+    /** Local log marker, never sent: the user pressed play and the
+     * sound did not move (marks that moment in the test record). */
+    const val STEP_MARKER = -1
+    const val PLAY_DIDNT_MOVE_MARK = "MARK: I pressed play, but the sound didn't move"
+
+    fun markerLine(): Line = Line(
+        number = 0, ms = 0, step = STEP_MARKER, device = 0, detail = 0,
+        productId = 0, devices = emptyList(), otherFollows = 0,
+        linkState = 0, hasSound = 0,
+        switches = Switches(a = false, c = false, d = false),
+    )
 
     const val STEP_OPENS = 1
     const val STEP_CLOSES = 2
@@ -189,12 +213,16 @@ object TwoDevices {
     const val STEP_LINK = 7
     const val STEP_ANSWER = 8
 
-    /** `0D 44 01` and 15 more bytes. */
+    /** `0D 44 03` and 15 more bytes (18 in all). */
     const val LINE_BYTES = 18
 
     fun roundCommands(round: Int): List<Int> {
         val s = ROUNDS[round] ?: throw IllegalArgumentException("No such round: $round")
-        return listOf(if (s.a) 0xD1 else 0xD0, if (s.b) 0xD3 else 0xD2)
+        return listOf(
+            if (s.a) 0xD1 else 0xD0,
+            if (s.c) 0xD3 else 0xD2,
+            if (s.d) 0xD6 else 0xD5,
+        )
     }
 
     enum class Player { STOPPED, PLAYING, PAUSED, UNKNOWN }
@@ -247,14 +275,15 @@ object TwoDevices {
     )
 
     /**
-     * One `0D 44 01` line (18 bytes), or null for anything else.
+     * One `0D 44 03` line (18 bytes), or null for anything else; the
+     * Test 10/11 formats (other third bytes) are not parsed any more.
      * Layout after the 3-byte start: number, ms24 LE, step, device,
      * detail, productId u16 LE, 3 device-state bytes,
-     * otherFollows|linkState<<4, hasSound, switches (bit0 A, bit1 B).
+     * otherFollows|linkState<<4, hasSound, switches (A=1, C=2, D=4).
      */
     fun parseLine(payload: ByteArray): Line? {
         if (payload.size < LINE_BYTES) return null
-        if (payload.u8(0) != 0x0D || payload.u8(1) != 0x44 || payload.u8(2) != 0x01) return null
+        if (payload.u8(0) != 0x0D || payload.u8(1) != 0x44 || payload.u8(2) != 0x03) return null
         val p = 2 // upstream indexes from here: p[1] is payload[3], etc.
         return Line(
             number = payload.u8(p + 1),
@@ -273,7 +302,8 @@ object TwoDevices {
             hasSound = payload.u8(p + 14),
             switches = Switches(
                 a = payload.u8(p + 15) and 1 != 0,
-                b = payload.u8(p + 15) and 2 != 0,
+                c = payload.u8(p + 15) and 2 != 0,
+                d = payload.u8(p + 15) and 4 != 0,
             ),
         )
     }
@@ -299,10 +329,12 @@ object TwoDevices {
     }
 
     fun switchesInWords(s: Switches): String =
-        "A ${if (s.a) "on" else "off"}, B ${if (s.b) "on" else "off"}"
+        "A ${if (s.a) "on" else "off"}, C ${if (s.c) "on" else "off"}, " +
+            "D ${if (s.d) "on" else "off"}"
 
     /** One line in English, for whoever reads the measurement. */
     fun lineInWords(line: Line): String {
+        if (line.step == STEP_MARKER) return PLAY_DIDNT_MOVE_MARK
         val who = if (line.device != 0) {
             "device ${line.device}" +
                 if (line.productId != 0) " (0x${hexUpper(line.productId, 4)})" else ""

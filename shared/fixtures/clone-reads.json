@@ -1,5 +1,5 @@
 {
-  "_comment": "Read-only decoding for Huilian (StarFun, C0 frames) and HR builds (BullSuper, AT over SPP). Battery and HR values were computed by running AirReps Studio's TypeScript (MIT, commit 36a7857, src/lib/huilian.ts and hr.ts) on these inputs. Huilian ANC follows OpenHuilian (0 off, 1 ANC, 2 transparency, 5 adaptive) plus Studio's 3 = adaptive; Studio names byte 0 'wind'. Never checked on real Huilian or HR buds. RaceKit (CloneReads.swift) and android/race test against this file.",
+  "_comment": "Read-only decoding for Huilian (StarFun, C0 frames) and HR builds (BullSuper, AT over SPP). Battery and HR values were computed by running AirReps Studio's TypeScript (MIT, commit 36a7857, src/lib/huilian.ts and hr.ts) on these inputs. Huilian ANC follows OpenHuilian (0 off, 1 ANC, 2 transparency, 5 adaptive) plus Studio's 3 = adaptive; Studio names byte 0 'wind'. HR isHR follows Studio 2.3.3: the first correct answer line counts, even before a late CB= version line. Never checked on real Huilian or HR buds. RaceKit (CloneReads.swift) and android/race test against this file.",
   "huilian": {
     "allowedFrames": [
       "C003",
@@ -178,7 +178,7 @@
           "CC": "200,90,255",
           "CE": "1"
         },
-        "isHR": false,
+        "isHR": true,
         "version": null,
         "ancSelection": null,
         "anc": "off",

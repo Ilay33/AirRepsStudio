@@ -56,6 +56,7 @@ import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.race.BudsState
 import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Home tab, matching the Studio site v2 Home in site order: hero
@@ -63,7 +64,9 @@ import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
  * Browse firmware), "Before you connect", "Can't find your earbuds?",
  * "What do you want to do?" six cards, "Which AirReps do I have?" and
  * "Help and questions". When connected, the case/buds pictures and the
- * glance stay first, above the site sections. Title scrolls away.
+ * glance stay first, and the pre-connection sections (hero,
+ * "Before you connect", "Can't find your earbuds?") hide.
+ * Title scrolls away.
  * [onTab] indices match HomeScreen's Tab order:
  * 0 Home, 1 Controls, 2 Sound, 3 Firmware, 4 Device.
  */
@@ -80,6 +83,9 @@ internal fun StudioHomeScreen(
     onAdvanced: () -> Unit,
 ) {
     val connected = buds.isReady && connection is Connection.Ready
+    val profiles by model.profiles.collectAsStateWithLifecycle()
+    val connectedProfileID by model.connectedProfileID.collectAsStateWithLifecycle()
+    val connectedProfile = profiles.firstOrNull { it.id == connectedProfileID }
     var modelsOpen by remember { mutableStateOf(false) }
     // Incremented by the Help card so HelpPanel opens even if it was
     // collapsed again after a previous tap.
@@ -96,29 +102,42 @@ internal fun StudioHomeScreen(
                 stringResource(R.string.studio_tab_home), Modifier.weight(1f),
                 color = StudioDesign.text, fontSize = 28.sp, fontWeight = FontWeight.Bold,
             )
-            StudioGlassSurface(Modifier.size(40.dp), CircleShape) {
-                Box(
-                    Modifier.fillMaxSize().clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onSettings),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Settings,
-                        stringResource(R.string.studio_language_settings),
-                        Modifier.size(22.dp), tint = StudioDesign.accent,
-                    )
+            Box {
+                StudioGlassSurface(Modifier.size(40.dp), CircleShape) {
+                    Box(
+                        Modifier.fillMaxSize().clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onSettings),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Settings,
+                            stringResource(R.string.studio_language_settings),
+                            Modifier.size(22.dp), tint = StudioDesign.accent,
+                        )
+                    }
                 }
+                UpdateSettingsDot(Modifier.align(Alignment.TopEnd))
             }
         }
         if (connected) {
             // Case and buds pictures first, battery rings under their artwork.
-            BatteryOverview(buds)
+            BatteryOverview(
+                buds,
+                bluetoothName = (connection as? Connection.Ready)?.name
+                    ?.takeIf { it.isNotBlank() } ?: connectedProfile?.bluetoothName,
+                bluetoothAddress = connectedProfile?.linkIDs
+                    ?.firstOrNull { it.startsWith("bt:") }
+                    ?.removePrefix("bt:")?.uppercase(),
+            )
             Spacer(Modifier.height(16.dp))
             HomeGlanceCard(buds)
             Spacer(Modifier.height(13.dp))
         }
-        // Site hero.
-        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
+        // Site hero: pre-connection only. Once connected it is intro
+        // text plus a dead Connected button, and Browse firmware is
+        // already the Firmware tab, so it hides with the other
+        // pre-connection sections.
+        if (!connected) StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(18.dp)) {
                 Image(
                     painterResource(R.drawable.studio_icon), null,
@@ -157,11 +176,8 @@ internal fun StudioHomeScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
                         ActionPill(
-                            stringResource(
-                                if (connected) R.string.panel_home_connected
-                                else R.string.studio_connect,
-                            ),
-                            onConnect, primary = true, enabled = !connected, compact = true,
+                            stringResource(R.string.studio_connect),
+                            onConnect, primary = true, enabled = true, compact = true,
                         )
                     }
                     Column(Modifier.weight(1f)) {
@@ -179,23 +195,29 @@ internal fun StudioHomeScreen(
             Spacer(Modifier.height(10.dp))
             HomeSafetyNote(Icons.Rounded.WifiTethering, stringResource(R.string.studio_safety_audio))
         }
-        Spacer(Modifier.height(22.dp))
-        // Before you connect.
-        Text(
-            stringResource(R.string.panel_home_site_before_title),
-            color = StudioDesign.text, fontSize = 19.sp, fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(10.dp))
-        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BeforeStep(1, stringResource(R.string.panel_home_site_before_pair))
-                BeforeStep(2, stringResource(R.string.panel_home_site_before_both_out))
-                BeforeStep(3, stringResource(R.string.panel_home_site_before_close_app))
+        // Connected: glance already left 13dp, top up to the usual
+        // 22dp section gap. Disconnected: full gap after the hero.
+        Spacer(Modifier.height(if (connected) 9.dp else 22.dp))
+        // Pre-connection help only: once connected these steps are done,
+        // so they hide instead of sitting under the hero.
+        if (!connected) {
+            // Before you connect.
+            Text(
+                stringResource(R.string.panel_home_site_before_title),
+                color = StudioDesign.text, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(10.dp))
+            StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BeforeStep(1, stringResource(R.string.panel_home_site_before_pair))
+                    BeforeStep(2, stringResource(R.string.panel_home_site_before_both_out))
+                    BeforeStep(3, stringResource(R.string.panel_home_site_before_close_app))
+                }
             }
+            Spacer(Modifier.height(13.dp))
+            CantFindPanel(onShowAllDevices)
+            Spacer(Modifier.height(22.dp))
         }
-        Spacer(Modifier.height(13.dp))
-        CantFindPanel(onShowAllDevices)
-        Spacer(Modifier.height(22.dp))
         // What do you want to do?
         Text(
             stringResource(R.string.panel_home_site_want_title),

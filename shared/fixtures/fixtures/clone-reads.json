@@ -161,7 +161,7 @@
           "CC": "200,90,255",
           "CE": "1"
         },
-        "isHR": false,
+        "isHR": true,
         "version": null,
         "ancSelection": null,
         "anc": "off",

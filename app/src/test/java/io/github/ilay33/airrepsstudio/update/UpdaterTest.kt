@@ -17,6 +17,14 @@ class UpdaterTest {
         assertEquals(0, Updater.compare("0.7.0-beta", "0.7.0"))
     }
 
+    @Test fun cleansReleaseNotesForTheDialog() {
+        assertEquals("What's new\n- Faster sync",
+            Updater.cleanNotes("## What's new\n- Faster **sync**\n\n\n"))
+        assertNull(Updater.cleanNotes(null))
+        assertNull(Updater.cleanNotes("  \n \n"))
+        assertEquals(4000, Updater.cleanNotes("x".repeat(5000))?.length)
+    }
+
     @Test fun findsTheHashForTheApk() {
         val hash = "a".repeat(64)
         val listing = "${"b".repeat(64)}  studio-0.6.0.dmg\n$hash  studio-0.6.0.apk\n${"c".repeat(64)} *studio-0.6.0.ipa\n"

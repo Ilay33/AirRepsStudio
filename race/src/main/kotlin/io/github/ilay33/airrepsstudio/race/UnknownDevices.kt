@@ -225,6 +225,8 @@ data class UnknownDevice(
                 },
                 uuids = normalized,
                 guess = when {
+                    Bes.looksLikeBesName(name) -> "bes"
+                    normalized?.contains(Bes.SERVICE_UUID.lowercase()) == true -> "bes"
                     Huilian.looksLikeHuilian(normalized) -> "huilian"
                     normalized?.contains(XIAOBAI_SERVICE) == true -> "xiaobai"
                     normalized?.any { it.endsWith(QUALCOMM_BASE) } == true -> "qualcomm"

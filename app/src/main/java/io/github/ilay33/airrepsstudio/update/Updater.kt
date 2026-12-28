@@ -33,7 +33,7 @@ import java.security.MessageDigest
  */
 class Updater(private val context: Context) {
 
-    data class Release(val version: String, val pageUrl: String, val apkUrl: String?, val sumsUrl: String?, val apkName: String?)
+    data class Release(val version: String, val pageUrl: String, val apkUrl: String?, val sumsUrl: String?, val apkName: String?, val notes: String? = null)
 
     sealed interface State {
         data object Idle : State
@@ -85,6 +85,20 @@ class Updater(private val context: Context) {
             return
         }
         check()
+    }
+
+    /**
+     * Called when Settings opens: a fresh check (not just the daily one), so an
+     * update published since the last daily check shows its dot and notes there.
+     * Still respects the automatic-check switch, and never interrupts a
+     * download/install already running ([check] also guards its own job).
+     */
+    fun checkOnSettingsOpen() {
+        if (!_autoCheck.value) return
+        when (_state.value) {
+            is State.Checking, is State.Downloading, is State.Installing -> return
+            else -> check()
+        }
     }
 
     fun check() {
@@ -275,7 +289,8 @@ class Updater(private val context: Context) {
             Build.SUPPORTED_ABIS.toList(),
             preferred = "AirRepsStudio-$tag.apk",
         )
-        Release(version, o.optString("html_url", RELEASES_PAGE), apkName?.let { byName[it] }, byName["SHA256SUMS.txt"], apkName)
+        Release(version, o.optString("html_url", RELEASES_PAGE), apkName?.let { byName[it] }, byName["SHA256SUMS.txt"], apkName,
+            notes = cleanNotes(o.optString("body")))
     }.getOrNull()
 
     companion object {
@@ -325,6 +340,22 @@ class Updater(private val context: Context) {
                 apks.firstOrNull { abiOf(it) == abi }?.let { return it }
             }
             return apks.firstOrNull { abiOf(it) == null }
+        }
+
+        /**
+         * The release body as plain text for the update dialog: markdown heading
+         * marks and bold markers stripped, blank runs collapsed, capped so a
+         * huge body cannot bloat the dialog. Null when there is no body.
+         */
+        fun cleanNotes(body: String?): String? {
+            val text = body?.lineSequence()
+                ?.map { it.trim().removePrefix("#").trimStart('#', ' ').replace("**", "") }
+                ?.joinToString("\n")
+                ?.replace(Regex("\n{3,}"), "\n\n")
+                ?.trim()
+                ?.take(4000)
+                ?.trim()
+            return text?.takeIf { it.isNotEmpty() }
         }
 
         /** The hash for [file] from a `sha256sum` listing ("<hash>  <name>" or "<hash> *<name>"). */

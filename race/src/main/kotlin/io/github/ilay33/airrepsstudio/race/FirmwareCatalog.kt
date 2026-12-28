@@ -67,6 +67,8 @@ object FirmwareCatalog {
         "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin",
         "V310.1.705.59_ultra_v1.9T1_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.8T10_TEST10_fota.bin",
+        "V310.1.705.59_ultra_v1.9.0_fota.bin",
+        "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin",
         "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin",
         "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin",
         "S52_V130.6.52.128_ios27_TEST1_L_fota.bin",
@@ -114,7 +116,12 @@ object FirmwareCatalog {
      * (visible again) and S865 v1.8T7 stay listed. Studio v2.3.1:
      * ULTRA v1.9.0 Test 1 works on its first real pair and takes the
      * place of Test 8, so S705 v1.8T8 is superseded (not listed, still
-     * tester-gated by name and header SHA as a local file). */
+     * tester-gated by name and header SHA as a local file). Studio
+     * v2.4.1-v2.4.5: finished ULTRA v1.9.0 (tester-gated, same code as
+     * Test 1) supersedes v1.9.0 Test 1; v1.9.0 Test 2 was pulled and
+     * is never listed; two-devices Test 12 supersedes Test 11 and
+     * Test 10. All stay tester-gated by name and header SHA as local
+     * or renamed files; v1.8.0 stays recommended for S705. */
     val supersededFiles: Set<String> = setOf(
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin",
@@ -126,6 +133,10 @@ object FirmwareCatalog {
         "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
         "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin",
         "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin",
+        "V310.1.705.59_ultra_v1.9T1_TEST1_fota.bin",
+        "V310.1.705.59_ultra_v1.9T2_TEST2_fota.bin",
+        "V310.1.705.59_ultra_v1.8T10_TEST10_fota.bin",
+        "V310.1.705.59_ultra_v1.8T11_TEST11_fota.bin",
         "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin",
         "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin",
     )
@@ -215,6 +226,13 @@ object FirmwareCatalog {
         // still a test build, only if the iPhone misses nods.
         "V310.1.705.59_ultra_v1.9T1_TEST1_fota.bin" to listOf("310.1.705.59"),
         "V310.1.705.59_ultra_v1.8T10_TEST10_fota.bin" to listOf("310.1.705.59"),
+        // Studio v2.4.1-v2.4.5, in testerHeaderShas order below:
+        // finished v1.9.0 and Test 12 listed tester; Test 11 and the
+        // pulled v1.9.0 Test 2 superseded, gated as local files only.
+        "V310.1.705.59_ultra_v1.9.0_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.8T11_TEST11_fota.bin" to listOf("310.1.705.59"),
+        "V310.1.705.59_ultra_v1.9T2_TEST2_fota.bin" to listOf("310.1.705.59"),
         "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin" to listOf("310.1.705.59"),
         "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin" to listOf("310.1.865.10"),
         // Studio v2.2.0: 130.6.52.11 (.11) is experimental-eligible
@@ -258,6 +276,10 @@ object FirmwareCatalog {
         "488f2477f6175d64d696dbf45250aebd38273e355631f2f0ea3b90c5717801a7" to listOf("310.1.705.59"),
         "99d20bd4a277c9b6bdfc401fee69d8c0fec886afd7dc79af91b0847ed8fa85ef" to listOf("310.1.705.59"),
         "a41cd777bedb5b02f9ec87e61f17059ef660dd558c63026fbf07f0ab6dce76fb" to listOf("310.1.705.59"),
+        "be4794aba0573ad33123b38a7eb958229ef80850deb47cf5a82f6548512da559" to listOf("310.1.705.59"),
+        "dee00be7ce6b00052c7b1b14e5ba15d400b908d651a4989db939eb833c6304cb" to listOf("310.1.705.59"),
+        "0c866fdc7e314d60280e48bd059c165b6b854e66015dcd19805f24d33eb66d11" to listOf("310.1.705.59"),
+        "e1800e0cf00d6f91c6944d74f443713097f79142df9d5c1f7907780106d33c90" to listOf("310.1.705.59"),
         "d6802052b1fbfefd492444166ed8fceba6b4c097977a7e3febcd76ab4d76f42d" to listOf("310.1.705.59"),
         "c9c81640920de6ed2da1bb0709f1939fd4fd1a88710dc249dd27f5c5911f477c" to listOf("310.1.865.10"),
         "ef100cf8419495fc199467a852fd1449aea9eaf075bc187faffd35603fc88590" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"),
@@ -286,6 +308,14 @@ object FirmwareCatalog {
             "04fc31377738504d032fe9cd23b4ea1c5cf8b62463665579ded4454118eb5881",
         "V310.1.705.59_ultra_v1.9T1_TEST1_fota.bin" to
             "596a28e67104ad74466bad5beff8eef00c402fe9c5e7829c8f6c414b0050344f",
+        "V310.1.705.59_ultra_v1.9.0_fota.bin" to
+            "111d33475c1f503c7d0f7edac78993260f111855347c86abb21b3d6a2c34102c",
+        "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin" to
+            "7ef287718288837f97b3d062a6bba825df49e9954c298358084a53f3f6f3018b",
+        "V310.1.705.59_ultra_v1.8T11_TEST11_fota.bin" to
+            "a110f0246088fe882d66a9cbc9ec9ee5d3dda2c04ab3b47d80a16d52d5633287",
+        "V310.1.705.59_ultra_v1.9T2_TEST2_fota.bin" to
+            "6a228acf7449cdeba48e60a3e5831ce6dbe84b7044766c0ce445ee1904dc1722",
         "S52_V130.6.52.128_sounds_fs.bin" to
             "6fd07497d98eddeb085d1003996727090f2505183bd3ce4c6ed3f9acb65b1026",
     )
@@ -355,6 +385,64 @@ object FirmwareCatalog {
         }
         return nonAscii && (testBuild.containsMatchIn(name) ||
             name.contains("tester", ignoreCase = true))
+    }
+
+    /**
+     * Recommended builds like the Studio site (`recommended: true`): one
+     * pick per project, shown first under a plain "Recommended" heading
+     * and in the firmware status card - never as a row badge. Dual L/R
+     * packs list both files. Tester, superseded and withheld builds are
+     * excluded by construction in [recommendedFiles].
+     */
+    val recommendedByProject: Map<String, List<String>> = mapOf(
+        "S705" to listOf("V310.1.705.59_ultra_v1.8.0_fota.bin"),
+        "S865" to listOf("V310.1.865.10_ultra_v1.7.0_fota.bin"),
+        "H25" to listOf("H25_V310.6.25.13_ultra_chimes_L_fota.bin",
+            "H25_V310.6.25.13_ultra_chimes_R_fota.bin"),
+        "H230" to listOf("H230_V152.6.230.5_ultra_chimes_fs.bin"),
+        "H20" to listOf("H20_V152.6.20.126_ultra_chimes_fs.bin"),
+        "S505" to listOf("S505_V310.6.505.190_ultra_chimes_L_fota.bin",
+            "S505_V310.6.505.190_ultra_chimes_R_fota.bin"),
+        "S45" to listOf("S45_V31.6.45.153_ultra_chimes_L_fota.bin",
+            "S45_V31.6.45.153_ultra_chimes_R_fota.bin"),
+        "S235" to listOf("S235_V31.6.235.138_ultra_chimes_L_fota.bin",
+            "S235_V31.6.235.138_ultra_chimes_R_fota.bin"),
+    )
+    /** Site version name of each recommended pick, by project. */
+    val recommendedVersions: Map<String, String> = mapOf(
+        "S705" to "V310.1.705.59.ULTRA.v1.8.0",
+        "S865" to "V310.1.865.10.ULTRA.v1.7.0",
+        "H25" to "V310.6.25.13.ULTRA",
+        "H230" to "V152.6.230.5.ULTRA_FS",
+        "H20" to "V152.6.20.126.ULTRA_FS",
+        "S505" to "V310.6.505.190.ULTRA",
+        "S45" to "V31.6.45.153.ULTRA",
+        "S235" to "V31.6.235.138.ULTRA",
+    )
+    val recommendedFiles: Set<String> = recommendedByProject.values.flatten()
+        .filter { it in packages && !isTester(it) && !isSuperseded(it) && !isWithheld(it) }
+        .toSet()
+    fun isRecommended(name: String): Boolean = name in recommendedFiles
+    fun recommendedForProject(project: String?): List<String> =
+        project?.let { recommendedByProject[it.uppercase()] }
+            ?.filter { isRecommended(it) } ?: emptyList()
+    fun recommendedVersionForProject(project: String?): String? =
+        project?.let { recommendedVersions[it.uppercase()] }
+    private val testerFirmwarePattern = Regex("""(?i)\.ULTRA\.v\d+\.\d+T\d+""")
+    /** True when the installed firmware string is a tester build. */
+    fun isTesterFirmware(deviceFirmware: String?): Boolean {
+        val fw = deviceFirmware ?: return false
+        // Finished S705 ULTRA v1.9.0 is tester-gated on the site even
+        // though its name carries no TEST marker.
+        return isTester(fw) || testerFirmwarePattern.containsMatchIn(fw) ||
+            fw.contains(".ULTRA.v1.9.0", ignoreCase = true)
+    }
+    /** True when [deviceFirmware] already is the recommended pick. */
+    fun isRecommendedInstalled(project: String?, deviceFirmware: String?): Boolean {
+        val version = recommendedVersionForProject(project) ?: return false
+        val fw = deviceFirmware ?: return false
+        if (isTesterFirmware(fw)) return false
+        return fw.contains(version.removeSuffix("_FS"), ignoreCase = true)
     }
 
     /**

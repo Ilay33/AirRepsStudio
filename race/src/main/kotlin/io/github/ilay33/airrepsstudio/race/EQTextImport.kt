@@ -85,6 +85,13 @@ object EQTextImport {
     fun parse(text: String, name: String? = null): Result {
         if (text.toByteArray(Charsets.UTF_8).size > MAX_LENGTH) throw Failure.TOO_LONG
         val trimmed = text.trim()
+        // AirReps Studio sound links carry the same code after #eq=2.
+        val eqAt = trimmed.indexOf("#eq=2.", ignoreCase = true)
+        if (eqAt >= 0) {
+            val code = trimmed.substring(eqAt + "#eq=2.".length)
+                .takeWhile { !it.isWhitespace() && it != '&' }
+            return airReps(code, name)
+        }
         val at = trimmed.indexOf(AIRREPS_PREFIX, ignoreCase = true)
         if (at >= 0) {
             val code = trimmed.substring(at + AIRREPS_PREFIX.length).takeWhile { !it.isWhitespace() }

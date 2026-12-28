@@ -216,7 +216,12 @@ private fun PageRow(page: SettingsPage, onOpen: (SettingsPage) -> Unit) {
     ListItem(
         onClick = { onOpen(page) },
         leadingContent = { Icon(page.icon, null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (page == SettingsPage.UPDATES) UpdateSettingsDot()
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+            }
+        },
         colors = transparentItem(),
     ) { Text(stringResource(page.title)) }
 }

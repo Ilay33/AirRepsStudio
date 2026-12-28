@@ -171,7 +171,22 @@ object PEQFit {
      * Master gain (dB, within the master range) that makes [bands] play at the level of [targetDB]: without it a
      * custom EQ sounds louder than its base (the library picks about +2 dB, the presets sit at −4…0 dB).
      */
-    fun levelMatchedMaster(bands: List<PEQBand>, targetDB: DoubleArray): Double {
+    /**
+     * How much the fitted gains give way when the master gain cannot
+     * reach the level the fit needs: a fit up to 5 dB too loud for the
+     * master range scales its gains down instead of playing too loud.
+     * 1.0 when the master can reach it (or it is further out than that).
+     */
+    fun giveWayScale(masterNeeded: Double): Double =
+        if (masterNeeded < AirohaPEQ.MASTER_MIN &&
+            masterNeeded >= AirohaPEQ.MASTER_MIN - 5.0
+        ) AirohaPEQ.MASTER_MIN / masterNeeded else 1.0
+
+    fun levelMatchedMaster(bands: List<PEQBand>, targetDB: DoubleArray): Double =
+        uncoercedMaster(bands, targetDB).coerceIn(AirohaPEQ.MASTER_MIN, AirohaPEQ.MASTER_MAX)
+
+    /** The master the fit needs before the master range clamps it. */
+    fun uncoercedMaster(bands: List<PEQBand>, targetDB: DoubleArray): Double {
         if (targetDB.size != grid.size) return 0.0
         val payload = runCatching { AirohaPEQ.realtimePayload(bands, 0.0) }.getOrNull() ?: return 0.0
         val sent = StockCurve.parse(payload.copyOfRange(1, payload.size)) ?: return 0.0
@@ -179,8 +194,7 @@ object PEQFit {
         // Compare where the ear is most sensitive to level: 100 Hz … 10 kHz.
         val diffs = grid.indices.filter { grid[it] in 100.0..10000.0 }.map { sentDB[it] - targetDB[it] }
         val excess = diffs.sum() / maxOf(diffs.size, 1)
-        val master = roundHalfAway(-excess * 100) / 100
-        return master.coerceIn(AirohaPEQ.MASTER_MIN, AirohaPEQ.MASTER_MAX)
+        return roundHalfAway(-excess * 100) / 100
     }
 
     /** Best fit of [target] (dB on [grid], any constant offset ignored) with [n] peaking filters. */

@@ -78,4 +78,11 @@ class CloneModelsTest {
         assertFalse(BudsOption.PRESS_SENSITIVITY_LEFT.supportsReportedValue(0xFF))
         assertFalse(BudsOption.HEAD_TRACKING.supportsReportedValue(0xFF))
     }
+
+    @Test fun s52ChipAndProject230MaxOnly() {
+        assertTrue(CloneModels.candidates("AB1562F_Earbuds").any { it.id == "tb-pro2-v5.2" })
+        // 152.6.230.x is the Max; 130.6.230.x small earbuds are not.
+        assertEquals("tb-max-v3p", CloneModels.detect("AB1562F_Earbuds", "V152.6.230.1", null)?.id)
+        assertEquals(null, CloneModels.detect("AB1562F_Earbuds", "V130.6.230.1", null)?.id)
+    }
 }

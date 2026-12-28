@@ -56,8 +56,14 @@ data class BatterySample(
     }
 
     companion object {
-        fun of(b: Battery, noise: NoiseControl?, timeMillis: Long): BatterySample {
+        fun of(b: Battery, noise: NoiseControl?, timeMillis: Long, single: Boolean = false): BatterySample {
             fun level(l: Level) = l.percent.takeIf { it in 1..100 }
+            // Headphones have one battery: keep only that one in history,
+            // never an L/R/case split they do not have.
+            if (single) return BatterySample(
+                timeMillis / 1000.0, level(b.left), null, null,
+                b.left.charging, false, false, noise?.raw,
+            )
             return BatterySample(
                 timeMillis / 1000.0, level(b.left), level(b.right), level(b.case),
                 b.left.charging, b.right.charging, b.case.charging, noise?.raw,

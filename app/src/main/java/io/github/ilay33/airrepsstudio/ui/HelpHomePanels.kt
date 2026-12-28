@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -113,17 +114,29 @@ internal fun HelpPanel(model: AppModel, expandSignal: Int = 0) {
     // collecting at this level recomposed the whole panel on every buds
     // emission even while collapsed. HelpCheckFindings collects instead,
     // and only while the check is actually shown.
-    var expanded by remember { mutableStateOf(false) }
-    var showCheck by remember { mutableStateOf(false) }
+    // Remember the place for about an hour across close/reopen (see
+    // ChecklistPlace). Two keys: one boolean per key, so the check state
+    // cannot share the expanded key without overwriting it.
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(ChecklistPlace.loadOpen(context, "help")) }
+    var showCheck by remember { mutableStateOf(ChecklistPlace.loadOpen(context, "helpCheck")) }
+    fun setExpanded(open: Boolean) {
+        expanded = open
+        ChecklistPlace.saveOpen(context, "help", open)
+    }
+    fun setShowCheck(open: Boolean) {
+        showCheck = open
+        ChecklistPlace.saveOpen(context, "helpCheck", open)
+    }
     // Home's "Help and questions" card bumps this to open the panel.
     androidx.compose.runtime.LaunchedEffect(expandSignal) {
-        if (expandSignal > 0) expanded = true
+        if (expandSignal > 0) setExpanded(true)
     }
 
     StudioGlassSurface(Modifier.fillMaxWidth(), PanelShape) {
         Column(Modifier.padding(16.dp)) {
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded },
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { setExpanded(!expanded) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -152,7 +165,7 @@ internal fun HelpPanel(model: AppModel, expandSignal: Int = 0) {
                         if (showCheck) R.string.panel_help_check_hide
                         else R.string.panel_help_check_run,
                     ),
-                    { showCheck = !showCheck }, primary = false, enabled = true, compact = true,
+                    { setShowCheck(!showCheck) }, primary = false, enabled = true, compact = true,
                 )
                 if (showCheck) {
                     Spacer(Modifier.height(8.dp))

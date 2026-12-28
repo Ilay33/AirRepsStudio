@@ -23,12 +23,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ilay33.airrepsstudio.studioUpdater
 import java.util.Locale
 
 internal enum class StudioLanguage(val tag: String, val title: String) {
@@ -83,6 +86,8 @@ internal fun StudioSettingsScreen(onBack: () -> Unit) {
     val activity = context as? Activity
     var language by remember { mutableStateOf(StudioLanguage.current(context)) }
     val appearance by Appearance.mode.collectAsState()
+    // Opening Settings checks for an app update too (launch already checks daily).
+    LaunchedEffect(Unit) { context.studioUpdater.checkOnSettingsOpen() }
 
     Column(Modifier.fillMaxSize().background(StudioDesign.background)) {
         BackTopBar("Settings", onBack)
@@ -113,6 +118,10 @@ internal fun StudioSettingsScreen(onBack: () -> Unit) {
                 ).forEach { (option, label) ->
                     SettingsOption(label, appearance == option, "Use $label appearance") { Appearance.setMode(option) }
                 }
+            }
+
+            SettingsSection("Updates", Icons.Rounded.SystemUpdate) {
+                UpdateSection(title = false)
             }
 
             SettingsSection("About & licenses", Icons.AutoMirrored.Rounded.OpenInNew) {

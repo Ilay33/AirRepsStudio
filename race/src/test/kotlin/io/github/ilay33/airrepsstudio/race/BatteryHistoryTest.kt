@@ -96,4 +96,10 @@ class BatteryHistoryTest {
         assertEquals(h.samples, BatteryHistory.decode(h.encode())!!.samples)
         assertEquals(null, BatteryHistory.decode("not json"))
     }
+
+    @Test fun headphonesKeepOneBatteryInHistory() {
+        val b = Battery.of(right = 55, left = 80, case = 70, flags = 0)
+        val s = BatterySample.of(b, NoiseControl.ANC, 100_000, single = true)
+        assertTrue(s.left == 80 && s.right == null && s.case == null)
+    }
 }

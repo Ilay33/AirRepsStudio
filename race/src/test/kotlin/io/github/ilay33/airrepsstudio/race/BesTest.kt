@@ -70,4 +70,15 @@ class BesTest {
         assertFalse(Bes.canProbe(listOf("180A")))
         assertFalse(Bes.canProbe(null))
     }
+
+    @Test fun maskedReplyAndNameRecognition() {
+        // HBluetooth masks the connection: the reply first byte may lose its top bit.
+        assertTrue(Bes.replyComplete(bytes("A500060F01270000")))
+        assertTrue(Bes.replyComplete(bytes("2500060F01270000")))
+        assertFalse(Bes.replyComplete(bytes("A50006")))
+        assertFalse(Bes.replyComplete(bytes("1100060F01270000")))
+        assertTrue(Bes.looksLikeBesName("Pro 2 CsPro2 Hyb"))
+        assertFalse(Bes.looksLikeBesName("AirPods Pro"))
+        assertFalse(Bes.looksLikeBesName(null))
+    }
 }

@@ -71,8 +71,23 @@ object HR {
         }
         .toMap()
 
-    /** BullSuper only treats buds as its own when the status answer carries `CB=`. */
-    fun isHR(answer: Map<String, String>): Boolean = answer.containsKey("CB")
+    /** Keys a correct HR answer can carry: the version line `CB=` plus the setting reads. */
+    val ANSWER_KEYS = setOf(
+        "CB", "CA", "CC", "CD", "CE", "CF", "CG", "CH", "CI", "CJ", "CK", "CL", "CO",
+    )
+
+    /**
+     * Studio 2.3.3: some HR earbuds answer correctly but send the version line
+     * (`CB=`) late, and waiting only for that line turned them away as unknown.
+     * The first correct answer line is accepted instead; a late `CB=` is still
+     * read when it arrives. The owner has not tried this on those earbuds yet.
+     * Recognition only: [HRControls.knownFamily] still requires `CB=`, so the
+     * experimental-write gate is unchanged.
+     */
+    fun isHR(answer: Map<String, String>): Boolean = answer.keys.any { it in ANSWER_KEYS }
+
+    /** Handshake verdict on the answer text received so far, in arrival order. */
+    fun handshakeAccepted(text: String): Boolean = isHR(parse(text))
 
     /** Battery `CC=` as "L 80 %, R 75 %, Case 40 %" when it has three numbers, else null. */
     fun battery(answer: Map<String, String>): String? {

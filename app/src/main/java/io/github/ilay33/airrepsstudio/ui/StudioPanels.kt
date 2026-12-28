@@ -43,7 +43,7 @@ import java.io.File
 
 /**
  * Studio panels: guided S52 panel (Firmware), test-build Lab
- * panels (v1.8T8 nod / v1.8T10 two devices), and shared help notes.
+ * panels (nod v1.8T8/v1.9 family / two devices v1.8T12), and help notes.
  * Logic/safety stays in race (S52Sounds, TestBuilds, BudsSession gates);
  * this file only wires buttons to those APIs. Glass cards, scroll titles
  * untouched.
@@ -59,7 +59,7 @@ private fun BodyText(text: String) {
     Text(text, color = StudioDesign.text, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
-/** Rename (incl. Bluetrum) + BES/Realtek + Huilian-on-iPhone notes, shared by Help and Report known fixes. */
+/** Rename + BES/Realtek + Huilian/HR-on-iPhone + duplicate-entry notes, shared by Help and Report known fixes. */
 @Composable
 internal fun HelpNotes() {
     Spacer(Modifier.height(10.dp))
@@ -77,6 +77,41 @@ internal fun HelpNotes() {
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(2.dp))
     NoteText(stringResource(R.string.panel_help_huilian_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_hr_iphone_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_hr_iphone_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_duplicate_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_duplicate_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_max_h22_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_max_h22_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_no_update_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_no_update_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_airoha_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_airoha_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_two_devices_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_two_devices_body))
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_tried_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_tried_body))
 }
 
 /**
@@ -292,12 +327,17 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
     val canSave = TestBuilds.savesNods(firmware)
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var upright by remember { mutableStateOf(false) }
-    var left by remember { mutableStateOf(0) }
-    var right by remember { mutableStateOf(0) }
+    // Stored values first, else the Studio starting values
+    // (upright off, left -35, right +15).
+    val initial = remember { model.storedNod() ?: NodCorrection.DEFAULT }
+    var upright by remember { mutableStateOf(initial.upright) }
+    var left by remember { mutableStateOf(initial.left) }
+    var right by remember { mutableStateOf(initial.right) }
     var report by remember { mutableStateOf<NodCorrection.Report?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    val saveAgainHint by model.nodSaveAgainHint.collectAsStateWithLifecycle()
     val failedTemplate = stringResource(R.string.panel_s52_failed, "%MSG%")
+    val noReportsText = stringResource(R.string.panel_no_reports)
 
     fun run(block: suspend () -> NodCorrection.Report) {
         if (busy) return
@@ -307,7 +347,13 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
                 .onSuccess { r ->
                     report = r; upright = r.upright; left = r.left; right = r.right
                 }
-                .onFailure { status = failedTemplate.replace("%MSG%", it.message ?: "?") }
+                .onFailure {
+                    status = if (it.message?.contains("took the command but sent no") == true) {
+                        noReportsText
+                    } else {
+                        failedTemplate.replace("%MSG%", it.message ?: "?")
+                    }
+                }
             busy = false
         }
     }
@@ -317,6 +363,9 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
         fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     NoteText(stringResource(R.string.panel_nod_sub))
     if (canSave) NoteText(stringResource(R.string.panel_nod_sub_save))
+    if (canSave && saveAgainHint) {
+        NoteText(stringResource(R.string.panel_nod_save_again))
+    }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
@@ -339,12 +388,21 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             ActionPill(stringResource(R.string.panel_nod_apply),
-                { run { model.session.setNod(upright = upright, left = left, right = right) } },
+                { run {
+                    val r = model.session.setNod(
+                        upright = upright, left = left, right = right)
+                    model.storeNod(NodCorrection.Setting(upright, left, right))
+                    r
+                } },
                 primary = true, enabled = ready && !busy, compact = true)
         }
         Column(Modifier.weight(1f)) {
             ActionPill(stringResource(R.string.panel_nod_off),
-                { run { model.session.setNod(upright = false, left = 0, right = 0) } },
+                { run {
+                    val r = model.session.setNod(upright = false, left = 0, right = 0)
+                    model.storeNod(NodCorrection.OFF)
+                    r
+                } },
                 primary = false, enabled = ready && !busy, compact = true)
         }
     }
@@ -353,12 +411,20 @@ private fun NodPanel(model: AppModel, ready: Boolean, firmware: String?) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 ActionPill(stringResource(R.string.panel_nod_save),
-                    { run { model.session.saveNod() } },
+                    { run {
+                        val r = model.session.saveNod()
+                        model.storeNod(r.setting)
+                        r
+                    } },
                     primary = true, enabled = ready && !busy, compact = true)
             }
             Column(Modifier.weight(1f)) {
                 ActionPill(stringResource(R.string.panel_nod_clear),
-                    { run { model.session.clearNod() } },
+                    { run {
+                        val r = model.session.clearNod()
+                        model.storeNod(NodCorrection.OFF)
+                        r
+                    } },
                     primary = false, enabled = ready && !busy, compact = true)
             }
         }
@@ -419,13 +485,20 @@ private fun TwoDevicesPanel(model: AppModel, ready: Boolean) {
     var status by remember { mutableStateOf<String?>(null) }
     var copied by remember { mutableStateOf(false) }
     val failedTemplate = stringResource(R.string.panel_s52_failed, "%MSG%")
+    val noReportsText = stringResource(R.string.panel_no_reports)
 
     fun run(block: suspend () -> TwoDevices.Line) {
         if (busy) return
         busy = true; status = null; copied = false
         scope.launch {
             runCatching { block() }
-                .onFailure { status = failedTemplate.replace("%MSG%", it.message ?: "?") }
+                .onFailure {
+                    status = if (it.message?.contains("took the command but sent no") == true) {
+                        noReportsText
+                    } else {
+                        failedTemplate.replace("%MSG%", it.message ?: "?")
+                    }
+                }
             busy = false
         }
     }
@@ -477,6 +550,13 @@ private fun TwoDevicesPanel(model: AppModel, ready: Boolean) {
                 primary = false, enabled = log.isNotEmpty(), compact = true)
         }
     }
+    Spacer(Modifier.height(8.dp))
+    ActionPill(stringResource(R.string.panel_two_play_didnt_move),
+        {
+            model.session.markTwoDevicesPlayDidntMove()
+            run { model.session.twoDevicesState() }
+        },
+        primary = false, enabled = ready && !busy, compact = true)
     Spacer(Modifier.height(8.dp))
     if (log.isEmpty()) {
         NoteText(stringResource(R.string.panel_two_log_empty))

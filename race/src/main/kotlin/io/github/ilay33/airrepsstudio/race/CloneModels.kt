@@ -74,7 +74,7 @@ object CloneModels {
             listOf(F.eq, F.customEQ, F.anc, F.touch, F.pressureSensitivity, F.headTracking, F.ancBalance), firmwareProjects = listOf(705)),
         CloneModel("tb-4-v3", "4 V3 TB", "TigerBuilder", listOf("AB1571AM"), "FlyCC",
             listOf(F.eq, F.customEQ, F.anc, F.touch, F.pressureSensitivity, F.headTracking, F.ancBalance), firmwareProjects = listOf(605)),
-        CloneModel("tb-pro2-v5.2", "Pro 2 V5.2 TB", "TigerBuilder", listOf("AB1562AE", "AB1562E"), "FlyCC",
+        CloneModel("tb-pro2-v5.2", "Pro 2 V5.2 TB", "TigerBuilder", listOf("AB1562AE", "AB1562E", "AB1562F"), "FlyCC",
             listOf(F.eq, F.customEQ, F.anc, F.touch, F.pressureSensitivity, F.headTracking, F.ancBalance), firmwareProjects = listOf(505)),
         CloneModel("tb-max-v3", "Max V3 TB", "TigerBuilder", listOf("AB1562AE", "AB1562E"), "FlyCC",
             listOf(F.eq, F.customEQ, F.anc, F.touch, F.pressureSensitivity, F.headTracking, F.ancBalance), headphones = true,
@@ -147,6 +147,9 @@ object CloneModels {
             singleMatch(candidates) { (info[1].toInt() and 0xFF) in it.deviceProjects }?.let { return it }
         }
         val project = firmwareProject(firmware) ?: return null
+        // Project 230 is a Max only as 152.6.230.x; small earbuds on
+        // 130.6.230.x must never be detected as that Max.
+        if (project == 230 && firmware?.contains("152.6.230") != true) return null
         return singleMatch(candidates) { project in it.firmwareProjects }
     }
 

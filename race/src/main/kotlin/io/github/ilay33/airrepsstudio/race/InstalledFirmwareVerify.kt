@@ -33,6 +33,18 @@ object InstalledFirmwareVerify {
         Entry("S705", "V310.1.705.59.ULTRA.v1.7.0", "older", 0x00195000,
             "1790124e0f7a525acaef616b731d8b06d785f1ecfe1e5bea02f8592f60d9916f",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        // Studio v2.4.1-v2.4.5: finished v1.9.0 is the same code as
+        // Test 1 (same CM4/ROFS), so it is listed first and classify
+        // names the finished build. Test 12 / superseded Test 11 too.
+        Entry("S705", "V310.1.705.59.ULTRA.v1.9.0", "tester-build", 0x00195000,
+            "5c08ce347a9c441f68b3dd33b4c88236712227f85cfd6ff09d1bee4b6e889e0a",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S705", "V310.1.705.59.ULTRA.v1.8T12", "tester-build", 0x00195000,
+            "7de9e89ae06326012dcf8e955aa88c685e8933011401393cb8a4a320972bfa24",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
+        Entry("S705", "V310.1.705.59.ULTRA.v1.8T11", "tester-build", 0x00195000,
+            "bd42fcf486f3b589b8fad1bb27a7ff37a894000d53e869d312f31e2691a99aa3",
+            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"),
         // Studio v2.3.0: upstream gave CM4/ROFS hashes for v1.9T1
         // (ROFS is the v1.7.0 one), so it classifies for real.
         Entry("S705", "V310.1.705.59.ULTRA.v1.9T1", "tester-build", 0x00195000,
