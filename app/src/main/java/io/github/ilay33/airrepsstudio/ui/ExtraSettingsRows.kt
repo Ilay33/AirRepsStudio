@@ -46,10 +46,10 @@ private val VALUE_NAMES = mapOf(
     "Back to Front" to R.string.extra_v_back_front, "Front to Back" to R.string.extra_v_front_back,
     "On, shake to accept" to R.string.extra_v_shake, "On, nod to accept" to R.string.extra_v_nod,
     "Smart" to R.string.extra_v_smart, "Normal" to R.string.extra_v_normal,
-    "Black" to R.string.panel_color_black, "White" to R.string.panel_color_white,
-    "Green" to R.string.panel_color_green, "Blue" to R.string.panel_color_blue,
+    "Space Gray" to R.string.panel_color_space_gray, "Silver" to R.string.panel_color_silver,
+    "Green" to R.string.panel_color_green, "Sky Blue" to R.string.panel_color_sky_blue,
     "Pink" to R.string.panel_color_pink, "Midnight" to R.string.panel_color_midnight,
-    "Starlight" to R.string.panel_color_starlight, "Blue 2" to R.string.panel_color_blue2,
+    "Starlight" to R.string.panel_color_starlight, "Blue" to R.string.panel_color_blue,
     "Orange" to R.string.panel_color_orange, "Purple" to R.string.panel_color_purple,
 )
 

@@ -118,6 +118,9 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                 if (preview.isEmpty()) {
                     Text(stringResource(R.string.unknown_none), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.panel_help_empty_list_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (entries.none { !it.second.race }) {
@@ -290,7 +293,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
         )
     }
     besAsk?.let { address ->
-        // Explicit consent: a best-effort BES read test over BLE GATT (five reads, no writes), unconfirmed on BES buds.
+        // Explicit consent: a best-effort BES read test over BLE GATT (four reads, no writes), unconfirmed on BES buds.
         AlertDialog(
             onDismissRequest = { besAsk = null },
             title = { Text(stringResource(R.string.unknown_bes_probe_title)) },

@@ -349,6 +349,11 @@ private fun CantFindPanel(onShowAllDevices: () -> Unit) {
                     stringResource(R.string.panel_home_site_cant_find_body),
                     color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 19.sp,
                 )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.panel_help_empty_list_body),
+                    color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 19.sp,
+                )
                 Spacer(Modifier.height(12.dp))
                 ActionPill(
                     stringResource(R.string.studio_show_all_devices),

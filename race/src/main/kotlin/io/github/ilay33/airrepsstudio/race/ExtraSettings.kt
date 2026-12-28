@@ -88,10 +88,10 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
         val FIVE_TAPS = listOf("Off", "Low-latency mode on/off")
         val ANC_BUTTON_NAMES = listOf("ANC / Off", "Transparency / Off", "ANC / Transparency", "ANC / Off / Transparency")
         val DIGITAL_CROWN_NAMES = listOf("Back to Front", "Front to Back")
-        /** FlyCC max_color_select (setting 27, AirPods Max Gen 1): 0..4. */
-        val MAX_COLOR_NAMES = listOf("Black", "White", "Green", "Blue", "Pink")
-        /** FlyCC max2_color_select (setting 27, Gen 2 when info flags2 bit 6 is set): 0..9. */
-        val MAX2_COLOR_NAMES = MAX_COLOR_NAMES + listOf("Midnight", "Starlight", "Blue 2", "Orange", "Purple")
+        /** Setting 27 Max colours 0..4 (FlyEQ main, final table). */
+        val MAX_COLOR_NAMES = listOf("Space Gray", "Silver", "Green", "Sky Blue", "Pink")
+        /** Ten colours 0..9 only when info flags2 bit 6 is set: + 5..9. */
+        val MAX2_COLOR_NAMES = MAX_COLOR_NAMES + listOf("Midnight", "Starlight", "Blue", "Orange", "Purple")
 
         /** Max color generation from the `0x2100/09` info answer (flags2 `0x40`); no info = Gen 1. */
         fun maxColorIsGen2(info: ByteArray?): Boolean = Capabilities(info).maxColorIsGen2

@@ -58,27 +58,18 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.3.0 - synced with AirReps Studio 2.4.5.**
+            **Version 2.3.1 - synced with AirReps Studio 2.4.6.**
 
             ### New
 
-            - **Home battery rings use status colors** - orange while charging, blue for the open case, green when connected, and tap a bud or the case for its details, including its Bluetooth address.
-            - **Firmware shows the recommended version first** - like the site, with what is on your earbuds now and whether you already have the recommended one.
-            - **App updates are easier to spot** - opening Settings checks for a new version, a dot on the Settings gear shows when one is waiting, and What's new shows the release notes in the app.
-            - **ULTRA v1.9.0 is finished, still for testers** - it replaces Test 1, and Test 12 is also there for testers, but nobody has run Test 12 yet. v1.8.0 stays recommended.
-            - **Nod values start at -35 left and +15 right** - upright correction is off, your values are saved, and they are sent back after a v1.9 update.
-            - **Help remembers where you were** - the setup guide and help checklists keep their place for about an hour instead of starting over.
-            - **More help for HR and Huilian** - what to do when HR earbuds connect to an iPhone but do not answer, what to try when earbuds are listed twice, and on iPhone Huilian earbuds show as "StarFun BLE" in Bluefy, not their usual name.
-            - **Using two devices** - wait about 10 seconds after pausing before pressing play again.
+            - **Empty earbuds list help** - if no earbuds show up, the help now walks through it: forget and pair again in Bluetooth settings, then Disconnect, wait 5 seconds and reconnect, press Connect earbuds, and if the list is still empty force-stop the app and reopen it. These steps are not confirmed to fix every empty list - if yours stays empty, send feedback or a report and say which step you reached.
+            - **Huilian H3slimC is recognised** - the 247 chip type 03 now shows as AirPods Pro 3 V7/V6 Huilian. It has no firmware update anywhere, not here and not in the maker app.
+            - **Pro 2 CS model info** - the BES2600 model is in the model list with wear detection, game mode and off / ANC / transparency noise modes.
+            - **Max colour names are final** - space gray, silver, green, sky blue and pink, plus midnight, starlight, blue, orange and purple on the ten-colour models, shown with a colour dot next to the name. There is no manual colour override yet.
 
             ### Fixed
 
-            - **HR earbuds that answer late are no longer turned away** - the first correct answer now counts instead of waiting for the version line. The owner who reported it has not tried the fix yet.
-            - **Too-short serial or maker name is now found** - the identity check spots it, and the Lab identity write fills it up to the required length. The fill has not been tried on real earbuds yet.
-            - **No reports is now said out loud** - if the earbuds take a command but no reports come back, the app says so instead of staying quiet.
-            - **Disconnected screen fits one page** - it fits on one page without resizing the artwork.
-            - **FlyEQ profile fix** - a profile problem from the FlyEQ side is fixed.
-            - **Light mode colors** - battery rings and chips that were hard to read in light mode are fixed, and help text uses plainer words.
+            - **BES read-only probe is safer** - the normal EQ command turned out to switch the maker EQ, so it is removed from the probe and blocked by the guard. Only the four read commands are sent, and writing BES settings is not supported.
 
             Built by Ilay33.
 

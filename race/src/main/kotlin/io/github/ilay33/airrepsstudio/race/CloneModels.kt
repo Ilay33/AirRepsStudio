@@ -114,6 +114,13 @@ object CloneModels {
         // XiaoBai chip, sold only by Jenny, no companion app (AirReps); recognised by its own GATT service (issue #6).
         CloneModel("jenny-pro3-se", "Pro 3 SE (XiaoBai)", "Jenny", listOf(), "none",
             listOf(), guess = "xiaobai"),
+        // BES2600 Pro 2 CS (FlyEQ main): metadata only. The options/noise
+        // lists name what that model has; BES writes stay unsupported and
+        // the read test keeps its four-getter guard.
+        CloneModel("bes-pro2-cs", "Pro 2 CS (BES2600)", "BES", listOf("BES2600"), "HBluetooth",
+            listOf(), guess = "bes",
+            options = listOf(BudsOption.WEAR_DETECTION, BudsOption.GAME_MODE),
+            noiseModes = listOf(NoiseControl.OFF, NoiseControl.ANC, NoiseControl.TRANSPARENCY)),
     )
 
     // Last-input memo: the model picker re-asks on every recomposition with

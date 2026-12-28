@@ -956,6 +956,38 @@ class StudioSyncTest {
             setting33(0xD7), TestBuilds.TWO_DEVICES_FIRMWARE).allowed)
     }
 
+    // ---- Studio v2.4.6 + FlyEQ main sync ----
+    /** H3slimC (chip 247, type 03) is the Pro 3 V7/V6 Huilian, display
+     * only; BES 0x0131 is write-like and blocked, four getters left;
+     * bes-pro2-cs metadata; Max colour final table. */
+    @Test fun v246_h3slimcBesAndMaxColour() {
+        val h3 = Huilian.parseSettings(mapOf(
+            0x03 to "247".toByteArray(),
+            0x04 to "H3slimC".toByteArray(),
+            0x08 to "03".toByteArray(),
+        ))
+        assertEquals(3, h3.productType)
+        assertEquals("AirPods Pro 3 V7/V6 Huilian", h3.displayModelName)
+        // Recognition only: identity/gates unchanged, no catalog claim.
+        assertEquals("huilian-247", h3.identity)
+        assertNull(Huilian.Settings(model = "247", product = "H3slimC", productType = 1).displayModelName)
+        assertNull(Huilian.Settings(model = "247", product = "H3slimC").displayModelName)
+        assertNull(Huilian.Settings(model = "377H3", product = "H3slimC", productType = 3).displayModelName)
+
+        assertEquals(4, Bes.Read.entries.size)
+        assertFalse(Bes.Guard.check(Bes.query(0x0131, 0x14)))
+
+        val bes = CloneModels.model("bes-pro2-cs")!!
+        assertEquals(listOf("BES2600"), bes.chips)
+        assertEquals(listOf(BudsOption.WEAR_DETECTION, BudsOption.GAME_MODE), bes.options)
+        assertEquals(listOf(NoiseControl.OFF, NoiseControl.ANC, NoiseControl.TRANSPARENCY), bes.noiseModes)
+        assertEquals(listOf("bes-pro2-cs"), CloneModels.candidatesForGuess("bes").map { it.id })
+
+        assertEquals("Starlight", ExtraSetting.MAX2_COLOR_NAMES[6])
+        assertEquals("Blue", ExtraSetting.MAX2_COLOR_NAMES[7])
+        assertEquals(4, ExtraSetting.maxColorLimit(null))
+    }
+
     // Recommended like the site: heading + status card, no row badge.
     // One pick per project; dual L/R packs count as two files.
     @Test fun recommendedLikeSite() {

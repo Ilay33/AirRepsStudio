@@ -203,6 +203,12 @@ object Huilian {
                     mode == "h2sultra" -> "AirPods Pro 2 V5.4 / V5.3"
                     mode == "h2sultra." && productType == 3 && model?.trim() == "277" ->
                         "AirPods Pro 2 V5.4 / V5.3"
+                    // Studio 2.4.6: H3slimC on chip 247, type 03 is the
+                    // Pro 3 V7/V6 Huilian (before, only 247B was known).
+                    // Display/recognition only: identity stays huilian-247
+                    // and no catalog firmware or preflight changes.
+                    mode == "h3slimc" && productType == 3 && model?.trim() == "247" ->
+                        "AirPods Pro 3 V7/V6 Huilian"
                     else -> null
                 }
             }

@@ -375,7 +375,11 @@ private fun ExtraReadingRows(model: AppModel, buds: BudsState, vararg settings: 
         val v = opt?.let { buds.settings?.value(it) }
         if (opt != null && v != null && v in opt.values) {
             StudioCycleOption(extraTitle(r.setting), extraValue(r.value),
-                model.optionWritable(opt, buds), v) {
+                model.optionWritable(opt, buds), v,
+                // Max colour tint by the reported setting-27 value; the
+                // name beside it is the read-back display. No colour
+                // picture/profile exists, so no manual override picker.
+                tint = if (opt == BudsOption.MAX_COLOR) maxColorTint(v) else null) {
                 // Max color cycles only its generation's range: Gen 1 = 0..4, Gen 2 = 0..9.
                 val choices = if (opt == BudsOption.MAX_COLOR)
                     (0..ExtraSetting.maxColorLimit(buds.deviceInfo)).toList() else opt.values
@@ -947,13 +951,36 @@ private fun StudioToggleOption(title: String, on: Boolean?, enabled: Boolean, on
 }
 
 @Composable
-private fun StudioCycleOption(title: String, value: String, enabled: Boolean, valueKey: Int, onClick: () -> Unit) {
+/** Tint for a Max colour value 0..9 (setting 27 final table). */
+private fun maxColorTint(value: Int): Color = when (value) {
+    0 -> Color(0xFF5A5A5E) // Space Gray
+    1 -> Color(0xFFD8D8DC) // Silver
+    2 -> Color(0xFF7A9B76) // Green
+    3 -> Color(0xFF8FB8D8) // Sky Blue
+    4 -> Color(0xFFE8B4B8) // Pink
+    5 -> Color(0xFF2E3440) // Midnight
+    6 -> Color(0xFFE8DCC8) // Starlight
+    7 -> Color(0xFF3A6EA5) // Blue
+    8 -> Color(0xFFE07B39) // Orange
+    9 -> Color(0xFF8E7CC3) // Purple
+    else -> Color(0xFF5A5A5E)
+}
+
+private fun StudioCycleOption(
+    title: String, value: String, enabled: Boolean, valueKey: Int,
+    tint: Color? = null, onClick: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(12.dp))
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics(mergeDescendants = true) { contentDescription = "$title: $value" }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         RowIcon(title)
         Text(title, Modifier.weight(1f), color = StudioDesign.text, fontSize = 14.sp)
+        if (tint != null) {
+            Box(Modifier.size(14.dp).clip(CircleShape).background(tint)
+                .border(1.dp, StudioDesign.secondary.copy(alpha = .45f), CircleShape))
+            Spacer(Modifier.width(7.dp))
+        }
         Text(value, color = if (enabled) StudioDesign.accent else StudioDesign.secondary, fontSize = 13.sp)
         Spacer(Modifier.width(7.dp))
         Icon(Icons.Rounded.Tune, null, Modifier.size(17.dp), tint = StudioDesign.secondary)

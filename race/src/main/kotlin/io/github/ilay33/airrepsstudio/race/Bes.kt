@@ -22,7 +22,8 @@ object Bes {
         SupportedFunctions(0x0105, 0x01, "Supported functions"),
         Battery(0x010F, 0x27, "Battery"),
         NoiseState(0x0141, 0x09, "Noise mode"),
-        NormalEq(0x0131, 0x14, "EQ (normal)"),
+        // 0x0131 (normal EQ) is deliberately absent: it is write-like,
+        // switching the maker EQ, so the guard blocks it (FlyEQ main).
         CustomEq(0x0132, 0x10, "EQ (custom)");
 
         val frame: ByteArray get() = query(cmd, sub)
@@ -39,7 +40,7 @@ object Bes {
     fun query(cmd: Int, sub: Int): ByteArray =
         frame(byteArrayOf((cmd and 0xFF).toByte(), (cmd shr 8).toByte(), sub.toByte(), 0x00, 0x00))
 
-    /** Read-only allowlist: exactly the five getter frames, nothing else. */
+    /** Read-only allowlist: exactly the four getter frames, nothing else. */
     object Guard {
         fun check(frame: ByteArray): Boolean = Read.entries.any { it.frame.contentEquals(frame) }
     }

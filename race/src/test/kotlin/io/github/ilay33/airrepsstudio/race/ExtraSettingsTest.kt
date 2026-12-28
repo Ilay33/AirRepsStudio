@@ -27,11 +27,18 @@ class ExtraSettingsTest {
     @Test fun maxColorGenerationClamp() {
         fun info(flags2: Int) = byteArrayOf(VendorSub.INFO.toByte(), 0x80.toByte(), 0, 0, 0, 5, 1, flags2.toByte())
         val raw = ByteArray(40) { 0xFF.toByte() }
-        raw[0] = VendorSub.SETTINGS.toByte(); raw[3] = 0; raw[27] = 7 // Blue 2, Gen 2 only
+        raw[0] = VendorSub.SETTINGS.toByte(); raw[3] = 0; raw[27] = 7 // Blue, ten-colour table only
         fun color(flags2: Int) = ExtraSetting.read(raw, info(flags2))
             .first { it.setting == ExtraSetting.MAX_COLOR }.value
-        assertEquals(ExtraSetting.Value.Named("Blue 2"), color(0x40))
-        assertEquals(ExtraSetting.Value.Named("Black"), color(0x00)) // out of Gen 1 range reads as 0
+        assertEquals(ExtraSetting.Value.Named("Blue"), color(0x40))
+        assertEquals(ExtraSetting.Value.Named("Space Gray"), color(0x00)) // out of five-colour range reads as 0
+        // Final table (FlyEQ main): 0..9 in order, 6 = Starlight, 7 = Blue.
+        assertEquals(listOf("Space Gray", "Silver", "Green", "Sky Blue", "Pink",
+            "Midnight", "Starlight", "Blue", "Orange", "Purple"), ExtraSetting.MAX2_COLOR_NAMES)
+        raw[27] = 6
+        assertEquals(ExtraSetting.Value.Named("Starlight"), color(0x40))
+        raw[27] = 3
+        assertEquals(ExtraSetting.Value.Named("Sky Blue"), color(0x00))
         assertEquals(9, ExtraSetting.maxColorLimit(info(0x40)))
         assertEquals(4, ExtraSetting.maxColorLimit(info(0x00)))
         assertEquals(4, ExtraSetting.maxColorLimit(null))

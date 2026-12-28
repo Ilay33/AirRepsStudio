@@ -301,6 +301,26 @@
       "app": "none",
       "features": [],
       "guess": "xiaobai"
+    },
+    {
+      "id": "bes-pro2-cs",
+      "name": "Pro 2 CS (BES2600)",
+      "builder": "BES",
+      "chips": [
+        "BES2600"
+      ],
+      "app": "HBluetooth",
+      "features": [],
+      "guess": "bes",
+      "options": [
+        "wearDetection",
+        "gameMode"
+      ],
+      "noiseModes": [
+        "off",
+        "anc",
+        "transparency"
+      ]
     }
   ]
 }
