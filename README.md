@@ -114,7 +114,7 @@ adb shell am start -n io.github.ilay33.airrepsstudio.debug/io.github.ilay33.airr
 ```
 
 - `app/` is the Android app: the five tabs, Bluetooth, widgets.
-- `race/` talks to the earbuds: the session, the command guard, EQ, firmware checks and flashing, and their tests.
+- `race/` talks to the earbuds, split into `protocol/` (session, command guard, chip protocols), `firmware/` (catalog, checks, flashing), `sound/` (EQ and tuning), `device/` (identity, battery, models) and `help/` (setup, diagnostics, reports), with their tests beside them.
 - `shared/fixtures/` and `gallery/` hold the test fixtures and the EQ preset gallery.
 - `docs/PROVENANCE.md` records where the upstream code and assets came from.
 

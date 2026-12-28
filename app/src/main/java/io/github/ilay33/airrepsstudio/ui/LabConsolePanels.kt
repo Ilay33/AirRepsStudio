@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.LabCustomDump
-import io.github.ilay33.airrepsstudio.race.LabPacketConsole
+import io.github.ilay33.airrepsstudio.race.help.LabCustomDump
+import io.github.ilay33.airrepsstudio.race.help.LabPacketConsole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

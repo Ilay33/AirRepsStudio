@@ -87,17 +87,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.BatteryIndicators
-import io.github.ilay33.airrepsstudio.race.NoiseControl
-import io.github.ilay33.airrepsstudio.race.BudsOption
-import io.github.ilay33.airrepsstudio.race.ANCFilter
-import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
-import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
-import io.github.ilay33.airrepsstudio.race.ExperimentalConfirmation
-import io.github.ilay33.airrepsstudio.race.ExperimentalFamily
-import io.github.ilay33.airrepsstudio.race.MaxPreflight
-import io.github.ilay33.airrepsstudio.race.ExtraSetting
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.device.BatteryIndicators
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
+import io.github.ilay33.airrepsstudio.race.protocol.ANCFilter
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
+import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalConfirmation
+import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalFamily
+import io.github.ilay33.airrepsstudio.race.firmware.MaxPreflight
+import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -661,7 +661,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
             Text(stringResource(R.string.panel_dsp_gain_desc), color = StudioDesign.secondary, fontSize = 12.sp)
             run {
                 // Always show sliders: a failed/slow gain read must not hide the section.
-                val g = ancGain ?: io.github.ilay33.airrepsstudio.race.DspControls.AncGain(0, 0)
+                val g = ancGain ?: io.github.ilay33.airrepsstudio.race.sound.DspControls.AncGain(0, 0)
                 if (ancGain == null) Text(stringResource(R.string.panel_dsp_gain_loading),
                     color = StudioDesign.secondary, fontSize = 12.sp)
                 var anc by remember(g) { mutableStateOf(g.ancCentiDb / 50) }
@@ -692,7 +692,7 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
                 // Preset chips only move the sliders (site); Save/Stock below still write.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val presetLabels = listOf(R.string.panel_dsp_preset_low, R.string.panel_dsp_preset_ultra)
-                    io.github.ilay33.airrepsstudio.race.DspControls.LATENCY_PRESETS
+                    io.github.ilay33.airrepsstudio.race.sound.DspControls.LATENCY_PRESETS
                         .zip(presetLabels).forEach { (preset, label) ->
                             Box(Modifier.weight(1f)) {
                                 ActionPill(stringResource(label),
@@ -869,11 +869,11 @@ private fun StudioPercentSlider(title: String, value: Int?, range: IntRange, res
 
 
 @Composable
-private fun fitText(fit: io.github.ilay33.airrepsstudio.race.DspControls.Fit): String =
+private fun fitText(fit: io.github.ilay33.airrepsstudio.race.sound.DspControls.Fit): String =
     stringResource(when (fit) {
-        io.github.ilay33.airrepsstudio.race.DspControls.Fit.GOOD -> R.string.panel_dsp_good_seal
-        io.github.ilay33.airrepsstudio.race.DspControls.Fit.ADJUST -> R.string.panel_dsp_adjust_fit
-        io.github.ilay33.airrepsstudio.race.DspControls.Fit.UNKNOWN -> R.string.panel_dsp_not_detected
+        io.github.ilay33.airrepsstudio.race.sound.DspControls.Fit.GOOD -> R.string.panel_dsp_good_seal
+        io.github.ilay33.airrepsstudio.race.sound.DspControls.Fit.ADJUST -> R.string.panel_dsp_adjust_fit
+        io.github.ilay33.airrepsstudio.race.sound.DspControls.Fit.UNKNOWN -> R.string.panel_dsp_not_detected
     })
 
 /** Gain slider in 0.5 dB steps (value = steps). */
@@ -1036,7 +1036,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             renameMsg?.let { Spacer(Modifier.height(8.dp)); Text(it, color = StudioDesign.text, fontSize = 13.sp) }
         }
         StudioIdentityPanel(stringResource(R.string.panel_iphone_check)) {
-            var identityResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.IdentityCheck.Result?>(null) }
+            var identityResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.device.IdentityCheck.Result?>(null) }
             var identityBusy by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
             Text(stringResource(R.string.panel_iphone_check_desc),
@@ -1044,7 +1044,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
             Spacer(Modifier.height(8.dp))
             ActionPill(if (identityBusy) stringResource(R.string.panel_checking) else stringResource(R.string.panel_check_records), {
                 if (!identityBusy) { identityBusy = true; scope.launch {
-                    identityResult = runCatching { io.github.ilay33.airrepsstudio.race.IdentityCheck.run(model.session) }.getOrNull()
+                    identityResult = runCatching { io.github.ilay33.airrepsstudio.race.device.IdentityCheck.run(model.session) }.getOrNull()
                     identityBusy = false } }
             }, primary = false, enabled = buds.isReady && !identityBusy)
             identityResult?.let { r ->
@@ -1055,7 +1055,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                     Text(stringResource(R.string.panel_apple_mode_off),
                         color = Color(0xFFFFB340), fontSize = 12.sp, lineHeight = 17.sp)
                 if (r.appleModeOnlyFault &&
-                    io.github.ilay33.airrepsstudio.race.IdentityCheck.repairFirmwareOk(r.project, r.firmware)) {
+                    io.github.ilay33.airrepsstudio.race.device.IdentityCheck.repairFirmwareOk(r.project, r.firmware)) {
                     Spacer(Modifier.height(8.dp))
                     ActionPill(if (identityBusy) stringResource(R.string.panel_enabling) else stringResource(R.string.panel_enable_apple), {
                         if (!identityBusy) { identityBusy = true; scope.launch {
@@ -1124,7 +1124,7 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
             StudioIdentityValue("Chipset", buds.chip?.name ?: "Not read")
             StudioIdentityValue("Firmware", buds.chip?.firmware ?: "Not reported", singleLine = true)
             StudioIdentityValue("Project", FirmwareFileVerify.extractProjectCode(buds.chip?.firmware) ?: "Unknown")
-            var verifyResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.InstalledFirmwareVerify.Result?>(null) }
+            var verifyResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.firmware.InstalledFirmwareVerify.Result?>(null) }
             var verifyBusy by remember { mutableStateOf(false) }
             val verifyScope = rememberCoroutineScope()
             Spacer(Modifier.height(8.dp))
@@ -1222,13 +1222,13 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     var riskAccepted by remember { mutableStateOf(false) }
     var flashJob by remember { mutableStateOf<Job?>(null) }
     var flashStopped by remember { mutableStateOf(false) }
-    var flashProgress by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.FotaProgress?>(null) }
+    var flashProgress by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.firmware.FotaProgress?>(null) }
     var flashError by remember { mutableStateOf<String?>(null) }
     var flashDone by remember { mutableStateOf(false) }
     var flashedName by remember { mutableStateOf<String?>(null) }
     // Package parsed from the picked file's own header, so held/tester/
     // guide-only gates apply by content even if an own file was renamed.
-    var pickedPkg by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.FotaPackageInfo?>(null) }
+    var pickedPkg by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.firmware.FotaPackageInfo?>(null) }
     var ownBytes by remember { mutableStateOf<ByteArray?>(null) }
     var ownName by remember { mutableStateOf<String?>(null) }
     var ownBusy by remember { mutableStateOf(false) }
@@ -1286,7 +1286,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                         val dir = java.io.File(context.filesDir, "firmware").apply { mkdirs() }
                         require('/' !in name && '\\' !in name && ".." !in name) { "Bad package name" }
                         val file = java.io.File(dir, name)
-                        if (file.exists() && runCatching { io.github.ilay33.airrepsstudio.race.FotaPackage.parse(file.readBytes()) }.isFailure) file.delete()
+                        if (file.exists() && runCatching { io.github.ilay33.airrepsstudio.race.firmware.FotaPackage.parse(file.readBytes()) }.isFailure) file.delete()
                         if (!file.exists()) {
                             val tmp = java.io.File(dir, "$name.tmp")
                             try {
@@ -1294,11 +1294,11 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                                 conn.connectTimeout = 15000; conn.readTimeout = 30000
                                 val bytes = conn.inputStream.use { it.readNBytes(16 * 1024 * 1024) }
                                 require(bytes.isNotEmpty()) { "Download was empty" }
-                                io.github.ilay33.airrepsstudio.race.FotaPackage.parse(bytes)
+                                io.github.ilay33.airrepsstudio.race.firmware.FotaPackage.parse(bytes)
                                 tmp.writeBytes(bytes); tmp.renameTo(file)
                             } finally { tmp.delete() }
                         }
-                        file.readBytes().let { b -> FirmwareFileVerify.inspect(name, b, deviceFirmware) to runCatching { io.github.ilay33.airrepsstudio.race.FotaPackage.parse(b) }.getOrNull() }
+                        file.readBytes().let { b -> FirmwareFileVerify.inspect(name, b, deviceFirmware) to runCatching { io.github.ilay33.airrepsstudio.race.firmware.FotaPackage.parse(b) }.getOrNull() }
                     }
                 }
                 report = result.getOrNull()?.first
@@ -1335,7 +1335,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                 fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.panel_community_version),
                 color = StudioDesign.secondary, fontSize = 12.sp)
-            io.github.ilay33.airrepsstudio.race.FirmwareNotes.note(pickFiles.first())?.let {
+            io.github.ilay33.airrepsstudio.race.firmware.FirmwareNotes.note(pickFiles.first())?.let {
                 Text(it, color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
             }
             if (installedPick) {
@@ -1434,7 +1434,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                 Text((FirmwareFileVerify.extractProjectCode(name) ?: stringResource(R.string.panel_other_model)) +
                     if (FirmwareCatalog.isTester(name)) stringResource(R.string.panel_tester_row) else "",
                     color = if (FirmwareCatalog.isTester(name)) StudioDesign.warning else StudioDesign.secondary, fontSize = 11.sp)
-                io.github.ilay33.airrepsstudio.race.FirmwareNotes.note(name)?.let {
+                io.github.ilay33.airrepsstudio.race.firmware.FirmwareNotes.note(name)?.let {
                     Text(it, color = StudioDesign.secondary, fontSize = 11.sp, lineHeight = 15.sp)
                 }
                 if (FirmwareCatalog.isMaxPackage(name)) {
@@ -1492,7 +1492,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
                     require(bytes.size <= 16 * 1024 * 1024) { "File is too large for a firmware package" }
                     // Parse refuses withdrawn builds; header/project/chip
                     // come from the file itself, not its name.
-                    val pkg = io.github.ilay33.airrepsstudio.race.FotaPackage.parse(bytes)
+                    val pkg = io.github.ilay33.airrepsstudio.race.firmware.FotaPackage.parse(bytes)
                     require(pkg.sha256Valid) {
                         "Package failed its SHA-256 integrity check — file may be corrupt. Nothing was written."
                     }
@@ -1595,7 +1595,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     fun startInstall(name: String) {
         flashError = null; flashDone = false; flashStopped = false
-        flashProgress = io.github.ilay33.airrepsstudio.race.FotaProgress(0, "Starting…")
+        flashProgress = io.github.ilay33.airrepsstudio.race.firmware.FotaProgress(0, "Starting…")
         flashJob = scope.launch {
             try {
                 val bytes = if (ownBytes != null && ownName == name) ownBytes!!
@@ -1821,7 +1821,7 @@ internal fun BatteryOverview(
                 contentDescription = "AirPods Pro style earbuds",
                 contentScale = ContentScale.Fit,
                 // Buds float above the case baseline at y 21.5dp, as
-                // before; Ilay confirmed the float was ok. Artwork is
+                // before; the float was confirmed ok. Artwork is
                 // 20% bigger than the old 104x82dp (124.8x98.4dp, same
                 // aspect); its bottom at 119.9dp still clears the rings.
                 modifier = Modifier.offset(x = budsCenter - 62.4.dp, y = 21.5.dp).size(width = 124.8.dp, height = 98.4.dp),

@@ -3,11 +3,12 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.baselineprofile)
 }
 
 // AirReps Studio Android release version, based on the FlyEQ application foundation.
-val appVersionName = "2.3.1"
-val appVersionCode = 22
+val appVersionName = "2.3.2"
+val appVersionCode = 23
 
 // Release signing. Local: keystore.properties in the repo root (gitignored) or
 // ~/.android/airreps-release.properties, with:
@@ -131,7 +132,29 @@ android {
     }
 }
 
+// Generated profile lands in src/main/generated/baselineProfiles.
+// Generation is manual, on the producer module's Gradle-managed emulator,
+// and never runs
+// during release builds:
+//   .\gradlew.bat :app:generateBaselineProfile
+baselineProfile {
+    mergeIntoMain = true
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
+// The Baseline Profile plugin only disables the old isMinifyEnabled DSL on
+// its nonMinifiedRelease build type; AGP 9 optimization.enable is inherited
+// from release, so without this the generator captures obfuscated class
+// names and the profile silently does not apply in the release build.
+androidComponents {
+    finalizeDsl { ext ->
+        ext.buildTypes.findByName("nonMinifiedRelease")?.optimization?.enable = false
+    }
+}
+
 dependencies {
+    baselineProfile(project(":baselineprofile"))
     implementation(project(":race"))
     implementation(platform(libs.androidx.compose.bom))
     implementation("io.github.kyant0:backdrop:2.0.2")

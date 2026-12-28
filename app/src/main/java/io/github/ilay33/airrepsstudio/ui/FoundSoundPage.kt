@@ -45,8 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.CustomEQ
-import io.github.ilay33.airrepsstudio.race.FoundSound
+import io.github.ilay33.airrepsstudio.race.sound.CustomEQ
+import io.github.ilay33.airrepsstudio.race.sound.FoundSound
 import java.text.DateFormat
 import java.util.Date
 

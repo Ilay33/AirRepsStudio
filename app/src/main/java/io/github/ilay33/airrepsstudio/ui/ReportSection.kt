@@ -34,8 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.BuildConfig
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.IdentityCheck
-import io.github.ilay33.airrepsstudio.race.ReportSubmission
+import io.github.ilay33.airrepsstudio.race.device.IdentityCheck
+import io.github.ilay33.airrepsstudio.race.help.ReportSubmission
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

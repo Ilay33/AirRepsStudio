@@ -37,15 +37,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BackupItem
-import io.github.ilay33.airrepsstudio.race.BudsOption
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.EarbudSettingsBackup
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.ExtraSetting
-import io.github.ilay33.airrepsstudio.race.NoiseControl
-import io.github.ilay33.airrepsstudio.race.RestoreItemResult
-import io.github.ilay33.airrepsstudio.race.RestoreStatus
+import io.github.ilay33.airrepsstudio.race.device.BackupItem
+import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.device.EarbudSettingsBackup
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
+import io.github.ilay33.airrepsstudio.race.device.RestoreItemResult
+import io.github.ilay33.airrepsstudio.race.device.RestoreStatus
 import io.github.ilay33.airrepsstudio.ui.share.readLimited
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -239,7 +239,7 @@ internal fun EarbudRestoreDialog(model: AppModel, backup: EarbudSettingsBackup, 
             Text(stringResource(R.string.panel_earbud_mismatch),
                 color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)
         } else if (model.earbudBackupMatch(backup) ==
-            io.github.ilay33.airrepsstudio.race.BackupMatch.NAME_ONLY) {
+            io.github.ilay33.airrepsstudio.race.device.BackupMatch.NAME_ONLY) {
             // Studio 2.1.4: only the name matches — not proof it is theirs.
             Text(stringResource(R.string.panel_earbud_name_only),
                 color = Color(0xFFFFB340), fontSize = 13.sp, lineHeight = 18.sp)

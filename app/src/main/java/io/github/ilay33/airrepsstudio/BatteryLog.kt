@@ -1,10 +1,10 @@
 package io.github.ilay33.airrepsstudio
 
 import android.content.Context
-import io.github.ilay33.airrepsstudio.race.Battery
-import io.github.ilay33.airrepsstudio.race.BatteryHistory
-import io.github.ilay33.airrepsstudio.race.BatterySample
-import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.Battery
+import io.github.ilay33.airrepsstudio.race.device.BatteryHistory
+import io.github.ilay33.airrepsstudio.race.device.BatterySample
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

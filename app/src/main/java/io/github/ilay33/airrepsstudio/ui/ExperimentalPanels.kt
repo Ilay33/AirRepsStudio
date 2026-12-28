@@ -29,15 +29,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BluetrumControls
-import io.github.ilay33.airrepsstudio.race.CloneNoiseMode
-import io.github.ilay33.airrepsstudio.race.ExperimentalConfirmation
-import io.github.ilay33.airrepsstudio.race.ExperimentalFamily
-import io.github.ilay33.airrepsstudio.race.HRControls
-import io.github.ilay33.airrepsstudio.race.GraphicEQ
-import io.github.ilay33.airrepsstudio.race.Huilian
-import io.github.ilay33.airrepsstudio.race.OldLayoutSlots
-import io.github.ilay33.airrepsstudio.race.PEQBand
+import io.github.ilay33.airrepsstudio.race.protocol.BluetrumControls
+import io.github.ilay33.airrepsstudio.race.protocol.CloneNoiseMode
+import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalConfirmation
+import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalFamily
+import io.github.ilay33.airrepsstudio.race.protocol.HRControls
+import io.github.ilay33.airrepsstudio.race.sound.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.protocol.Huilian
+import io.github.ilay33.airrepsstudio.race.sound.OldLayoutSlots
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

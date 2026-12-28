@@ -39,16 +39,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.HR
+import io.github.ilay33.airrepsstudio.race.protocol.HR
 import androidx.compose.foundation.layout.Box
-import io.github.ilay33.airrepsstudio.race.CloneModels
-import io.github.ilay33.airrepsstudio.race.CloneModel
-import io.github.ilay33.airrepsstudio.race.Bes
-import io.github.ilay33.airrepsstudio.race.Bluetrum
-import io.github.ilay33.airrepsstudio.race.Huilian
-import io.github.ilay33.airrepsstudio.race.UnknownDevicesReport
-import io.github.ilay33.airrepsstudio.race.UnknownDevicesReport.CloneAnswer
-import io.github.ilay33.airrepsstudio.race.UnknownDevicesReport.Gate
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
+import io.github.ilay33.airrepsstudio.race.device.CloneModel
+import io.github.ilay33.airrepsstudio.race.protocol.Bes
+import io.github.ilay33.airrepsstudio.race.protocol.Bluetrum
+import io.github.ilay33.airrepsstudio.race.protocol.Huilian
+import io.github.ilay33.airrepsstudio.race.device.UnknownDevicesReport
+import io.github.ilay33.airrepsstudio.race.device.UnknownDevicesReport.CloneAnswer
+import io.github.ilay33.airrepsstudio.race.device.UnknownDevicesReport.Gate
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
@@ -83,7 +83,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
     var bluetrumAsk by remember { mutableStateOf<String?>(null) }
     var bluetrumRunning by remember { mutableStateOf<String?>(null) }
     val noAnswer = stringResource(R.string.unknown_probe_no_answer)
-    var issue by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.IssueLink?>(null) }
+    var issue by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.help.IssueLink?>(null) }
     // "Are these AirPods-style earbuds?": studio is made for clones; brand headphones open no issue.
     var clone by rememberSaveable { mutableStateOf<CloneAnswer?>(null) }
     var reported by remember { mutableStateOf(model.reportedUnknown()) }
@@ -221,7 +221,7 @@ fun UnknownDevicesDialog(model: AppModel, onDismiss: () -> Unit) {
                     is Gate.OtherChip -> Unit
                     Gate.Open -> FilledTonalButton(enabled = preview.isNotEmpty() && clone != null, onClick = {
                         issue = model.makeUnknownDevicesReport(earbuds, clone?.key)
-                            ?.let { io.github.ilay33.airrepsstudio.race.IssueLink.unknownEarbuds(it) }
+                            ?.let { io.github.ilay33.airrepsstudio.race.help.IssueLink.unknownEarbuds(it) }
                     }) { Text(stringResource(R.string.unknown_issue)) }
                 }
                 OutlinedTextField(earbuds, { earbuds = it.take(120) }, label = { Text(stringResource(R.string.unknown_earbuds)) },

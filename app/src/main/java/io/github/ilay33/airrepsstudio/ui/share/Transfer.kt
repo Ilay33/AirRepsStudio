@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.PresetLibrary
+import io.github.ilay33.airrepsstudio.race.sound.PresetLibrary
 
 /** "Transfer to another device": all own EQs as one QR code (if small enough) and as a `.flyeqlib` file. */
 @Composable

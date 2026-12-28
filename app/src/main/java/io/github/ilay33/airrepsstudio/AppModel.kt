@@ -1,74 +1,74 @@
 package io.github.ilay33.airrepsstudio
 
-import io.github.ilay33.airrepsstudio.race.CloneModel
-import io.github.ilay33.airrepsstudio.race.BackupChange
-import io.github.ilay33.airrepsstudio.race.BackupItem
-import io.github.ilay33.airrepsstudio.race.BackupMatch
-import io.github.ilay33.airrepsstudio.race.EarbudSettingsBackup
-import io.github.ilay33.airrepsstudio.race.UnknownDevice
-import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
-import io.github.ilay33.airrepsstudio.race.RestoreItemResult
-import io.github.ilay33.airrepsstudio.race.RestoreStatus
-import io.github.ilay33.airrepsstudio.race.ChimeVolume
-import io.github.ilay33.airrepsstudio.race.DspControls
+import io.github.ilay33.airrepsstudio.race.device.CloneModel
+import io.github.ilay33.airrepsstudio.race.device.BackupChange
+import io.github.ilay33.airrepsstudio.race.device.BackupItem
+import io.github.ilay33.airrepsstudio.race.device.BackupMatch
+import io.github.ilay33.airrepsstudio.race.device.EarbudSettingsBackup
+import io.github.ilay33.airrepsstudio.race.device.UnknownDevice
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
+import io.github.ilay33.airrepsstudio.race.device.RestoreItemResult
+import io.github.ilay33.airrepsstudio.race.device.RestoreStatus
+import io.github.ilay33.airrepsstudio.race.protocol.ChimeVolume
+import io.github.ilay33.airrepsstudio.race.sound.DspControls
 import android.media.AudioPlaybackConfiguration
 import android.media.AudioManager
 import android.media.AudioAttributes
 import android.app.Application
 import androidx.core.content.edit
 import io.github.ilay33.airrepsstudio.bt.DemoHuilian
-import io.github.ilay33.airrepsstudio.race.HR
-import io.github.ilay33.airrepsstudio.race.Huilian
-import io.github.ilay33.airrepsstudio.race.Bluetrum
-import io.github.ilay33.airrepsstudio.race.BluetrumControls
-import io.github.ilay33.airrepsstudio.race.DemoBluetrumBuds
-import io.github.ilay33.airrepsstudio.race.DemoHrBuds
-import io.github.ilay33.airrepsstudio.race.DemoHuilianBuds
-import io.github.ilay33.airrepsstudio.race.ExperimentalConfirmation
-import io.github.ilay33.airrepsstudio.race.ExperimentalFamily
-import io.github.ilay33.airrepsstudio.race.ExperimentalGate
-import io.github.ilay33.airrepsstudio.race.HRControls
-import io.github.ilay33.airrepsstudio.race.CloneModels
-import io.github.ilay33.airrepsstudio.race.DeviceProfile
-import io.github.ilay33.airrepsstudio.race.NameRestore
-import io.github.ilay33.airrepsstudio.race.ProfileMatch
+import io.github.ilay33.airrepsstudio.race.protocol.HR
+import io.github.ilay33.airrepsstudio.race.protocol.Huilian
+import io.github.ilay33.airrepsstudio.race.protocol.Bluetrum
+import io.github.ilay33.airrepsstudio.race.protocol.BluetrumControls
+import io.github.ilay33.airrepsstudio.race.device.DemoBluetrumBuds
+import io.github.ilay33.airrepsstudio.race.device.DemoHrBuds
+import io.github.ilay33.airrepsstudio.race.device.DemoHuilianBuds
+import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalConfirmation
+import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalFamily
+import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalGate
+import io.github.ilay33.airrepsstudio.race.protocol.HRControls
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
+import io.github.ilay33.airrepsstudio.race.device.DeviceProfile
+import io.github.ilay33.airrepsstudio.race.device.NameRestore
+import io.github.ilay33.airrepsstudio.race.device.ProfileMatch
 import io.github.ilay33.airrepsstudio.bt.SppLink
-import io.github.ilay33.airrepsstudio.race.BudsError
-import io.github.ilay33.airrepsstudio.race.BudsOption
-import io.github.ilay33.airrepsstudio.race.BudsSession
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.AirohaPEQ
-import io.github.ilay33.airrepsstudio.race.CustomEQ
-import io.github.ilay33.airrepsstudio.race.FoundSound
-import io.github.ilay33.airrepsstudio.race.PreferenceSearch
-import io.github.ilay33.airrepsstudio.race.EQMode
-import io.github.ilay33.airrepsstudio.race.CustomSlot
-import io.github.ilay33.airrepsstudio.race.CustomSlotContent
-import io.github.ilay33.airrepsstudio.race.OldLayoutSlots
-import io.github.ilay33.airrepsstudio.race.PEQSlots
-import io.github.ilay33.airrepsstudio.race.DemoBuds
-import io.github.ilay33.airrepsstudio.race.PEQBand
-import io.github.ilay33.airrepsstudio.race.PEQFit
-import io.github.ilay33.airrepsstudio.race.DemoStock
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.StockCurve
-import io.github.ilay33.airrepsstudio.race.SoundAxes
-import io.github.ilay33.airrepsstudio.race.ToneEQ
-import io.github.ilay33.airrepsstudio.race.hex
-import io.github.ilay33.airrepsstudio.race.hexBytes
-import io.github.ilay33.airrepsstudio.race.NoiseControl
-import io.github.ilay33.airrepsstudio.race.NodCorrection
-import io.github.ilay33.airrepsstudio.race.TestBuilds
-import io.github.ilay33.airrepsstudio.race.OutgoingGuard
-import io.github.ilay33.airrepsstudio.race.PEQError
-import io.github.ilay33.airrepsstudio.race.WriteAccess
-import io.github.ilay33.airrepsstudio.race.PresetError
-import io.github.ilay33.airrepsstudio.race.PresetLibrary
-import io.github.ilay33.airrepsstudio.race.SoundMatch
-import io.github.ilay33.airrepsstudio.race.SharedPreset
-import io.github.ilay33.airrepsstudio.race.EQTextImport
-import io.github.ilay33.airrepsstudio.race.from
-import io.github.ilay33.airrepsstudio.race.shared
+import io.github.ilay33.airrepsstudio.race.protocol.BudsError
+import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
+import io.github.ilay33.airrepsstudio.race.protocol.BudsSession
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
+import io.github.ilay33.airrepsstudio.race.sound.CustomEQ
+import io.github.ilay33.airrepsstudio.race.sound.FoundSound
+import io.github.ilay33.airrepsstudio.race.sound.PreferenceSearch
+import io.github.ilay33.airrepsstudio.race.sound.EQMode
+import io.github.ilay33.airrepsstudio.race.sound.CustomSlot
+import io.github.ilay33.airrepsstudio.race.sound.CustomSlotContent
+import io.github.ilay33.airrepsstudio.race.sound.OldLayoutSlots
+import io.github.ilay33.airrepsstudio.race.sound.PEQSlots
+import io.github.ilay33.airrepsstudio.race.device.DemoBuds
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.PEQFit
+import io.github.ilay33.airrepsstudio.race.device.DemoStock
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.sound.StockCurve
+import io.github.ilay33.airrepsstudio.race.sound.SoundAxes
+import io.github.ilay33.airrepsstudio.race.sound.ToneEQ
+import io.github.ilay33.airrepsstudio.race.protocol.hex
+import io.github.ilay33.airrepsstudio.race.protocol.hexBytes
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
+import io.github.ilay33.airrepsstudio.race.firmware.NodCorrection
+import io.github.ilay33.airrepsstudio.race.firmware.TestBuilds
+import io.github.ilay33.airrepsstudio.race.protocol.OutgoingGuard
+import io.github.ilay33.airrepsstudio.race.sound.PEQError
+import io.github.ilay33.airrepsstudio.race.protocol.WriteAccess
+import io.github.ilay33.airrepsstudio.race.sound.PresetError
+import io.github.ilay33.airrepsstudio.race.sound.PresetLibrary
+import io.github.ilay33.airrepsstudio.race.sound.SoundMatch
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.EQTextImport
+import io.github.ilay33.airrepsstudio.race.sound.from
+import io.github.ilay33.airrepsstudio.race.sound.shared
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -373,8 +373,8 @@ class AppModel(private val app: Application) {
 
     /** Read-only report for a GitHub issue (chip, firmware, raw answers, log); null when not connected. */
     suspend fun makeDiagnostics(
-        functionTest: io.github.ilay33.airrepsstudio.race.FunctionTestReport? = null,
-    ): io.github.ilay33.airrepsstudio.race.Diagnostics? {
+        functionTest: io.github.ilay33.airrepsstudio.race.device.FunctionTestReport? = null,
+    ): io.github.ilay33.airrepsstudio.race.device.Diagnostics? {
         if (!buds.value.isReady) return null
         val platform = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, studio ${BuildConfig.VERSION_NAME}"
@@ -426,8 +426,8 @@ class AppModel(private val app: Application) {
                 "rowKind" to rowKind))
             throw e
         }
-        val answer = io.github.ilay33.airrepsstudio.race.HR.parse(text)
-        val result = HRResult(io.github.ilay33.airrepsstudio.race.HR.isHR(answer), answer,
+        val answer = io.github.ilay33.airrepsstudio.race.protocol.HR.parse(text)
+        val result = HRResult(io.github.ilay33.airrepsstudio.race.protocol.HR.isHR(answer), answer,
             answer.ifEmpty { mapOf(
                 "AT+CB" to if (text.isBlank()) "no answer" else "no KEY=value lines",
                 "rowKind" to rowKind) })
@@ -537,12 +537,12 @@ class AppModel(private val app: Application) {
         ui.edit { putStringSet("reportedUnknownEarbuds", reportedUnknown() + keys) }
     }
 
-    fun makeUnknownDevicesReport(earbuds: String, clone: String? = null): io.github.ilay33.airrepsstudio.race.Diagnostics? {
+    fun makeUnknownDevicesReport(earbuds: String, clone: String? = null): io.github.ilay33.airrepsstudio.race.device.Diagnostics? {
         if (link == null && !DemoMode.huilian) return null
         val platform = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), " +
             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, studio ${BuildConfig.VERSION_NAME}"
         val entries = unknownDeviceEntries()
-        val report = io.github.ilay33.airrepsstudio.race.UnknownDevicesReport(
+        val report = io.github.ilay33.airrepsstudio.race.device.UnknownDevicesReport(
             methods = buildList {
                 add("bonded")
                 if (entries.any { probeKinds[it.first] == "huilian" }) add("huilian-read")
@@ -560,7 +560,7 @@ class AppModel(private val app: Application) {
             earbuds = earbuds.trim().ifEmpty { null },
             clone = clone,
         )
-        return io.github.ilay33.airrepsstudio.race.Diagnostics.forUnknownDevices(report, java.time.Instant.now(), platform)
+        return io.github.ilay33.airrepsstudio.race.device.Diagnostics.forUnknownDevices(report, java.time.Instant.now(), platform)
             .copy(model = when {
                 entries.any { it.second.guess == "huilian" } -> _cloneModels.value["huilian"]
                 entries.any { it.second.guess == "xiaobai" } -> "jenny-pro3-se"
@@ -569,7 +569,7 @@ class AppModel(private val app: Application) {
     }
 
     /** Paired audio devices for the report dialog, with their address (memory only, never in the report). */
-    fun unknownDeviceEntries(): List<Pair<String, io.github.ilay33.airrepsstudio.race.UnknownDevice>> =
+    fun unknownDeviceEntries(): List<Pair<String, io.github.ilay33.airrepsstudio.race.device.UnknownDevice>> =
         (if (DemoMode.huilian) listOf(DemoHuilian.ADDRESS to DemoHuilian.device) else emptyList()) +
             link?.unknownDeviceEntries().orEmpty()
 
@@ -1667,7 +1667,7 @@ class AppModel(private val app: Application) {
         while (_customEQs.value.any { it.name == name }) name = c.getString(R.string.slot_import_name, index + 1) + " ${n++}"
         val hearing = hearingBands()
         val own = if (hearing.isEmpty()) bands else withoutHearing(bands, hearing)
-        val eq = CustomEQ(name = name, bands = own, mode = io.github.ilay33.airrepsstudio.race.EQMode.PARAMETRIC, base = null).sanitized
+        val eq = CustomEQ(name = name, bands = own, mode = io.github.ilay33.airrepsstudio.race.sound.EQMode.PARAMETRIC, base = null).sanitized
         setList(_customEQs.value + eq.copy(slotBands = bands, slotSource = eq.bands, slotBase = null,
             slotHearing = hearing.ifEmpty { null }))
     }

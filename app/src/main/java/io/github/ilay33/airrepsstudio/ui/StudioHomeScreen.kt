@@ -54,8 +54,8 @@ import androidx.compose.ui.unit.sp
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**

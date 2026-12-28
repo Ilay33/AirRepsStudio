@@ -1,7 +1,7 @@
 package io.github.ilay33.airrepsstudio.widget
 
-import io.github.ilay33.airrepsstudio.race.Level
-import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.Level
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

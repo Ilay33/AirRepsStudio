@@ -18,14 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.CustomEQ
-import io.github.ilay33.airrepsstudio.race.CustomSlotContent
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.EqMatch
-import io.github.ilay33.airrepsstudio.race.PEQBand
-import io.github.ilay33.airrepsstudio.race.SharedPreset
-import io.github.ilay33.airrepsstudio.race.SoundMatch
-import io.github.ilay33.airrepsstudio.race.from
+import io.github.ilay33.airrepsstudio.race.sound.CustomEQ
+import io.github.ilay33.airrepsstudio.race.sound.CustomSlotContent
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.sound.EqMatch
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.SoundMatch
+import io.github.ilay33.airrepsstudio.race.sound.from
 
 /**
  * Additive match-% chip: how close a preset/EQ is to the EQ playing on the earbuds now ([EqMatch], 100 = the

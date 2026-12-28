@@ -32,10 +32,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.ilay33.airrepsstudio.race.CloneModel
-import io.github.ilay33.airrepsstudio.race.CloneModels
-import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
-import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+import io.github.ilay33.airrepsstudio.race.device.CloneModel
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
 
 /**
  * Models drawer, like the Studio site's: every supported model grouped by

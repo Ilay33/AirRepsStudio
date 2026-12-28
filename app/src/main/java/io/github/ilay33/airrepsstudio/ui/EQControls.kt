@@ -49,11 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.ilay33.airrepsstudio.race.AirohaPEQ
+import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.GraphicEQ
-import io.github.ilay33.airrepsstudio.race.GraphicGain
-import io.github.ilay33.airrepsstudio.race.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.sound.GraphicGain
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.log10

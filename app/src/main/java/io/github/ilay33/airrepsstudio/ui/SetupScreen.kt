@@ -103,9 +103,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.ChipInfo
-import io.github.ilay33.airrepsstudio.race.WriteAccess
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.protocol.ChipInfo
+import io.github.ilay33.airrepsstudio.race.protocol.WriteAccess
 import io.github.ilay33.airrepsstudio.ui.share.PresetTheme
 
 /** First launch, as on iOS (SetupView): welcome, look (Standard or Aura), then connect the earbuds and show what works. */

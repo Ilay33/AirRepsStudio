@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "AirReps Studio"
 include(":race")
 include(":app")
+include(":baselineprofile")

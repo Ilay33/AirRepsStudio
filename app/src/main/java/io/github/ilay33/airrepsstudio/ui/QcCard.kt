@@ -32,8 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ilay33.airrepsstudio.AppModel
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.IdentityCheck
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.device.IdentityCheck
 import kotlinx.coroutines.launch
 
 /** Read-only QC summary, like the site's QC card. No serial/build values, no earbud writes. */

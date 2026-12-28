@@ -31,9 +31,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.CloneModels
-import io.github.ilay33.airrepsstudio.race.ExtraSetting
-import io.github.ilay33.airrepsstudio.race.SetupGuide
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
+import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
+import io.github.ilay33.airrepsstudio.race.help.SetupGuide
 
 /**
  * Setup guide (additive panel on Identity): capability checklist for the

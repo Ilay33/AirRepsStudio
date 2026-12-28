@@ -80,13 +80,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.AirohaPEQ
-import io.github.ilay33.airrepsstudio.race.BlindConfirmation
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.PEQFit
-import io.github.ilay33.airrepsstudio.race.PreferenceSearch
-import io.github.ilay33.airrepsstudio.race.SoundAxes
-import io.github.ilay33.airrepsstudio.race.ToneEQ
+import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
+import io.github.ilay33.airrepsstudio.race.protocol.BlindConfirmation
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.sound.PEQFit
+import io.github.ilay33.airrepsstudio.race.sound.PreferenceSearch
+import io.github.ilay33.airrepsstudio.race.sound.SoundAxes
+import io.github.ilay33.airrepsstudio.race.sound.ToneEQ
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 

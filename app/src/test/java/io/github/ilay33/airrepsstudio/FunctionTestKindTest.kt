@@ -1,7 +1,7 @@
 package io.github.ilay33.airrepsstudio
 
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

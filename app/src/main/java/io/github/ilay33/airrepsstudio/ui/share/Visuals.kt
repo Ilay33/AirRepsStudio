@@ -34,9 +34,9 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
-import io.github.ilay33.airrepsstudio.race.AirohaPEQ
-import io.github.ilay33.airrepsstudio.race.PEQBand
-import io.github.ilay33.airrepsstudio.race.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max

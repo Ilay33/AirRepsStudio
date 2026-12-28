@@ -13,7 +13,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import io.github.ilay33.airrepsstudio.BuildConfig
-import io.github.ilay33.airrepsstudio.race.Bes
+import io.github.ilay33.airrepsstudio.race.protocol.Bes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

@@ -5,18 +5,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.ilay33.airrepsstudio.race.BudsError
-import io.github.ilay33.airrepsstudio.race.BudsOption
-import io.github.ilay33.airrepsstudio.race.BudsSession
-import io.github.ilay33.airrepsstudio.race.DeviceSettings
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.FlyccMessage
-import io.github.ilay33.airrepsstudio.race.FunctionTestReport
-import io.github.ilay33.airrepsstudio.race.NoiseControl
-import io.github.ilay33.airrepsstudio.race.OutgoingGuard
-import io.github.ilay33.airrepsstudio.race.PEQBand
-import io.github.ilay33.airrepsstudio.race.PEQSlots
-import io.github.ilay33.airrepsstudio.race.WriteAccess
+import io.github.ilay33.airrepsstudio.race.protocol.BudsError
+import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
+import io.github.ilay33.airrepsstudio.race.protocol.BudsSession
+import io.github.ilay33.airrepsstudio.race.protocol.DeviceSettings
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.protocol.FlyccMessage
+import io.github.ilay33.airrepsstudio.race.device.FunctionTestReport
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.OutgoingGuard
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.PEQSlots
+import io.github.ilay33.airrepsstudio.race.protocol.WriteAccess
 import kotlinx.coroutines.delay
 
 /**

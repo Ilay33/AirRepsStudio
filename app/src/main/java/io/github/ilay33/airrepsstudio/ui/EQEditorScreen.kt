@@ -66,16 +66,16 @@ import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.AirohaPEQ
-import io.github.ilay33.airrepsstudio.race.BandText
-import io.github.ilay33.airrepsstudio.race.CustomEQ
-import io.github.ilay33.airrepsstudio.race.EQMode
-import io.github.ilay33.airrepsstudio.race.DescribeRegion
-import io.github.ilay33.airrepsstudio.race.DescribeSound
-import io.github.ilay33.airrepsstudio.race.GraphicEQ
-import io.github.ilay33.airrepsstudio.race.GraphicGain
-import io.github.ilay33.airrepsstudio.race.SharedPreset
-import io.github.ilay33.airrepsstudio.race.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
+import io.github.ilay33.airrepsstudio.race.sound.BandText
+import io.github.ilay33.airrepsstudio.race.sound.CustomEQ
+import io.github.ilay33.airrepsstudio.race.sound.EQMode
+import io.github.ilay33.airrepsstudio.race.sound.DescribeRegion
+import io.github.ilay33.airrepsstudio.race.sound.DescribeSound
+import io.github.ilay33.airrepsstudio.race.sound.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.sound.GraphicGain
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.log10
@@ -83,7 +83,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 internal val toneNames = listOf(R.string.tone_bass, R.string.tone_mid, R.string.tone_treble)
-/** The controls of "Find my sound" ([io.github.ilay33.airrepsstudio.race.SoundAxes]). */
+/** The controls of "Find my sound" ([io.github.ilay33.airrepsstudio.race.sound.SoundAxes]). */
 internal val soundNames = listOf(R.string.tone_bass, R.string.tone_vocals, R.string.tone_treble)
 private val toneRanges = listOf("20–250 Hz", "250 Hz–4 kHz", "4–16 kHz")
 private val toneDetails = listOf(R.string.tone_bass_detail, R.string.tone_mid_detail, R.string.tone_treble_detail)
@@ -284,7 +284,7 @@ private fun GlassIconCircle(enabled: Boolean, desc: String, onClick: () -> Unit,
 
 /** The factory tuning the curve builds on. The controls change the sound relative to it. */
 @Composable
-private fun BasePicker(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.BudsState) {
+private fun BasePicker(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.protocol.BudsState) {
     var open by remember { mutableStateOf(false) }
     EditorCard {
         Row(Modifier.fillMaxWidth().clickable { open = true }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -513,7 +513,7 @@ private fun LabeledSlider(title: String, value: String, position: Float, range: 
 
 /** What the changes refer to, and the way back to 0 dB. */
 @Composable
-private fun ResetRow(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.BudsState) {
+private fun ResetRow(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.protocol.BudsState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(eq.base?.let { stringResource(R.string.changes_vs, model.presetName(it, buds)) } ?: stringResource(R.string.no_base),
             style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary,
@@ -545,7 +545,7 @@ private fun describeRegionLabel(region: DescribeRegion): String = stringResource
  * Keep stores it here, New EQ stores it as its own EQ, Discard (or leaving) restores the snapshot.
  */
 @Composable
-private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.BudsState) {
+private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.protocol.BudsState) {
     var text by rememberSaveable(eq.id) { mutableStateOf("") }
     var strengthIndex by rememberSaveable(eq.id) { mutableIntStateOf(1) }
     val strengths = listOf(0.6, 1.0, 1.5)

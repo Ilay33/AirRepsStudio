@@ -1,8 +1,8 @@
 package io.github.ilay33.airrepsstudio.bt
 
-import io.github.ilay33.airrepsstudio.race.DemoHuilianBuds
-import io.github.ilay33.airrepsstudio.race.Huilian
-import io.github.ilay33.airrepsstudio.race.UnknownDevice
+import io.github.ilay33.airrepsstudio.race.device.DemoHuilianBuds
+import io.github.ilay33.airrepsstudio.race.protocol.Huilian
+import io.github.ilay33.airrepsstudio.race.device.UnknownDevice
 import kotlinx.coroutines.delay
 
 /**

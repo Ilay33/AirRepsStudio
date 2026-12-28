@@ -1,6 +1,6 @@
 package io.github.ilay33.airrepsstudio.ui
 
-import io.github.ilay33.airrepsstudio.race.CloneModels
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
 import io.github.ilay33.airrepsstudio.cloneModelKey
 import android.content.Intent
 import android.os.Build
@@ -16,7 +16,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.List
-import io.github.ilay33.airrepsstudio.race.ExtraSetting
+import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.LaunchedEffect
@@ -86,11 +86,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.ANCFilter
-import io.github.ilay33.airrepsstudio.race.BudsOption
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.OutgoingGuard
-import io.github.ilay33.airrepsstudio.race.WriteAccess
+import io.github.ilay33.airrepsstudio.race.protocol.ANCFilter
+import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.protocol.OutgoingGuard
+import io.github.ilay33.airrepsstudio.race.protocol.WriteAccess
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 

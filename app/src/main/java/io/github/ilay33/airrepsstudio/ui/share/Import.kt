@@ -1,6 +1,6 @@
 package io.github.ilay33.airrepsstudio.ui.share
 
-import io.github.ilay33.airrepsstudio.race.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
 import androidx.compose.foundation.layout.offset
 import android.content.Context
 import android.graphics.ImageDecoder
@@ -62,10 +62,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.CloneModels
-import io.github.ilay33.airrepsstudio.race.PresetAdapt
-import io.github.ilay33.airrepsstudio.race.PresetLibrary
-import io.github.ilay33.airrepsstudio.race.displayBands
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
+import io.github.ilay33.airrepsstudio.race.sound.PresetAdapt
+import io.github.ilay33.airrepsstudio.race.sound.PresetLibrary
+import io.github.ilay33.airrepsstudio.race.sound.displayBands
 import io.github.ilay33.airrepsstudio.ui.AppColor
 import io.github.ilay33.airrepsstudio.ui.CurrentEqMatchChipForShared
 import kotlinx.coroutines.Dispatchers

@@ -5,7 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.text.TextUtils
 import android.view.View
-import io.github.ilay33.airrepsstudio.race.Level
+import io.github.ilay33.airrepsstudio.race.protocol.Level
 
 /**
  * Direction of the language chosen for the app (per-app locale), not the launcher/system:

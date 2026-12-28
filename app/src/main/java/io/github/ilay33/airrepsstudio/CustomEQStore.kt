@@ -2,11 +2,11 @@ package io.github.ilay33.airrepsstudio
 
 import android.content.Context
 import androidx.core.content.edit
-import io.github.ilay33.airrepsstudio.race.CustomEQ
-import io.github.ilay33.airrepsstudio.race.FoundSound
-import io.github.ilay33.airrepsstudio.race.EQMode
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.CustomEQ
+import io.github.ilay33.airrepsstudio.race.sound.FoundSound
+import io.github.ilay33.airrepsstudio.race.sound.EQMode
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
 import org.json.JSONArray
 import org.json.JSONObject
 

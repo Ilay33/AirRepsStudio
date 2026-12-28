@@ -3,7 +3,7 @@ package io.github.ilay33.airrepsstudio.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.ExtraSetting
+import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 
 /** Localized title of a read-only setting. */
 @Composable

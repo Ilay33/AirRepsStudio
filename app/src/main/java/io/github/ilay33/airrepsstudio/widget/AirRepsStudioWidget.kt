@@ -78,8 +78,8 @@ class AirRepsStudioWidget : GlanceAppWidget() {
         val sample = WidgetSnapshot(
             items = listOf("a" to "Podcast", "b" to "Bass-Boost"), activeID = "a", activeName = "Podcast",
             curve = WidgetSnapshot.frequencies.map { f -> (3 * kotlin.math.exp(-kotlin.math.ln(f / 2500).let { it * it } / 0.8) + 1).toFloat() },
-            connected = true, left = io.github.ilay33.airrepsstudio.race.Level(82, false),
-            right = io.github.ilay33.airrepsstudio.race.Level(85, false), case = io.github.ilay33.airrepsstudio.race.Level(60, false),
+            connected = true, left = io.github.ilay33.airrepsstudio.race.protocol.Level(82, false),
+            right = io.github.ilay33.airrepsstudio.race.protocol.Level(85, false), case = io.github.ilay33.airrepsstudio.race.protocol.Level(60, false),
         )
         provideContent { Content(sample) }
     }
@@ -248,7 +248,7 @@ private fun batterySummaryBitmap(context: Context, state: WidgetSnapshot, rtl: B
         textSize = 11f * d
     }
     val bolt = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_bolt_rounded)
-    fun segmentWidth(label: String, level: io.github.ilay33.airrepsstudio.race.Level?): Float {
+    fun segmentWidth(label: String, level: io.github.ilay33.airrepsstudio.race.protocol.Level?): Float {
         val percent = level?.percent?.takeIf { it in 0..100 }
         val text = if (percent != null) "$label $percent%" else "$label –"
         return paint.measureText(text) + if (percent != null && level?.charging == true) 12f * d else 0f

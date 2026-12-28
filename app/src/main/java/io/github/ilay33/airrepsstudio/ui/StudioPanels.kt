@@ -29,13 +29,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
-import io.github.ilay33.airrepsstudio.race.FotaProgress
-import io.github.ilay33.airrepsstudio.race.NodCorrection
-import io.github.ilay33.airrepsstudio.race.S52Sounds
-import io.github.ilay33.airrepsstudio.race.TestBuilds
-import io.github.ilay33.airrepsstudio.race.TwoDevices
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
+import io.github.ilay33.airrepsstudio.race.firmware.FotaProgress
+import io.github.ilay33.airrepsstudio.race.firmware.NodCorrection
+import io.github.ilay33.airrepsstudio.race.firmware.S52Sounds
+import io.github.ilay33.airrepsstudio.race.firmware.TestBuilds
+import io.github.ilay33.airrepsstudio.race.firmware.TwoDevices
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,7 +121,7 @@ internal fun HelpNotes() {
 
 /**
  * Guided S52 (Pro 2 V5.2 TB, AB1562F) flow. Check both earbuds and
- * chime-only restore run through [io.github.ilay33.airrepsstudio.race.BudsSession]
+ * chime-only restore run through [io.github.ilay33.airrepsstudio.race.protocol.BudsSession]
  * S52 APIs with the pinned sound image downloaded from the Studio site and
  * SHA-256 verified before anything is read or written. Installing the
  * iOS 27 TEST1 dual pack is deliberately gated here: the existing flash

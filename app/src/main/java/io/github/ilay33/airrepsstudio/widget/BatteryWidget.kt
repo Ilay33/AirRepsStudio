@@ -50,7 +50,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.ilay33.airrepsstudio.MainActivity
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.Level
+import io.github.ilay33.airrepsstudio.race.protocol.Level
 
 /**
  * Second home screen widget: buds and case artwork over L / R / Case battery rings,

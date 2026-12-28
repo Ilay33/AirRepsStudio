@@ -1,8 +1,8 @@
 package io.github.ilay33.airrepsstudio
 
-import io.github.ilay33.airrepsstudio.race.GraphicEQ
-import io.github.ilay33.airrepsstudio.race.HearingProfile
-import io.github.ilay33.airrepsstudio.race.PEQBand
+import io.github.ilay33.airrepsstudio.race.sound.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.sound.HearingProfile
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -42,11 +42,11 @@ data class HearingCompensation(
         .put("inconsistent", inconsistent).put("math", CURRENT_MATH).toString()
 
     /** As it travels with "Transfer to another device". */
-    fun transferTuning() = io.github.ilay33.airrepsstudio.race.PresetLibrary.Tuning(left, right, notHeard, strength, enabled)
+    fun transferTuning() = io.github.ilay33.airrepsstudio.race.sound.PresetLibrary.Tuning(left, right, notHeard, strength, enabled)
 
     companion object {
         /** Taken over from another device: same thresholds, strength and switch; today's date. */
-        fun fromTransfer(t: io.github.ilay33.airrepsstudio.race.PresetLibrary.Tuning) =
+        fun fromTransfer(t: io.github.ilay33.airrepsstudio.race.sound.PresetLibrary.Tuning) =
             HearingCompensation(left = t.left, right = t.right, notHeard = t.notHeard, strength = t.strength, enabled = t.enabled)
 
         /** Version of the compensation math: none = before 2026-12-06 (default 50 %), 2 = default 30 %, 3 = default 20 %. */

@@ -362,7 +362,7 @@ private fun Finish(model: AppModel, test: FunctionTest) {
 // Texts
 
 @Composable
-private fun title(model: AppModel, buds: io.github.ilay33.airrepsstudio.race.BudsState, kind: Kind): String = when (kind) {
+private fun title(model: AppModel, buds: io.github.ilay33.airrepsstudio.race.protocol.BudsState, kind: Kind): String = when (kind) {
     Kind.Battery -> stringResource(R.string.ft_battery)
     Kind.TouchNoise -> stringResource(R.string.ft_touch_noise)
     Kind.CaseLid -> stringResource(R.string.ft_case_lid)

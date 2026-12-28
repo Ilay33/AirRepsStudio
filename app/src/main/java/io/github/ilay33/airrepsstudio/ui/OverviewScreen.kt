@@ -1,7 +1,7 @@
 package io.github.ilay33.airrepsstudio.ui
 
 import androidx.compose.foundation.selection.toggleable
-import io.github.ilay33.airrepsstudio.race.CloneModels
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
 import io.github.ilay33.airrepsstudio.studioUpdater
 import io.github.ilay33.airrepsstudio.cloneModelKey
 import androidx.compose.animation.core.animateFloatAsState
@@ -91,13 +91,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.ANCFilter
-import io.github.ilay33.airrepsstudio.race.Battery
-import io.github.ilay33.airrepsstudio.race.BudsOption
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.Level
-import io.github.ilay33.airrepsstudio.race.NoiseControl
-import io.github.ilay33.airrepsstudio.race.WriteAccess
+import io.github.ilay33.airrepsstudio.race.protocol.ANCFilter
+import io.github.ilay33.airrepsstudio.race.protocol.Battery
+import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.protocol.Level
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.WriteAccess
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 

@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.TransparencyGain
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.sound.TransparencyGain
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -59,7 +59,7 @@ fun TransparencyLevel(model: AppModel, buds: BudsState) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val stored = buds.transparencyGain?.let { it / 100f }
     val shown = dragging ?: pending?.let { it / 100f } ?: stored ?: 0f
-    val active = buds.noiseControl == io.github.ilay33.airrepsstudio.race.NoiseControl.TRANSPARENCY
+    val active = buds.noiseControl == io.github.ilay33.airrepsstudio.race.protocol.NoiseControl.TRANSPARENCY
     val enabled = stored != null && active
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

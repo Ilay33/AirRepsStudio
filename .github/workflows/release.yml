@@ -58,18 +58,11 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.3.1 - synced with AirReps Studio 2.4.6.**
+            **Version 2.3.2 - synced with AirReps Studio 2.4.6.**
 
             ### New
 
-            - **Empty earbuds list help** - if no earbuds show up, the help now walks through it: forget and pair again in Bluetooth settings, then Disconnect, wait 5 seconds and reconnect, press Connect earbuds, and if the list is still empty force-stop the app and reopen it. These steps are not confirmed to fix every empty list - if yours stays empty, send feedback or a report and say which step you reached.
-            - **Huilian H3slimC is recognised** - the 247 chip type 03 now shows as AirPods Pro 3 V7/V6 Huilian. It has no firmware update anywhere, not here and not in the maker app.
-            - **Pro 2 CS model info** - the BES2600 model is in the model list with wear detection, game mode and off / ANC / transparency noise modes.
-            - **Max colour names are final** - space gray, silver, green, sky blue and pink, plus midnight, starlight, blue, orange and purple on the ten-colour models, shown with a colour dot next to the name. There is no manual colour override yet.
-
-            ### Fixed
-
-            - **BES read-only probe is safer** - the normal EQ command turned out to switch the maker EQ, so it is removed from the probe and blocked by the guard. Only the four read commands are sent, and writing BES settings is not supported.
+            - **Faster startup** - the startup profile is now generated from a real app run instead of written by hand, so the first screens open quicker after install and after an update.
 
             Built by Ilay33.
 

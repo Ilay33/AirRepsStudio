@@ -25,9 +25,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.SharedPreset
-import io.github.ilay33.airrepsstudio.race.displayBands
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.displayBands
 import java.io.ByteArrayOutputStream
 
 /** English labels for everything that leaves the app (the image), since presets are shared internationally. */

@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.DeviceProfile
+import io.github.ilay33.airrepsstudio.race.device.DeviceProfile
 
 /** Status line for a profile that is not the connected one (mirror of `offlineStatus` on iOS and the Mac). */
 @Composable

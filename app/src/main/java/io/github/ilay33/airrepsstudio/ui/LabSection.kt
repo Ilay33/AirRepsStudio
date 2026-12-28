@@ -165,11 +165,11 @@ private fun IdentityWritePanel(model: AppModel, ready: Boolean) {
         }
         // Serials: never offer an over-long restore/write (SerialRestore caps
         // L/R at 12 unless the connected project is S865, 18 there).
-        val project = io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+        val project = io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
             .extractProjectCode(model.buds.value.chip?.firmware)
         val ok = printable && when (k) {
             0xFB01, 0xFB17, 0xFB18 ->
-                io.github.ilay33.airrepsstudio.race.SerialRestore
+                io.github.ilay33.airrepsstudio.race.device.SerialRestore
                     .isSerialRestorable(clean, k, project)
             0xFB02 -> clean.matches(Regex("A[0-9]{4}"))
             0xFB07 -> bytes.size in 1..10
@@ -230,9 +230,9 @@ private fun IdentityWritePanel(model: AppModel, ready: Boolean) {
     }), color = StudioDesign.secondary, fontSize = 12.sp)
     // Studio v2.3.1: say how long a serial/maker record has to be; a
     // shorter value is filled up with spaces when written.
-    io.github.ilay33.airrepsstudio.race.IdentityCheck.expectedLength(
+    io.github.ilay33.airrepsstudio.race.device.IdentityCheck.expectedLength(
         key,
-        io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
+        io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
             .extractProjectCode(model.buds.value.chip?.firmware),
     )?.let { expected ->
         Text(stringResource(R.string.panel_labwrite_pad_hint, expected),

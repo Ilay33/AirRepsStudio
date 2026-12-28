@@ -9,7 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
-import io.github.ilay33.airrepsstudio.race.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
 import io.github.ilay33.airrepsstudio.ui.share.QRReader
 import io.github.ilay33.airrepsstudio.ui.share.linksInImage
 import io.github.ilay33.airrepsstudio.ui.share.readLimited

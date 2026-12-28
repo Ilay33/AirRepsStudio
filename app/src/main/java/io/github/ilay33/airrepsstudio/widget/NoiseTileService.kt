@@ -9,7 +9,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.studio
-import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 
 /**
  * Quick Settings tile for noise control: each tap goes noise cancelling → transparency → off. Shows the last mode

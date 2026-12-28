@@ -6,9 +6,9 @@ import android.service.quicksettings.TileService
 import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import io.github.ilay33.airrepsstudio.AppModel
-import io.github.ilay33.airrepsstudio.race.AirohaPEQ
-import io.github.ilay33.airrepsstudio.race.Level
-import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
+import io.github.ilay33.airrepsstudio.race.protocol.Level
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow

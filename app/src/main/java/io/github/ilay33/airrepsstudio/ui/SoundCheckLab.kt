@@ -61,7 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.SoundCheckMath
+import io.github.ilay33.airrepsstudio.race.sound.SoundCheckMath
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI

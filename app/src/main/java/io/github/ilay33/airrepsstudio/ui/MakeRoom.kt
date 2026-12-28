@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.AirohaPEQ
+import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
 
 /**
  * Runs an action that adds an EQ. With the list full ([AppModel.MAX_EQS]) it first asks which EQ to delete, instead

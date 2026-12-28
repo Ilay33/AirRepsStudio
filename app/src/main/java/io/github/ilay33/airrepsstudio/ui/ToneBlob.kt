@@ -66,7 +66,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.ilay33.airrepsstudio.race.ToneEQ
+import io.github.ilay33.airrepsstudio.race.sound.ToneEQ
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2

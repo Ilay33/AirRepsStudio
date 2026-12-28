@@ -84,11 +84,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.EQPreset
-import io.github.ilay33.airrepsstudio.race.GraphicEQ
-import io.github.ilay33.airrepsstudio.race.HearingProfile
-import io.github.ilay33.airrepsstudio.race.HearingSearch
-import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.EQPreset
+import io.github.ilay33.airrepsstudio.race.sound.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.sound.HearingProfile
+import io.github.ilay33.airrepsstudio.race.sound.HearingSearch
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -598,7 +598,7 @@ private fun Intro(model: AppModel, test: HearingTestRunner) {
 
 /** Sound tab, under "Find my sound": exactly the same design, a plain button row with no card/bubble around it. */
 @Composable
-fun HearingSection(model: AppModel, buds: io.github.ilay33.airrepsstudio.race.BudsState, onHearing: (adjust: Boolean) -> Unit) {
+fun HearingSection(model: AppModel, buds: io.github.ilay33.airrepsstudio.race.protocol.BudsState, onHearing: (adjust: Boolean) -> Unit) {
     val hearing by model.hearing.collectAsStateWithLifecycle()
     val usable = model.canUseHearing(buds)
     val h = hearing

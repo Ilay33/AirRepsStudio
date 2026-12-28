@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
-import io.github.ilay33.airrepsstudio.race.LogEntry
-import io.github.ilay33.airrepsstudio.race.PacketLogExport
+import io.github.ilay33.airrepsstudio.race.protocol.LogEntry
+import io.github.ilay33.airrepsstudio.race.help.PacketLogExport
 import io.github.ilay33.airrepsstudio.ui.share.shareFile
 
 /** Filterable live event view. Export is redacted and omits raw bytes by default. */

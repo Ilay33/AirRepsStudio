@@ -2,7 +2,7 @@ package io.github.ilay33.airrepsstudio
 
 import android.content.Context
 import androidx.core.content.edit
-import io.github.ilay33.airrepsstudio.race.DeviceProfile
+import io.github.ilay33.airrepsstudio.race.device.DeviceProfile
 
 /**
  * The device profiles and which one is shown (mirror of `ProfileStore` on iOS and the Mac). Each profile's EQs and
@@ -28,7 +28,7 @@ class ProfileStore(private val context: Context, private val demo: Boolean) {
 
     /**
      * App versions without profiles kept one set of EQs for every pair: when there is anything, it becomes one profile
-     * that earbuds with the chip of its factory tunings take over ([io.github.ilay33.airrepsstudio.race.ProfileMatch.Adopt]).
+     * that earbuds with the chip of its factory tunings take over ([io.github.ilay33.airrepsstudio.race.device.ProfileMatch.Adopt]).
      * Looked at once only (not again after the user deleted every profile). The old keys stay.
      */
     fun migrateIfNeeded(name: String): List<DeviceProfile> {

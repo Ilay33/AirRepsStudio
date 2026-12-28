@@ -35,10 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.BudsState
-import io.github.ilay33.airrepsstudio.race.FirmwareCatalog
-import io.github.ilay33.airrepsstudio.race.FirmwareFileVerify
-import io.github.ilay33.airrepsstudio.race.IdentityCheck
+import io.github.ilay33.airrepsstudio.race.protocol.BudsState
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
+import io.github.ilay33.airrepsstudio.race.device.IdentityCheck
 
 /**
  * Site-parity notices (Studio v1.19.0): post-flash checklist, Apple-mode hint and

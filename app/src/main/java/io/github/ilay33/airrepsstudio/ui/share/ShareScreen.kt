@@ -91,11 +91,11 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.SharedPreset
-import io.github.ilay33.airrepsstudio.race.EQTextImport
-import io.github.ilay33.airrepsstudio.race.displayBands
-import io.github.ilay33.airrepsstudio.race.effectiveTheme
-import io.github.ilay33.airrepsstudio.race.shared
+import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
+import io.github.ilay33.airrepsstudio.race.sound.EQTextImport
+import io.github.ilay33.airrepsstudio.race.sound.displayBands
+import io.github.ilay33.airrepsstudio.race.sound.effectiveTheme
+import io.github.ilay33.airrepsstudio.race.sound.shared
 import io.github.ilay33.airrepsstudio.ui.BackButton
 import io.github.ilay33.airrepsstudio.ui.StudioDesign
 import androidx.compose.material3.ButtonDefaults

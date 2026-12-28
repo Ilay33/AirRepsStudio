@@ -50,10 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
-import io.github.ilay33.airrepsstudio.race.Battery
-import io.github.ilay33.airrepsstudio.race.BatteryHistory
-import io.github.ilay33.airrepsstudio.race.BatterySample
-import io.github.ilay33.airrepsstudio.race.NoiseControl
+import io.github.ilay33.airrepsstudio.race.protocol.Battery
+import io.github.ilay33.airrepsstudio.race.device.BatteryHistory
+import io.github.ilay33.airrepsstudio.race.device.BatterySample
+import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
