@@ -5,7 +5,7 @@
 <h1 align="center">AirReps Studio for Android</h1>
 
 <p align="center">
-  <b>Firmware, sound and controls for AirReps — natively on Android.</b><br>
+  <b>Firmware, sound and controls for AirReps - natively on Android.</b><br>
   Configure replica earbuds directly over Bluetooth: firmware updates, EQ, listening mode, gestures and diagnostics, in an iOS-style Liquid Glass interface.
 </p>
 
@@ -19,88 +19,125 @@
 
 [![Latest release](https://img.shields.io/github/v/release/Ilay33/AirRepsStudio?include_prereleases&label=download&color=14B8A6)](https://github.com/Ilay33/AirRepsStudio/releases/latest)
 
-Get the latest APK from the [latest release](https://github.com/Ilay33/AirRepsStudio/releases/latest). Requires **Android 12 (API 31)** or later.
+Get the latest APK from the [latest release](https://github.com/Ilay33/AirRepsStudio/releases/latest). It needs **Android 12** or later. The current release is v2.3.0, synced with AirReps Studio 2.4.5.
 
-AirReps Studio for Android configures replica earbuds directly over Bluetooth — firmware, EQ, listening mode, gestures and diagnostics — with an iOS-style Liquid Glass interface. No account, no uploads; everything runs on-device. Real AirPods are **not** supported: they speak Apple's protocol, not the replica protocols below.
+This is the Android app for [AirReps Studio](https://studio.airpodsreplicas.com). Same earbuds, same checks, same plain words. It runs on the phone, not in a browser.
 
-## What's inside
+## What it does
 
-Five tabs, like the [AirReps Studio website](https://studio.airpodsreplicas.com): **Home / Controls / Sound / Firmware / Device**, with Advanced inside Device.
+Replica earbuds come with phone apps from their makers: FlyCC, StarFun, BullSuper. This app does the same work for all of them in one place, and it is open source. No account.
 
-- **Home** — earbud and case artwork with separate left / right / case battery rings under it, connection status and listening mode at a glance.
-- **Controls** — plain L/R/Case battery card first, then Listening Mode (Off / Transparency / Adaptive / Noise Cancellation), gestures, head tracking, multipoint, Find My Buds, rename and the other guarded Studio settings, each write verified by read-back.
-- **Sound** — one EQ area: curated presets and gallery, live 10-band editor with exact-gain entry, Studio share codes and share-poster/QR import, hardware slots, Setups and Sound tones, Sound Check, Find my sound, and the hearing test straight under it. **Describe your sound** turns plain words ("too much bass", "vocals shrill") into an EQ on-device, with preview before saving. Huilian EQ save follows the StarFun way with read-back verify (untried on real Huilian earbuds).
-- **Firmware** — the Studio package catalog with a model picker; packages download on demand, are cached on-device and verified (SHA-256, package version, project match) before install. The flow matches the site: **1 · Get the update → 2 · Ready to install** (checks + risk checkbox) **→ Install now**, with progress and Stop. **Use your own .bin file** goes through the same checks. Held builds are never listed and are refused by header SHA-256; tester builds stay gated to confirmed base versions; sound-wiping and guide-only packages (such as the S52 iOS 27 fix) cannot be installed from here.
-- **Device** — model, chipset, full firmware string, project code and verified-driver status, QC card, setup guide, and Advanced (Diagnostics / Lab / Report / App): live packet log with redacted export, Lab packet console, earbud-settings backup/restore, and report submission with preview.
-- **Widgets** — EQ and battery home-screen widgets with buds/case artwork, L/R/Case rings and charging bolt, following the app's chosen language direction.
-- **Languages** — English, Simplified Chinese, Spanish, Italian, Russian, Vietnamese, German and Hebrew, with RTL support.
+- **Home**: battery for the left bud, the right bud and the case, noise control and sound at a glance, and what needs your attention. Tap a bud or the case for its details.
+- **Controls**: noise cancelling, transparency, what taps and holds do, head tracking, multipoint, Find My Buds, the name of the earbuds. Only what your earbuds can do. Each change is read back to check it took.
+- **Sound**: an equalizer you hear while you move it, ready-made sounds, Setups, Sound Check and a hearing test. Describe your sound in plain words and hear it before you keep it. Share codes and share pictures from Studio open here too.
+- **Firmware**: the maker's updates and community builds such as ULTRA, checked against your earbuds before anything is written. The recommended update comes first. Your own .bin file goes through the same checks.
+- **Device**: which earbuds you really have, their names and serial numbers, a check of both sides, and Advanced for diagnostics, the Lab and reports.
+- **Help**: answers to common problems, in the order people ask them. The setup guide remembers where you were.
 
-**Flashing tested and worked:** ULTRA v1.8.0 was installed through the app on AirPods Pro 2 V5.3 TB (S705). ULTRA v1.8.0 is the recommended firmware for that model; v1.9.0 Test 1 (nod-gesture save) is tester-gated; it now works on its first real pair — nods and shakes count and the earbuds keep the correction in the case — and it takes the place of Test 8, which is no longer listed. It is still a test build, only for people whose iPhone misses their nods.
+There are also home-screen widgets for battery and EQ, and the app speaks English, Simplified Chinese, Spanish, Italian, Russian, Vietnamese, German and Hebrew.
 
-## Supported chipsets & protocols
+Real AirPods do not work here. They speak Apple's protocol, not the replica protocols below.
 
-| Family | Companion app replaced | Protocol | Status in this app |
-|---|---|---|---|
-| **TigerBuilder (Airoha AB157x)** | FlyCC | Airoha RACE + YFY over SPP | **Supported & hardware-verified** (Pro 2 V5.3 TB, AB1571AM): controls, ANC, EQ, identity, battery, firmware verify and flashing |
-| **Huilian** | StarFun | StarFun `0xC0` LFSR | Probe, EQ save and experimental gated writes; untried on real earbuds |
-| **HR** | BullSuper | AT commands over SPP `0x1101` | Probe and experimental gated writes; untried on real earbuds |
-| **Bluetrum / BES** | — | Read tests | Read-only, unverified on real hardware |
-| **Max (TB)** | FlyCC | Airoha RACE | Experimental: EQ slots, Bass Fix / Clean Bass with backup and restore; untried on real hardware |
+## Which earbuds
 
-## Quick start
+| Family | Maker's app | What works |
+|---|---|---|
+| **TigerBuilder** (Airoha) | FlyCC | Everything, including AirPods Max replicas. Verified on real earbuds |
+| **Huilian** | StarFun | Settings and sound. Updates are experimental and say so |
+| **HR** | BullSuper | Settings, ready-made sounds and updates |
+| **Bluetrum** (such as Pro 3 SE) | None | Sound, noise control and updates, in beta |
 
-1. Pair your earbuds with your phone in Bluetooth settings.
-2. Take both earbuds out of the charging case so left and right stay linked.
-3. Close any companion app (`FlyCC`, `StarFun`, or `BullSuper`).
-4. Open **AirReps Studio**, tap **Connect earbuds**, and add your earbuds when prompted — until they are added as a device profile the app stays read-only.
+The app shows the exact models in the Firmware tab. Don't know what you have? Connect them: the app finds out.
 
-> **Firmware safety:** only install a package the app verifies as matching your earbuds' project. Keep both buds out of the case, charged above 20%, and near the phone for the whole update. Tester and experimental builds can brick earbuds; the app warns and gates them, but the risk is yours.
+Honest status: TigerBuilder is verified on a real pair, AirPods Pro 2 V5.3 TB. Huilian, HR, Bluetrum and Max writes are experimental, gated, and not yet tried on real earbuds by the maker of this app. They say so in the app before anything is written.
 
-## Local development
+## Where it works
 
-Use Android Studio's installed JDK and Android SDK (or a compatible JDK 17 toolchain). From the repository root on Windows:
+| On | Use | Good to know |
+|---|---|---|
+| Android 12 or later | This app | Pair the earbuds in the phone's Bluetooth settings first |
+| Windows, Mac, Linux | [AirReps Studio](https://studio.airpodsreplicas.com) in Chrome or Edge | The website, not this app |
+| iPhone, iPad | The website in the free Bluefy browser | Experimental. No firmware updates |
+
+Close the maker's app before you connect, and take both earbuds out of the case. Add the earbuds as a device profile when the app asks: until then it stays read-only.
+
+The app works without internet. Firmware downloads and update checks still need it.
+
+## Firmware updates
+
+An update is checked before it is offered, and again before it is written: the file, its SHA-256, the project it was made for, and the earbuds it is about to go to.
+
+- **Recommended** builds come first, under their own heading.
+- **Tester** builds are offered only to earbuds that already run the version they were made from, under their own heading, with a warning. Nobody should flash one by accident.
+- **Held** builds are never listed. If you pick one as your own file, it is refused by its header SHA-256.
+- Packages that wipe sounds, or that only have a guide, cannot be installed from here. The app says why.
+
+Keep both buds out of the case, charged above 20%, and near the phone for the whole update. A tester or experimental build can brick earbuds. The app warns and gates them, but the risk is yours.
+
+**Flashing tested and worked:** ULTRA v1.8.0 was installed through this app on AirPods Pro 2 V5.3 TB. It is the recommended firmware for that model. Newer test builds, such as ULTRA v1.9.0 and Test 12, stay tester-gated until owners report back.
+
+## Privacy
+
+- The app talks to your earbuds directly from your phone. There is no account, no tracking and no analytics.
+- Sounds and settings are kept on the phone.
+- When you look for a firmware update, the app downloads the package and checks it on the phone. Serial numbers and Bluetooth addresses are not sent.
+- **Report a problem** shows you everything before it is sent, with addresses, serial numbers and custom names masked. Packet log exports are redacted the same way.
+
+## Testers wanted
+
+One pair of earbuds is not enough. Before the Studio website links here, two or three other owners need to try the app and report back.
+
+You do not need to flash anything. The small ask comes first:
+
+1. Install the app and connect your earbuds.
+2. Check the battery, and change one setting.
+3. Open an issue here and say your earbuds, your phone, your Android version, and what worked or did not.
+
+Only if you know the risk, and only on a model with a recommended update, do an update as well. Say the version before and the version after. That report is the one that helps most.
+
+## Run it yourself
+
+You need Android Studio, with its JDK and Android SDK.
 
 ```powershell
+git clone https://github.com/Ilay33/AirRepsStudio.git
+cd AirRepsStudio
 .\gradlew.bat :race:test :app:assembleDebug
-.\gradlew.bat :app:assembleRelease
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. No signing key or credentials are included in this repository. Release signing reads a gitignored `keystore.properties` in the repo root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), or the `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` environment variables in CI (the release workflow decodes the `KEYSTORE_BASE64` GitHub secret). Without either, the release build falls back to the debug key.
+| Command | What it does |
+|---|---|
+| `.\gradlew.bat :race:test` | Protocol tests, with simulated earbuds for every family |
+| `.\gradlew.bat :app:assembleDebug` | Builds the debug APK into `app/build/outputs/apk/debug/` |
+| `.\gradlew.bat :app:assembleRelease` | Builds the release APK |
 
-### Project layout
-
-- `app/` — Android app: Compose screens (Home / Controls / Sound / Firmware / Device, Advanced inside Device), Bluetooth RFCOMM transport, widgets, Quick Settings tile.
-- `race/` — Kotlin/JVM protocol code: `BudsSession`, outgoing-command guard, EQ, firmware package verification and FOTA flashing, protocol tests.
-- `shared/fixtures/`, `gallery/` — protocol test fixtures and the EQ preset gallery used by the tests.
-- `docs/PROVENANCE.md` — pinned upstream commits, port ledger, and asset/license records.
-
-### Demo mode
-
-For UI work without hardware, launch the debug build with demo extras:
+No earbuds at hand? Launch the debug build with demo earbuds:
 
 ```powershell
 adb shell am start -n io.github.ilay33.airrepsstudio.debug/io.github.ilay33.airrepsstudio.MainActivity --ez demo true
 ```
 
-Application ID: `io.github.ilay33.airrepsstudio`.
+- `app/` is the Android app: the five tabs, Bluetooth, widgets.
+- `race/` talks to the earbuds: the session, the command guard, EQ, firmware checks and flashing, and their tests.
+- `shared/fixtures/` and `gallery/` hold the test fixtures and the EQ preset gallery.
+- `docs/PROVENANCE.md` records where the upstream code and assets came from.
 
-## Safety & verification status
+No signing key is in this repository. Release signing reads a gitignored `keystore.properties`, or the CI secrets in the release workflow. Without either, a release build falls back to the debug key, and Android will not install it over a signed release.
 
-- `BudsSession` is the single owner of protocol transactions, serialization, chip verification, matched responses and read-back checks. Every outgoing command passes an allowlist guard; firmware commands are only permitted in their exact expected shapes.
-- Listening Mode / EQ switching, separate battery, identity, firmware package verification and flashing are verified on real hardware (Xiaomi 17 Ultra + AirPods Pro 2 V5.3 TB, AB1571AM, now on FW `V310.1.705.59.ULTRA.v1.8.0`).
-- Find My Buds Ring is silent on that hardware so far; the frame matches the site, so it is likely firmware-side.
-- Huilian/HR/Bluetrum/BES and Max writes are experimental and gated, pending hardware evidence. Identity writes (serial/QC/NVKEY) stay in Lab behind explicit confirmation.
-- Emulator and simulator checks do not establish physical-earbud compatibility.
+## Contributing
 
-## Contributing & community
+Issues and pull requests are welcome. For a bug, a report from inside the app is best: it adds the facts that help. Say the earbuds, the chip, the firmware version, and what the packet log shows.
 
-- Found a bug, a new firmware build, or a model profile? Open an issue with the target chip, firmware version, and what the packet log shows (exports are redacted).
-- Visit the **[AirReps Ultimate Guide](https://airpodsreplicas.com)** and join the AirReps community on Reddit and Discord.
+**A language.** Copy a `values-*/strings.xml` folder, translate it, and keep the placeholders the same. Short, plain sentences are better than exact ones.
 
-## Credits & license
+**A firmware build.** It goes in the catalog with the chip, the project and the SHA-256 of the file. Say which earbuds you tried it on. A build that nobody has run on real earbuds goes in as a tester build, or not at all. Held builds stay held.
 
-The application is distributed under **GNU GPL version 3.0** — see [LICENSE](LICENSE). AirReps Studio's MIT license is kept as `LICENSE.AirReps-Studio`; FlyEQ and AirReps-iOS are GPL-3.0, covered by [LICENSE](LICENSE). Preserve applicable upstream copyright notices when redistributing derived source; details are in `docs/PROVENANCE.md`.
+**Code.** One session owns the earbuds: every command passes an allowlist guard, and firmware commands are only allowed in their exact expected shapes. Code that erases, writes or checks firmware needs a test with the simulated earbuds, and a note about the real ones you used.
 
-From **AirReps Studio** (MIT): the product design, firmware catalog and flashing flow, the battery and status decoding for Huilian and HR earbuds, the ids of the read-only "More from the Earbuds" settings and the AirReps EQ code format for import. From **FlyEQ** (GPL-3.0): the Android app foundation and Airoha RACE protocol implementation; EQ coefficients ported from PairFree (GPL-3.0); the glass lens on Android follows Kyant's AndroidLiquidGlass (Apache-2.0); protocol notes from sonabud, the ERNW race-toolkit and BudsBar. From **AirReps-iOS** (GPL-3.0): the visual design and Liquid Glass look.
+## License
 
-Built by Ilay33, on top of open-source work from the AirReps community (see Credits). Not affiliated with or endorsed by Apple, Airoha, FlyCC, StarFun, or BullSuper.
+GPL-3.0, see [LICENSE](LICENSE). AirReps Studio is MIT, kept as [LICENSE.AirReps-Studio](LICENSE.AirReps-Studio). FlyEQ and AirReps-iOS are GPL-3.0, covered by [LICENSE](LICENSE). Details and upstream commits are in `docs/PROVENANCE.md`.
+
+From **AirReps Studio** (MIT): the product design, the firmware catalog and flashing flow, and the battery and status decoding for Huilian and HR earbuds. From **FlyEQ** (GPL-3.0): the Android app foundation and the Airoha RACE protocol. From **AirReps-iOS** (GPL-3.0): the visual design and the Liquid Glass look.
+
+Built by Ilay33, on top of open-source work from the AirReps community. Not affiliated with Apple, Airoha, FlyCC, StarFun, BullSuper or Bluetrum.
