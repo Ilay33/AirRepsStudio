@@ -53,11 +53,7 @@ Honest status: TigerBuilder is verified on a real pair, AirPods Pro 2 V5.3 TB. H
 
 ## Where it works
 
-| On | Use | Good to know |
-|---|---|---|
-| Android 12 or later | This app | Pair the earbuds in the phone's Bluetooth settings first |
-| Windows, Mac, Linux | [AirReps Studio](https://studio.airpodsreplicas.com) in Chrome or Edge | The website, not this app |
-| iPhone, iPad | The website in the free Bluefy browser | Experimental. No firmware updates |
+This app runs on Android 12 or later. Pair the earbuds in the phone's Bluetooth settings first.
 
 Close the maker's app before you connect, and take both earbuds out of the case. Add the earbuds as a device profile when the app asks: until then it stays read-only.
 
