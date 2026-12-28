@@ -19,7 +19,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/Ilay33/AirRepsStudio?include_prereleases&label=download&color=14B8A6)](https://github.com/Ilay33/AirRepsStudio/releases/latest)
 
-Get the latest APK from the [latest release](https://github.com/Ilay33/AirRepsStudio/releases/latest). It needs **Android 12** or later. The current release is v2.3.0, synced with AirReps Studio 2.4.5.
+Get the latest APK from the [latest release](https://github.com/Ilay33/AirRepsStudio/releases/latest). It needs **Android 12** or later.
 
 This is the Android app for [AirReps Studio](https://studio.airpodsreplicas.com). Same earbuds, same checks, same plain words. It runs on the phone, not in a browser.
 
