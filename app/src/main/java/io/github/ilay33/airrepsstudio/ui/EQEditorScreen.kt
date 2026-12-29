@@ -123,6 +123,10 @@ fun EQEditorScreen(model: AppModel, id: String, onBack: () -> Unit, onShare: (St
     var adjusting by remember { mutableStateOf(false) }
 
     LaunchedEffect(id) { if (model.activeCustomID.value != id) model.applyCustom(id) }
+    // FlyEQ 0.9.24: leaving a brand-new EQ that was never touched removes it.
+    DisposableEffect(id) {
+        onDispose { model.discardUntouchedNewCustom(id) }
+    }
 
     // The bar lifts (takes the pane colour) once the editor scrolls under it.
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -581,6 +585,13 @@ private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.il
         message = null
         model.updateCustom(c)
     }
+    // FlyEQ 0.9.24: while a described change previews, rewording it (or a
+    // strength change) keeps playing the new wording at once - the change
+    // stays with the EQ instead of the old candidate lingering.
+    LaunchedEffect(candidate, original) {
+        val c = candidate
+        if (original != null && c != null && c != eq) model.updateCustom(c)
+    }
     fun pickStrength(index: Int) {
         strengthIndex = index
         val snapshot = original
@@ -647,9 +658,15 @@ private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.il
                         if (original == null) R.string.describe_preview else R.string.describe_previewing),
                         primary = original == null) { playPreview() }
                     GlassPillButton(stringResource(R.string.describe_keep), primary = true) {
+                        val snapshot = original
                         model.updateCustom(candidate)
                         original = null
                         message = keptText
+                        // FlyEQ 0.9.24: a kept described change is undoable,
+                        // back to the EQ as it was before the preview.
+                        if (snapshot != null && snapshot != candidate) {
+                            model.offerUndo(keptText) { model.updateCustom(snapshot) }
+                        }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

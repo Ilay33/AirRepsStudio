@@ -844,6 +844,9 @@
     <string name="extra_in_ear_left">Чувствительность в ухе слева</string>
     <string name="extra_in_ear_right">Чувствительность в ухе справа</string>
     <string name="extra_hey_siri">Привет, Siri</string>
+    <string name="panel_hey_siri_warning">Наушники слушают «Привет, Siri». После переключения соединение может пропасть на несколько секунд.</string>
+    <string name="panel_hey_siri_reconnecting_title">Наушники переподключаются</string>
+    <string name="panel_hey_siri_reconnecting_body">Переключение «Привет, Siri» вызывает это. Изменение сохранено, и Studio подключится снова сам.</string>
     <string name="extra_popup">Всплывающее окно подключения</string>
     <string name="extra_case_chime">Звуки кейса</string>
     <string name="extra_head_gestures">Жесты головой</string>

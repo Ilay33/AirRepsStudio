@@ -455,6 +455,10 @@ class StudioSyncTest {
         assertTrue(n.contains("Forget This Device"))
         assertTrue(n.contains("resets the earbuds name and settings"))
         assertTrue(n.contains("No improvement to two-device"))
+        assertTrue(n.contains("12 seconds"))
+        assertTrue(n.contains("short pieces"))
+        assertTrue(n.contains("iPhone microphone"))
+        assertTrue(n.contains("second device can still stop playback"))
         assertTrue(n.contains("nod"))
         assertTrue(FirmwareNotes.note("V310.1.705.59_ultra_v1.7.0_fota.bin")!!
             .contains("Previous"))
@@ -838,6 +842,9 @@ class StudioSyncTest {
         assertTrue(n19.contains("misses your nods even sitting still"))
         assertTrue(n19.contains("second pair"))
         assertTrue(n19.contains("v1.8.0 stays recommended"))
+        assertTrue(n19.contains("12 seconds"))
+        assertTrue(FirmwareNotes.note(t1v19)!!.contains("12 seconds"))
+        assertTrue(FirmwareNotes.note(t2v19)!!.contains("12 seconds"))
         val n12 = FirmwareNotes.note(t12)!!
         assertTrue(n12.contains("one real pair with an iPhone and a Windows PC"))
         assertTrue(n12.contains("Nobody has tried it with a Mac yet"))

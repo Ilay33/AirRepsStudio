@@ -152,6 +152,19 @@ data class LogEntry(val time: Long, val direction: Direction, val text: String, 
 /** How far this session may write: verified chip, another chip with the Flycc layout (experimental), or read only. */
 enum class WriteAccess { VERIFIED, EXPERIMENTAL, READ_ONLY }
 
+/**
+ * Studio 2.5.2: on S705/S865 switching Hey Siri can drop the connection for
+ * a few seconds. A drop this soon after a confirmed change is shown as that
+ * reconnect, not a mystery disconnect. Simulated only - not tried on
+ * hardware here.
+ */
+object HeySiriReconnect {
+    const val WINDOW_MILLIS = 4_000L
+    fun isWithin(confirmedAtMillis: Long?, droppedAtMillis: Long): Boolean =
+        confirmedAtMillis != null &&
+            droppedAtMillis - confirmedAtMillis in 0..WINDOW_MILLIS
+}
+
 data class BudsState(
     val isReady: Boolean = false,
     val battery: Battery? = null,
@@ -181,6 +194,18 @@ data class BudsState(
     val deviceInfo: ByteArray? = null,
     /** FOTA company from AE info `0x1C09`, read once per connection; null until read or unanswered. */
     val fotaCompany: String? = null,
+    /**
+     * The link dropped within [HeySiriReconnect.WINDOW_MILLIS] of a confirmed
+     * Hey Siri change (Studio 2.5.2): the reconnect UI names that reason
+     * instead of a generic search. Clears on the next link.
+     */
+    val heySiriReconnecting: Boolean = false,
+    /**
+     * Last earbuds this session actually read (chip + firmware only, never
+     * serial/MAC/custom name). Survives [BudsSession] link loss so a report
+     * sent after the drop still names the earbuds (Studio 2.5.2).
+     */
+    val lastKnownChip: ChipInfo? = null,
 ) {
     /** Borrowed TigerBuilder version number: no update offer or flash (see FirmwareCatalog). */
     val borrowsVersion: Boolean get() = FirmwareCatalog.borrowsVersion(fotaCompany)
@@ -884,7 +909,7 @@ class BudsSession(
             val name = ChipInfo.text(readNVKey(ChipInfo.NAME_KEY)) ?: throw BudsError.Rejected
             val firmware = runCatching { ChipInfo.text(readNVKey(ChipInfo.FIRMWARE_KEY)) }.getOrNull()
             val info = ChipInfo(name, firmware)
-            _state.update { it.copy(chip = info, chipUnknown = false) }
+            _state.update { it.copy(chip = info, chipUnknown = false, lastKnownChip = info) }
             append(LogEntry.Direction.INFO, "Chip ${info.name}, Firmware ${info.firmware ?: "?"}" +
                 if (info.isVerified) "" else " (not verified)")
         } catch (_: BudsError.Timeout) {
@@ -1274,8 +1299,14 @@ class BudsSession(
             throw BudsError.Blocked("Max colour $value refused from current " +
                 "${s.settings?.value(option)}: 0..4 and 5..9 never cross")
         val effective = value
+        // Studio 2.5.2: a new Hey Siri change clears the old timestamp first;
+        // it is set again only after the write + read-back confirm below, so
+        // a failed or unconfirmed switch never explains a later drop.
+        if (option == BudsOption.HEY_SIRI) heySiriConfirmedAtMillis = null
         setAndVerify(FlyccCommand.set(option, effective), option.raw,
             "${option.logName} → $effective") { it.value(option) == effective }
+        if (option == BudsOption.HEY_SIRI)
+            heySiriConfirmedAtMillis = System.nanoTime() / 1_000_000
     }
 
     /** Sends a custom EQ curve (`0x0E03`, RAM only, replaces the preset curve) and waits for status 00. */
@@ -2527,7 +2558,8 @@ class BudsSession(
     }
 
     private fun linkReady() {
-        _state.update { it.copy(isReady = true, isSilent = false) }
+        heySiriConfirmedAtMillis = null
+        _state.update { it.copy(isReady = true, isSilent = false, heySiriReconnecting = false) }
         heardOnThisLink = false
         stream.reset()
         append(LogEntry.Direction.INFO, "Connected")
@@ -2565,16 +2597,28 @@ class BudsSession(
         }
     }
 
+    /** When a Hey Siri write + read-back last confirmed (monotonic ms). */
+    private var heySiriConfirmedAtMillis: Long? = null
+
     private fun linkLost() {
         // Custom curve unknown after a reconnect (RAM only), other buds may connect next.
+        // lastKnownChip deliberately survives: a report after the drop still
+        // names the earbuds (model/chip/firmware only).
+        val heySiri = HeySiriReconnect.isWithin(
+            heySiriConfirmedAtMillis, System.nanoTime() / 1_000_000)
+        heySiriConfirmedAtMillis = null
+        val lastKnown = _state.value.lastKnownChip
         _state.update {
             it.copy(isReady = false, isSilent = false, customEQ = null, customSlots = null, chip = null, chipUnknown = false, deviceInfo = null,
-                buildInfo = null, audioLink = null, transparencyGain = null, fotaCompany = null)
+                buildInfo = null, audioLink = null, transparencyGain = null, fotaCompany = null,
+                heySiriReconnecting = heySiri)
         }
         buildInfoRead = false
         fotaCompanyRead = false
         keepAlive?.cancel()
-        append(LogEntry.Direction.INFO, "Disconnected")
+        append(LogEntry.Direction.INFO, "Disconnected" +
+            (lastKnown?.let { " (last known: ${it.name}, firmware ${it.firmware ?: "?"})" } ?: "") +
+            if (heySiri) " - Hey Siri was just switched, reconnecting" else "")
         for (w in waiters.toList()) w.result.completeExceptionally(BudsError.NotConnected)
         waiters.clear()
     }

@@ -98,7 +98,8 @@ sealed interface Connection {
     data object Searching : Connection
     data class Connecting(val name: String) : Connection
     data class Ready(val name: String) : Connection
-    data class Reconnecting(val name: String) : Connection
+    /** [heySiri]: the drop followed a confirmed Hey Siri switch (Studio 2.5.2). */
+    data class Reconnecting(val name: String, val heySiri: Boolean = false) : Connection
 }
 
 /**
@@ -176,7 +177,7 @@ class AppModel(private val app: Application) {
                 SppLink.State.Searching -> Connection.Searching
                 is SppLink.State.Connecting -> Connection.Connecting(l.name)
                 is SppLink.State.Ready -> if (s.isReady) Connection.Ready(l.name) else Connection.Connecting(l.name)
-                is SppLink.State.Disconnected -> Connection.Reconnecting(l.name)
+                is SppLink.State.Disconnected -> Connection.Reconnecting(l.name, s.heySiriReconnecting)
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, Connection.Starting)
 
@@ -274,11 +275,21 @@ class AppModel(private val app: Application) {
                 rememberCapabilities()
             }
         }
-        // The transparency level, once per connection after the chip is known (read only).
+        // The transparency level, once per connection after the chip is known.
+        // FlyEQ 0.9.24: the earbuds can lose the level in the case / on a new
+        // link, so a level the user chose is set again after connect and
+        // whenever transparency becomes the playing mode again.
         viewModelScope.launch {
             buds.combine(_showsConnected) { b, shown -> shown && b.isReady && b.supportsTransparencyGain }
                 .distinctUntilChanged().filter { it }.collect {
                 session.readTransparencyGain()
+                resetTransparencyGainIfNeeded()
+            }
+        }
+        viewModelScope.launch {
+            buds.map { it.isReady && it.noiseControl == NoiseControl.TRANSPARENCY }
+                .distinctUntilChanged().filter { it }.collect {
+                resetTransparencyGainIfNeeded()
             }
         }
     }
@@ -797,6 +808,8 @@ class AppModel(private val app: Application) {
     /** Stores an edited curve; sends it right away when it is the active one (coalesced while dragging). */
     fun updateCustom(eq: CustomEQ) {
         val clean = eq.sanitized
+        if (untouchedNewCustom?.id == clean.id && clean != untouchedNewCustom)
+            untouchedNewCustom = null
         val list = _customEQs.value
         val i = list.indexOfFirst { it.id == clean.id }.takeIf { it >= 0 } ?: return
         setList(list.toMutableList().also { it[i] = clean })
@@ -836,6 +849,13 @@ class AppModel(private val app: Application) {
         }
     }
 
+    /**
+     * FlyEQ 0.9.24: a brand-new EQ the user never touched disappears again
+     * when its editor is left, instead of piling up flat "My EQ" copies.
+     * Any edit (curve, base, mode, rename, described change) keeps it.
+     */
+    private var untouchedNewCustom: CustomEQ? = null
+
     /** A new flat EQ on top of what plays now (also when an EQ plays from its slot). */
     fun newCustom(): String? {
         if (!checkRoom()) return null
@@ -844,10 +864,20 @@ class AppModel(private val app: Application) {
         while (_customEQs.value.any { it.name == c.getString(R.string.my_eq, n) }) n++
         val eq = CustomEQ.new(c.getString(R.string.my_eq, n), currentBase())
         setList(_customEQs.value + eq)
+        untouchedNewCustom = eq
         return eq.id
     }
 
+    /** Leaving the editor of a still-untouched new EQ removes it again. */
+    fun discardUntouchedNewCustom(id: String) {
+        val snapshot = untouchedNewCustom ?: return
+        if (snapshot.id != id) return
+        untouchedNewCustom = null
+        if (customEQ(id) == snapshot) deleteCustom(id, undoable = false)
+    }
+
     fun renameCustom(id: String, name: String) {
+        if (untouchedNewCustom?.id == id) untouchedNewCustom = null
         val trimmed = name.take(MAX_NAME_LENGTH)
         setList(_customEQs.value.map { if (it.id == id) it.copy(name = trimmed) else it })
     }
@@ -1013,7 +1043,12 @@ class AppModel(private val app: Application) {
      * The model the buds give away themselves (Flycc's project id, the firmware's project number), null unless exactly one
      * of the chip's models fits.
      */
-    fun detectedModel(): CloneModel? = buds.value.let { CloneModels.detect(it.chip?.name, it.chip?.firmware, it.deviceInfo) }
+    fun detectedModel(): CloneModel? = buds.value.let {
+        // After link loss the live chip is cleared; the last-known snapshot
+        // (chip + firmware only) still names the earbuds for a report.
+        val chip = it.chip ?: it.lastKnownChip
+        CloneModels.detect(chip?.name, chip?.firmware, if (it.chip != null) it.deviceInfo else null)
+    }
 
     /** Over-ear headphones (a "Max" model picked in the table): one battery, no case lid. */
     fun isHeadphones(): Boolean = CloneModels.model(myModel())?.headphones == true
@@ -1961,6 +1996,9 @@ class AppModel(private val app: Application) {
             storeMaxSlotBackup(backup)
             val written = session.saveMaxSlot(backup, bands, master, confirmation)
             storeMaxSlotBackup(written)
+            // FlyEQ 0.9.24 Bass Fix re-read: refresh what the headphones
+            // report as playing after the slot save, not just the backup.
+            runCatching { session.readSettings() }
             setActive(null)
             _error.value = null
         } finally {
@@ -1982,6 +2020,7 @@ class AppModel(private val app: Application) {
             sendJob?.join()
             session.restoreMaxSlot(backup, confirmation)
             storeMaxSlotBackup(null)
+            runCatching { session.readSettings() }
             setActive(null)
             _error.value = null
         } finally {
@@ -2058,6 +2097,22 @@ class AppModel(private val app: Application) {
     /** Picked while another level was being written; sent right after it. */
     private var queuedTransparency: Int? = null
 
+    /** The transparency level the user last chose, kept across case/link. */
+    private fun desiredTransparencyGain(): Int? =
+        app.getSharedPreferences("ui", 0).let {
+            if (it.contains("transparencyGainDesired"))
+                it.getInt("transparencyGainDesired", 0) else null
+        }
+
+    /** Re-set the chosen level when the earbuds report a different one. */
+    private fun resetTransparencyGainIfNeeded() {
+        val desired = desiredTransparencyGain() ?: return
+        val s = buds.value
+        if (!showsTransparencyLevel(s) || s.noiseControl != NoiseControl.TRANSPARENCY) return
+        if (s.transparencyGain == desired || _pendingTransparency.value != null) return
+        setTransparencyGain(desired)
+    }
+
     fun setTransparencyGain(centi: Int) {
         // Only in transparency: the buds apply the gain to the mode that plays.
         if (buds.value.noiseControl != NoiseControl.TRANSPARENCY) return
@@ -2072,6 +2127,9 @@ class AppModel(private val app: Application) {
         viewModelScope.launch {
             try {
                 session.setTransparencyGain(centi)
+                app.getSharedPreferences("ui", 0).edit {
+                    putInt("transparencyGainDesired", centi)
+                }
                 _error.value = null
             } catch (e: Exception) {
                 report(e)

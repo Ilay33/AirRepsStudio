@@ -57,6 +57,23 @@ class SessionTest {
 
     private fun DemoBuds.sent(hex: String) = written.any { it.contentEquals(hex(hex)) }
 
+    @Test fun heySiriReconnectWindowIsSimulated() {
+        // Studio 2.5.2, simulated only (not tried on hardware): a drop
+        // within 4 s of a confirmed Hey Siri change names that reason.
+        assertTrue(HeySiriReconnect.isWithin(1_000L, 1_000L))
+        assertTrue(HeySiriReconnect.isWithin(1_000L, 4_999L))
+        assertFalse(HeySiriReconnect.isWithin(1_000L, 5_001L))
+        assertFalse(HeySiriReconnect.isWithin(null, 1_000L))
+        assertFalse(HeySiriReconnect.isWithin(2_000L, 1_000L))
+        // The last-known snapshot is chip + firmware only and survives a
+        // state copy that clears the live chip (link loss).
+        val known = ChipInfo("AB1571AM_Earbuds", "V310.1.705.59.ULTRA.v1.8.0")
+        val lost = BudsState(chip = known, lastKnownChip = known)
+            .copy(chip = null, heySiriReconnecting = true)
+        assertEquals(known, lost.lastKnownChip)
+        assertTrue(lost.heySiriReconnecting)
+    }
+
     @Test fun refreshReadsChipBatteryAndSettings() = runTest {
         val (s, buds) = make()
         s.refresh()

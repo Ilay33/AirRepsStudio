@@ -178,7 +178,19 @@ internal fun DisconnectedStudioScreen(
             )
             Spacer(Modifier.height(18.dp))
             if (searching) {
-                Text(stringResource(R.string.studio_searching), color = Color.White, fontSize = 14.sp)
+                if (connection is Connection.Reconnecting && connection.heySiri) {
+                    // Studio 2.5.2: name the Hey Siri reconnect instead of a
+                    // generic search (the change is saved, it reconnects itself).
+                    Text(stringResource(R.string.panel_hey_siri_reconnecting_title),
+                        color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.panel_hey_siri_reconnecting_body),
+                        color = Color.White.copy(alpha = .72f), fontSize = 13.sp, lineHeight = 18.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
+                } else {
+                    Text(stringResource(R.string.studio_searching), color = Color.White, fontSize = 14.sp)
+                }
                 Spacer(Modifier.height(14.dp))
             } else {
                 val connectionHint = when (connection) {
@@ -568,7 +580,21 @@ private fun StudioControlOptions(model: AppModel, buds: BudsState) {
         SectionTitle("Features")
         StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
-                listOf("Hey Siri" to BudsOption.HEY_SIRI, "Case sound" to BudsOption.CASE_CHIME).forEach { (label, opt) ->
+                // Hey Siri (setting 2) with its localized label; on S705/S865
+                // the switch warning shows under the row (Studio 2.5.2).
+                buds.settings?.value(BudsOption.HEY_SIRI)?.let { v ->
+                    StudioToggleOption(stringResource(R.string.extra_hey_siri), v == 1,
+                        model.optionWritable(BudsOption.HEY_SIRI, buds)) {
+                        model.setOption(BudsOption.HEY_SIRI, if (v == 1) 0 else 1)
+                    }
+                    if (FirmwareFileVerify.extractProjectCode(buds.chip?.firmware)
+                            in setOf("S705", "S865")) {
+                        Text(stringResource(R.string.panel_hey_siri_warning),
+                            color = StudioDesign.secondary, fontSize = 12.sp,
+                            lineHeight = 17.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                }
+                listOf(stringResource(R.string.extra_case_chime) to BudsOption.CASE_CHIME).forEach { (label, opt) ->
                     val v = buds.settings?.value(opt)
                     StudioToggleOption(label, v?.let { it == 1 },
                         v != null && model.optionWritable(opt, buds)) {

@@ -125,9 +125,11 @@ class EarbudSettingsBackupTest {
         )
         val entries = backup.entries(current, eqPresetCount = 5, chimeMaxLevel = 15)
         assertEquals(backup.itemCount, entries.size)
-        // DSP first, EQ preset last.
+        // DSP first, EQ preset second last, Hey Siri last (Studio 2.5.2:
+        // switching it can drop the link, so nothing waits behind it).
         assertEquals(BackupItem.A2dpLatency, entries.first().item)
-        assertEquals(BackupItem.EqPreset, entries.last().item)
+        assertEquals(BackupItem.EqPreset, entries[entries.size - 2].item)
+        assertEquals(BackupItem.Option(BudsOption.HEY_SIRI), entries.last().item)
         val changes = backup.changes(current, eqPresetCount = 5, chimeMaxLevel = 15)
         val changedItems = changes.map { it.item }
         assertTrue(BackupItem.Option(BudsOption.HEY_SIRI) in changedItems)
@@ -143,6 +145,7 @@ class EarbudSettingsBackupTest {
         assertFalse(BackupItem.Option(BudsOption.HEAD_TRACKING) in changedItems)
         assertTrue(entries.first { it.item == BackupItem.Option(BudsOption.HEAD_TRACKING) }.unchanged)
         // EQ beyond the announced factory presets is unsupported.
-        assertFalse(backup.entries(current, eqPresetCount = 3).last().supported)
+        assertFalse(backup.entries(current, eqPresetCount = 3)
+            .first { it.item == BackupItem.EqPreset }.supported)
     }
 }

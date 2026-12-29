@@ -831,6 +831,9 @@
     <string name="extra_in_ear_left">In-ear sensitivity left</string>
     <string name="extra_in_ear_right">In-ear sensitivity right</string>
     <string name="extra_hey_siri">Hey Siri</string>
+    <string name="panel_hey_siri_warning">The earbuds listen for Hey Siri. After you switch it, the connection can drop for a few seconds.</string>
+    <string name="panel_hey_siri_reconnecting_title">The earbuds are reconnecting</string>
+    <string name="panel_hey_siri_reconnecting_body">Switching Hey Siri does that. The change is saved, and Studio connects again by itself.</string>
     <string name="extra_popup">Connection pop-up</string>
     <string name="extra_case_chime">Case sound</string>
     <string name="extra_head_gestures">Head gestures</string>

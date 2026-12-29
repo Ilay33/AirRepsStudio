@@ -824,6 +824,9 @@
     <string name="extra_in_ear_left">Sensibilidad en el oído izquierda</string>
     <string name="extra_in_ear_right">Sensibilidad en el oído derecha</string>
     <string name="extra_hey_siri">Oye Siri</string>
+    <string name="panel_hey_siri_warning">Los auriculares escuchan «Oye Siri». Al cambiarlo, la conexión puede cortarse unos segundos.</string>
+    <string name="panel_hey_siri_reconnecting_title">Los auriculares se están reconectando</string>
+    <string name="panel_hey_siri_reconnecting_body">Cambiar Oye Siri hace eso. El cambio está guardado y Studio se vuelve a conectar solo.</string>
     <string name="extra_popup">Ventana emergente de conexión</string>
     <string name="extra_case_chime">Sonidos del estuche</string>
     <string name="extra_head_gestures">Gestos con la cabeza</string>

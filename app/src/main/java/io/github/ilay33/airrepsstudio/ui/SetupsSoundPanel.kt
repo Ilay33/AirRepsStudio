@@ -227,7 +227,7 @@ internal fun SetupsSoundPanel(model: AppModel) {
             }
             waitIdle { model.pendingEQ.value != null }
 
-            for ((option, value) in setup.options) {
+            for ((option, value) in ListeningSetups.orderedOptions(setup.options)) {
                 if (model.optionWritable(option, buds) && value in option.values) {
                     waitIdle { model.pendingOption.value != null }
                     model.setOption(option, value)

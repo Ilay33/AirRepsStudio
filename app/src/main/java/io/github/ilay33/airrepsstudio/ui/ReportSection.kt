@@ -85,6 +85,9 @@ fun ReportSection(model: AppModel) {
     val qcVerdictText = qcVerdict
 
     val detected = remember(buds) { model.detectedModel() }
+    // Studio 2.5.2: after link loss, fall back to the last-known snapshot
+    // (model/chip/firmware only) so the report still names the earbuds.
+    val lastKnownChip = if (buds.chip == null) buds.lastKnownChip else null
     val summary = remember(buds, qcVerdictText, detected) { ReportSubmission.Summary(
         appVersion = BuildConfig.VERSION_NAME,
         platform = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
@@ -95,8 +98,8 @@ fun ReportSection(model: AppModel) {
         demo = model.isDemo,
         model = detected?.name,
         modelId = detected?.id ?: model.myModel(),
-        chip = buds.chip?.name,
-        firmware = buds.chip?.firmware,
+        chip = buds.chip?.name ?: lastKnownChip?.name,
+        firmware = buds.chip?.firmware ?: lastKnownChip?.firmware,
         // Studio 2.4.3: Max H22 owners can include the headset firmware.
         // Read-only and gated to that board: only a value already known
         // here is added, nothing is read from or written to the headset.
@@ -110,6 +113,7 @@ fun ReportSection(model: AppModel) {
         batteryCase = buds.battery?.case?.percent,
         listeningMode = buds.noiseControl?.logName,
         qcVerdict = qcVerdictText,
+        lastKnown = lastKnownChip != null,
     ) }
     val summaryLines = remember(summary) { listOfNotNull(
         summary.model?.let { "Model: $it" },

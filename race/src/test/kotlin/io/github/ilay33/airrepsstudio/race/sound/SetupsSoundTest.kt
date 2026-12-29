@@ -67,6 +67,22 @@ class SetupsSoundTest {
         assertEquals(mapOf(BudsOption.WIND_NOISE to 1), decoded.options)
     }
 
+    @Test fun orderedOptionsPutsHeySiriLastAndOffFirst() {
+        // Studio 2.5.2 setup plan: in-ear on before Siri on, Siri off first.
+        val on = ListeningSetups.orderedOptions(mapOf(
+            BudsOption.HEY_SIRI to 1, BudsOption.GAME_MODE to 1,
+            BudsOption.WEAR_DETECTION to 1)).map { it.key }
+        assertEquals(listOf(BudsOption.GAME_MODE, BudsOption.WEAR_DETECTION,
+            BudsOption.HEY_SIRI), on)
+        val off = ListeningSetups.orderedOptions(mapOf(
+            BudsOption.WEAR_DETECTION to 0, BudsOption.HEY_SIRI to 0)).map { it.key }
+        assertEquals(listOf(BudsOption.HEY_SIRI, BudsOption.WEAR_DETECTION), off)
+        // No Siri: order is untouched.
+        val plain = ListeningSetups.orderedOptions(mapOf(
+            BudsOption.GAME_MODE to 1, BudsOption.WIND_NOISE to 0)).map { it.key }
+        assertEquals(listOf(BudsOption.GAME_MODE, BudsOption.WIND_NOISE), plain)
+    }
+
     @Test fun sliderToneClampsToThreeWholeDb() {
         assertEquals(listOf(0.0, 0.0, 0.0), SoundSliders.clampTone(emptyList()))
         assertEquals(listOf(6.0, -6.0, 0.0), SoundSliders.clampTone(listOf(42.0, -42.0)))

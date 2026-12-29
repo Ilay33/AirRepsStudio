@@ -816,6 +816,9 @@
     <string name="extra_in_ear_left">Trageerkennung Empfindlichkeit links</string>
     <string name="extra_in_ear_right">Trageerkennung Empfindlichkeit rechts</string>
     <string name="extra_hey_siri">Hey Siri</string>
+    <string name="panel_hey_siri_warning">Die Ohrhörer hören auf Hey Siri. Nach dem Umschalten kann die Verbindung für ein paar Sekunden abreißen.</string>
+    <string name="panel_hey_siri_reconnecting_title">Die Ohrhörer verbinden sich neu</string>
+    <string name="panel_hey_siri_reconnecting_body">Das Umschalten von Hey Siri macht das. Die Änderung ist gespeichert, und Studio verbindet sich von selbst wieder.</string>
     <string name="extra_popup">Verbindungs-Pop-up</string>
     <string name="extra_case_chime">Case-Ton</string>
     <string name="extra_head_gestures">Kopfgesten</string>

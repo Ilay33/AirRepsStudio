@@ -51,6 +51,12 @@ object ReportSubmission {
         val batteryCase: Int? = null,
         val listeningMode: String? = null,
         val qcVerdict: String? = null,
+        /**
+         * Model/chip/firmware are the last-known snapshot from before the
+         * link dropped (Studio 2.5.2), not a live reading. Still only
+         * model/chip/firmware - never serial, MAC or custom name.
+         */
+        val lastKnown: Boolean = false,
     )
 
     enum class Failure { OFFLINE, NETWORK, RATE_LIMITED, TOO_LARGE, REJECTED, SERVER }
@@ -156,6 +162,7 @@ object ReportSubmission {
                         }
                         put("linked", summary.connected)
                         putJsonObject("flags") {
+                            if (summary.lastKnown) put("lastKnown", true)
                             summary.listeningMode?.let { put("listeningMode", it) }
                             summary.qcVerdict?.let { put("qcVerdict", it.take(300)) }
                             put("demo", summary.demo)

@@ -824,6 +824,9 @@
     <string name="extra_in_ear_left">左耳入耳灵敏度</string>
     <string name="extra_in_ear_right">右耳入耳灵敏度</string>
     <string name="extra_hey_siri">嘿 Siri</string>
+    <string name="panel_hey_siri_warning">耳机正在监听“嘿 Siri”。切换后，连接可能会中断几秒钟。</string>
+    <string name="panel_hey_siri_reconnecting_title">耳机正在重新连接</string>
+    <string name="panel_hey_siri_reconnecting_body">切换“嘿 Siri”会这样。更改已保存，Studio 会自行重新连接。</string>
     <string name="extra_popup">连接弹窗</string>
     <string name="extra_case_chime">充电盒声音</string>
     <string name="extra_head_gestures">头部手势</string>

@@ -773,6 +773,9 @@
     <string name="extra_in_ear_left">רגישות בתוך האוזן שמאל</string>
     <string name="extra_in_ear_right">רגישות בתוך האוזן ימין</string>
     <string name="extra_hey_siri">היי Siri</string>
+    <string name="panel_hey_siri_warning">האוזניות מאזינות ל־היי Siri. אחרי השינוי החיבור עלול להתנתק לכמה שניות.</string>
+    <string name="panel_hey_siri_reconnecting_title">האוזניות מתחברות מחדש</string>
+    <string name="panel_hey_siri_reconnecting_body">שינוי היי Siri גורם לזה. השינוי נשמר, ו־Studio יתחבר שוב בעצמו.</string>
     <string name="extra_popup">חלון קופץ של חיבור</string>
     <string name="extra_case_chime">צליל מארז</string>
     <string name="extra_head_gestures">מחוות ראש</string>

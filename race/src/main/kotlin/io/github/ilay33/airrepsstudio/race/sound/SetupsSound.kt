@@ -130,6 +130,22 @@ object ListeningSetups {
         ),
     )
 
+    /**
+     * Apply order for a setup's options (Studio 2.5.2): Hey Siri goes last
+     * (switching it can drop the link), with in-ear detection before it when
+     * Siri turns on; turning Siri off goes first, before in-ear detection
+     * changes. Shareable setups carry neither option today, so this only
+     * orders what a future setup may hold; it widens nothing.
+     */
+    fun orderedOptions(options: Map<BudsOption, Int>): List<Map.Entry<BudsOption, Int>> {
+        val entries = options.entries.toList()
+        val siri = entries.firstOrNull { it.key == BudsOption.HEY_SIRI } ?: return entries
+        val rest = entries.filter { it.key != BudsOption.HEY_SIRI }
+        if (siri.value == 0) return listOf(siri) + rest
+        val wear = rest.filter { it.key == BudsOption.WEAR_DETECTION }
+        return rest.filter { it.key != BudsOption.WEAR_DETECTION } + wear + siri
+    }
+
     private val builtinsById: Map<String, ListeningSetup> = builtins.associateBy { it.id }
 
     fun builtin(id: String): ListeningSetup? = builtinsById[id]

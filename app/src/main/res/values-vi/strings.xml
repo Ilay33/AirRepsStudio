@@ -824,6 +824,9 @@
     <string name="extra_in_ear_left">Độ nhạy trong tai bên trái</string>
     <string name="extra_in_ear_right">Độ nhạy trong tai bên phải</string>
     <string name="extra_hey_siri">Hey Siri</string>
+    <string name="panel_hey_siri_warning">Tai nghe đang lắng nghe Hey Siri. Sau khi chuyển, kết nối có thể bị ngắt vài giây.</string>
+    <string name="panel_hey_siri_reconnecting_title">Tai nghe đang kết nối lại</string>
+    <string name="panel_hey_siri_reconnecting_body">Việc chuyển Hey Siri gây ra điều đó. Thay đổi đã được lưu và Studio sẽ tự kết nối lại.</string>
     <string name="extra_popup">Cửa sổ bật lên khi kết nối</string>
     <string name="extra_case_chime">Âm thanh hộp sạc</string>
     <string name="extra_head_gestures">Cử chỉ đầu</string>

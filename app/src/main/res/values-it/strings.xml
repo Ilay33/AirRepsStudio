@@ -824,6 +824,9 @@
     <string name="extra_in_ear_left">Sensibilità in-ear sinistra</string>
     <string name="extra_in_ear_right">Sensibilità in-ear destra</string>
     <string name="extra_hey_siri">Ehi Siri</string>
+    <string name="panel_hey_siri_warning">Gli auricolari ascoltano «Ehi Siri». Dopo la modifica, la connessione può interrompersi per qualche secondo.</string>
+    <string name="panel_hey_siri_reconnecting_title">Gli auricolari si stanno riconnettendo</string>
+    <string name="panel_hey_siri_reconnecting_body">Modificare Ehi Siri lo causa. La modifica è salvata e Studio si riconnette da solo.</string>
     <string name="extra_popup">Popup di connessione</string>
     <string name="extra_case_chime">Suono della custodia</string>
     <string name="extra_head_gestures">Gesti con la testa</string>

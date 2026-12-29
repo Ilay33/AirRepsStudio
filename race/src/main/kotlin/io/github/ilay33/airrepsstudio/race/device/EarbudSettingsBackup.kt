@@ -105,10 +105,12 @@ data class EarbudSettingsBackup(
     }.toString()
 
     /**
-     * Every backed-up item against [current], in restore order (DSP first, EQ
-     * preset last like the site). [BackupChange.supported] is false when the
-     * connected earbuds do not report the item, so it must be skipped, never
-     * written blind.
+     * Every backed-up item against [current], in restore order (DSP first,
+     * then options, listening mode and the EQ preset, Hey Siri last like
+     * Studio 2.5.2: switching it can drop the link for a few seconds, so
+     * nothing else may still be waiting behind it).
+     * [BackupChange.supported] is false when the connected earbuds do not
+     * report the item, so it must be skipped, never written blind.
      */
     fun entries(
         current: EarbudSettingsBackup,
@@ -142,13 +144,14 @@ data class EarbudSettingsBackup(
                 supported = current.ancGain != null,
             )
         }
+        fun optionChange(option: BudsOption, value: Int) = BackupChange(
+            BackupItem.Option(option),
+            current.options[option]?.let { listOf(it) },
+            listOf(value),
+            supported = option in current.options && option !in unsupportedOptions,
+        )
         for ((option, value) in options.entries.sortedBy { it.key.raw }) {
-            out += BackupChange(
-                BackupItem.Option(option),
-                current.options[option]?.let { listOf(it) },
-                listOf(value),
-                supported = option in current.options && option !in unsupportedOptions,
-            )
+            if (option != BudsOption.HEY_SIRI) out += optionChange(option, value)
         }
         noiseControl?.let {
             out += BackupChange(
@@ -168,6 +171,8 @@ data class EarbudSettingsBackup(
                 supported = eqPresetCount != null && it.raw < eqPresetCount,
             )
         }
+        // Hey Siri after the EQ preset, always last (Studio 2.5.2).
+        options[BudsOption.HEY_SIRI]?.let { out += optionChange(BudsOption.HEY_SIRI, it) }
         return out
     }
 
