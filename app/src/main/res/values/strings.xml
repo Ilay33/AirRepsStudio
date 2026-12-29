@@ -1690,4 +1690,15 @@ The old value is backed up to a file before writing, and both buds are read back
     <string name="panel_tester_go_back">You are on a test version. Go back to the recommended version if anything misbehaves.</string>
     <string name="panel_help_huilian_recovery_title">Huilian update stopped? Recovering</string>
     <string name="panel_help_huilian_recovery_body">Keep both earbuds out of the case - do not put them back in and do not close the lid. Connect again and install the same version, from the same file, again. If the update stopped before writing began, nothing was installed and nothing is half-written.</string>
+    <string name="panel_home_mode_adaptive_body">Follows the noise around you.</string>
+    <string name="panel_home_mode_adaptive_fixed">Much like Transparency on these earbuds.</string>
+    <string name="panel_maker_no_update">The maker’s server has no update for exactly these earbuds either. Nothing is missing: Controls and Sound work without one.</string>
+    <string name="panel_name_restore_title">Put your name back?</string>
+    <string name="panel_name_restore_body">The update reset part of the name, so a phone may show another one. Put “%1$s” back everywhere?</string>
+    <string name="panel_name_restore_btn">Put name back</string>
+    <string name="panel_name_restore_keep">Keep this name</string>
+    <string name="panel_tester_advisory_rough">Experimental: only five real pairs, from four owners, run this version so far. It works on all of them. But for three owners something was wrong right after the update: the earbuds played out of sync, the noise modes were mixed up, Studio could not connect, or the iPhone showed no popup. A reset fixed it.</string>
+    <string name="panel_tester_ack_rough">I understand that this is an experimental version, that only five real pairs run it so far, and that my earbuds may need a reset or two after the update. I want to test it.</string>
+    <string name="panel_tester_advisory_one">Experimental: so far only one or two owners have told us how it works on real earbuds. The notes say what they found. Help us confirm it.</string>
+    <string name="panel_tester_ack_one">I understand that this is an experimental version and that so far only one or two owners have said how it works on real earbuds. I want to test it.</string>
 </resources>

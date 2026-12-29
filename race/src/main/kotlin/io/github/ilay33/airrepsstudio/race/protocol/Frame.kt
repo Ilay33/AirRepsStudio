@@ -196,10 +196,17 @@ class RaceStream {
 
     fun feed(chunk: ByteArray): List<StreamItem> {
         val out = mutableListOf<StreamItem>()
-        // A fresh header while a frame is incomplete: the old one is lost.
+        // A fresh header while a frame is incomplete: the old one is lost,
+        // unless this chunk completes it. A relayed answer split exactly at
+        // the inner frame's header looks like a fresh header but is the
+        // continuation of the outer relay frame (name-copy reads hit this:
+        // the outer frame was discarded and the partner answer never matched).
         if (buffer.isNotEmpty() && RaceFrame.looksLikeRace(chunk)) {
-            out += StreamItem.Incomplete(buffer)
-            buffer = ByteArray(0)
+            val expected = if (RaceFrame.looksLikeRace(buffer)) 4 + RaceFrame.length(buffer) else null
+            if (expected == null || buffer.size + chunk.size < expected) {
+                out += StreamItem.Incomplete(buffer)
+                buffer = ByteArray(0)
+            }
         }
         // Walk with an offset instead of copying the remainder after every item
         // (was O(n^2) copies for a chunk holding several frames); the leftover

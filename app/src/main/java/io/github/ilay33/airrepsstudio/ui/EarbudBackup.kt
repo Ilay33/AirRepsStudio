@@ -178,7 +178,36 @@ internal fun EarbudBackupSection(model: AppModel, buds: BudsState) {
 internal fun PostFlashRestoreBanner(model: AppModel, buds: BudsState) {
     val pending by model.postFlashRestorePending.collectAsStateWithLifecycle()
     val stored by model.storedEarbudBackup.collectAsStateWithLifecycle()
+    val profiles by model.profiles.collectAsStateWithLifecycle()
+    val connectedId by model.connectedProfileID.collectAsStateWithLifecycle()
     var showRestore by remember { mutableStateOf(false) }
+    // Name an update reset, in part or whole (Studio 2.5.3): offered again
+    // even when the Bluetooth name still matches the saved one.
+    val pendingName = profiles.firstOrNull { it.id == connectedId }?.pendingNameRestore
+    if (pendingName != null) {
+        StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.panel_name_restore_title),
+                    color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.panel_name_restore_body, pendingName),
+                    color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_name_restore_btn),
+                            { model.setBluetoothName(pendingName) {} },
+                            primary = true, enabled = buds.isReady, compact = true)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        ActionPill(stringResource(R.string.panel_name_restore_keep),
+                            { model.keepPendingName() }, primary = false, enabled = true, compact = true)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
     if (!pending || stored == null) return
     StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
         Column(Modifier.padding(16.dp)) {

@@ -1690,4 +1690,15 @@ Giá trị cũ được sao lưu vào tệp trước khi ghi và cả hai bên �
     <string name="panel_tester_go_back">Bạn đang dùng phiên bản thử nghiệm. Hãy quay lại phiên bản được đề xuất nếu có sự cố.</string>
     <string name="panel_help_huilian_recovery_title">Bản cập nhật Huilian bị dừng? Cách khôi phục</string>
     <string name="panel_help_huilian_recovery_body">Giữ cả hai tai nghe ở ngoài hộp - đừng cho vào lại và đừng đóng nắp. Kết nối lại và cài lại cùng một phiên bản, từ cùng một tệp. Nếu bản cập nhật dừng trước khi bắt đầu ghi, chưa có gì được cài và không có gì bị ghi dở dang.</string>
+    <string name="panel_home_mode_adaptive_body">Tự điều chỉnh theo tiếng ồn xung quanh.</string>
+    <string name="panel_home_mode_adaptive_fixed">Trên tai nghe này gần giống xuyên âm.</string>
+    <string name="panel_maker_no_update">Máy chủ của nhà sản xuất cũng không có bản cập nhật nào dành cho đúng tai nghe này. Bạn không thiếu gì cả: “Điều khiển” và “Âm thanh” vẫn hoạt động mà không cần cập nhật.</string>
+    <string name="panel_name_restore_title">Khôi phục tên của bạn?</string>
+    <string name="panel_name_restore_body">Bản cập nhật đã đặt lại một phần của tên, nên điện thoại có thể hiển thị tên khác. Khôi phục “%1$s” ở mọi nơi?</string>
+    <string name="panel_name_restore_btn">Khôi phục tên</string>
+    <string name="panel_name_restore_keep">Giữ tên này</string>
+    <string name="panel_tester_advisory_rough">Thử nghiệm: đến nay mới chỉ có năm cặp tai nghe thực tế, của bốn người dùng, chạy phiên bản này. Cả năm cặp đều hoạt động. Nhưng ba người gặp vấn đề ngay sau khi cập nhật: âm thanh hai bên bị lệch nhau, các chế độ nghe bị lẫn lộn, Studio không kết nối được hoặc popup iPhone không hiện. Đặt lại tai nghe đã giải quyết được vấn đề.</string>
+    <string name="panel_tester_ack_rough">Tôi hiểu rằng đây là phiên bản thử nghiệm, đến nay mới chỉ có năm cặp tai nghe thực tế chạy phiên bản này, và tôi có thể cần đặt lại tai nghe một hoặc hai lần sau khi cập nhật. Tôi muốn thử.</string>
+    <string name="panel_tester_advisory_one">Thử nghiệm: đến nay mới chỉ có một hoặc hai người dùng cho chúng tôi biết phiên bản này hoạt động ra sao trên tai nghe thực tế. Phần ghi chú cho biết họ đã phát hiện điều gì. Hãy giúp chúng tôi xác nhận.</string>
+    <string name="panel_tester_ack_one">Tôi hiểu rằng đây là phiên bản thử nghiệm và đến nay mới chỉ có một hoặc hai người dùng cho biết phiên bản này hoạt động ra sao trên tai nghe thực tế. Tôi muốn thử.</string>
 </resources>

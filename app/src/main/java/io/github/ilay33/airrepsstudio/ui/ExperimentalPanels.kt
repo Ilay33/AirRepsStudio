@@ -10,12 +10,10 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +33,7 @@ import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalConfirmation
 import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalFamily
 import io.github.ilay33.airrepsstudio.race.protocol.HRControls
 import io.github.ilay33.airrepsstudio.race.sound.GraphicEQ
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
 import io.github.ilay33.airrepsstudio.race.protocol.Huilian
 import io.github.ilay33.airrepsstudio.race.sound.OldLayoutSlots
 import io.github.ilay33.airrepsstudio.race.sound.PEQBand
@@ -142,8 +141,12 @@ private fun ExpChoiceRow(
 fun HuilianExperimentalPanel(model: AppModel, address: String) {
     val settings by model.huilianSettings.collectAsStateWithLifecycle()
     val s = settings ?: return
-    // Studio 2.1.4 naming (display only; identity/gates unchanged).
+    // Studio 2.1.4 / 2.5.3 naming (display only; identity/gates unchanged).
     s.displayModelName?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+    if (FirmwareCatalog.makerHasNothing(huilianProductMode = s.product)) {
+        Text(stringResource(R.string.panel_maker_no_update),
+            style = MaterialTheme.typography.bodySmall)
+    }
     ExperimentalGateUi(ExperimentalFamily.HUILIAN, s.identity) { confirmation, enabled, run ->
         fun write(spec: Huilian.WriteSpec) = run { model.writeHuilian(address, confirmation, spec) }
         ExpChoiceRow(stringResource(R.string.panel_exp_noise),
@@ -222,6 +225,12 @@ fun HuilianExperimentalPanel(model: AppModel, address: String) {
 fun HrExperimentalPanel(model: AppModel) {
     val settings by model.hrSettings.collectAsStateWithLifecycle()
     val s = settings ?: return
+    // Studio 2.5.3 naming (display only; no build follows from it).
+    s.displayModelName?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+    if (FirmwareCatalog.makerHasNothing(hrDeviceType = s.hrDeviceType)) {
+        Text(stringResource(R.string.panel_maker_no_update),
+            style = MaterialTheme.typography.bodySmall)
+    }
     ExperimentalGateUi(ExperimentalFamily.HR, s.identity) { confirmation, enabled, run ->
         fun write(vararg specs: HRControls.WriteSpec) = run { model.writeHR(confirmation, specs.toList()) }
         ExpChoiceRow(stringResource(R.string.panel_exp_noise),

@@ -206,6 +206,15 @@ data class BudsState(
      * sent after the drop still names the earbuds (Studio 2.5.2).
      */
     val lastKnownChip: ChipInfo? = null,
+    /**
+     * The name copies on the earbuds (Bluetooth / LE / Apple, both buds)
+     * disagree (Studio 2.5.3 nameMismatch): an update may have reset only
+     * the phone-visible one. Null = not read / inconclusive, never guessed.
+     * Kept apart from the reported Bluetooth name.
+     */
+    val nameMismatch: Boolean? = null,
+    /** Bluetooth name as read from the earbuds (NVKEY 0xF203), null when unread. */
+    val reportedBluetoothName: String? = null,
 ) {
     /** Borrowed TigerBuilder version number: no update offer or flash (see FirmwareCatalog). */
     val borrowsVersion: Boolean get() = FirmwareCatalog.borrowsVersion(fotaCompany)
@@ -909,7 +918,13 @@ class BudsSession(
             val name = ChipInfo.text(readNVKey(ChipInfo.NAME_KEY)) ?: throw BudsError.Rejected
             val firmware = runCatching { ChipInfo.text(readNVKey(ChipInfo.FIRMWARE_KEY)) }.getOrNull()
             val info = ChipInfo(name, firmware)
-            _state.update { it.copy(chip = info, chipUnknown = false, lastKnownChip = info) }
+            // Name copies (Studio 2.5.3): read-only, best effort. A copy
+            // that does not answer is inconclusive, only an observed
+            // disagreement counts. Never logged (the name is private).
+            val nameCopies = readNameCopies()
+            _state.update { it.copy(chip = info, chipUnknown = false, lastKnownChip = info,
+                nameMismatch = nameCopies?.let { copies -> copies.distinct().size > 1 },
+                reportedBluetoothName = nameCopies?.firstOrNull()) }
             append(LogEntry.Direction.INFO, "Chip ${info.name}, Firmware ${info.firmware ?: "?"}" +
                 if (info.isVerified) "" else " (not verified)")
         } catch (_: BudsError.Timeout) {
@@ -959,6 +974,26 @@ class BudsSession(
     }
 
     /** Sets a further setting and verifies it by reading back. Refused unless approved in [OutgoingGuard]. */
+    /**
+     * The name copies Studio compares (F203 Bluetooth first, then F202 LE,
+     * 3901 Apple) on this bud and, when reachable, the partner. Null when
+     * nothing answered; missing copies are left out, not guessed.
+     */
+    private suspend fun readNameCopies(): List<String>? {
+        fun decode(bytes: ByteArray): String? =
+            bytes.takeWhile { it.toInt() != 0 }.toByteArray()
+                .toString(Charsets.UTF_8).trim().takeIf { it.isNotEmpty() }
+        val partner = runCatching { partnerAddress() }.getOrNull()
+        val copies = mutableListOf<String>()
+        for (key in listOf(0xF203, 0xF202, 0x3901)) {
+            runCatching { decode(readNVKey(key)) }.getOrNull()?.let { copies += it }
+            if (partner != null) {
+                runCatching { decode(readNVKeyVia(key, partner)) }.getOrNull()?.let { copies += it }
+            }
+        }
+        return copies.takeIf { it.isNotEmpty() }
+    }
+
     /** Bluetooth name change like Studio: F203/F202/3901 on both buds, read-before-write + read-back. */
     suspend fun setBluetoothName(name: String) {
         checkWritable(); checkSlotsWritable()
@@ -2222,7 +2257,7 @@ class BudsSession(
         }
         val rofs = hash(InstalledFirmwareVerify.ROFS_ADDR, InstalledFirmwareVerify.ROFS_LENGTH)
         val cm4 = if (rofs != null) hash(InstalledFirmwareVerify.CM4_ADDR, cm4Length) else null
-        return InstalledFirmwareVerify.classify(project, cm4, rofs)
+        return InstalledFirmwareVerify.classify(project, cm4, rofs, _state.value.chip?.firmware)
     }
 
     /** Lab Firmware Dumper (site parity): read-only flash pages via 0x0403. */
@@ -2327,7 +2362,10 @@ class BudsSession(
         }
     }
 
-    suspend fun flashFirmware(data: ByteArray, onProgress: (FotaProgress) -> Unit): FotaPackageInfo {
+    suspend fun flashFirmware(
+        data: ByteArray, fileName: String? = null,
+        onProgress: (FotaProgress) -> Unit,
+    ): FotaPackageInfo {
         checkWritable()
         requireNotBorrowed()
         val s = _state.value
@@ -2370,7 +2408,7 @@ class BudsSession(
                 FotaFlash(channel, onProgress).flash(
                     data, chip.firmware,
                     level(battery?.left?.percent), level(battery?.right?.percent),
-                    company = s.fotaCompany,
+                    company = s.fotaCompany, fileName = fileName,
                 )
             }
         } finally {

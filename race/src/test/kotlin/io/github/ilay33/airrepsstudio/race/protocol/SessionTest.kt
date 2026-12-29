@@ -399,6 +399,7 @@ class OldLayoutSessionTest {
         val trial = s.prepareOldLayoutTrial()
         assertEquals(5, trial.group)
         assertTrue(trial.coef.contentEquals(bytesOf(0)) && trial.groupList.contentEquals(list))
+        buds.written.clear() // refresh name-copy reads relay; the trial itself must not
         s.oldLayoutTrialSave(trial, bands, -6.0)
         assertTrue(s.readNVKey(0xF27C).contentEquals(OldLayoutSlots.coefficientData(bands, -6.0)))
         assertEquals(0xF27C, PEQSlots.parseGroupList(s.readNVKey(0xF234))!!.last().first().key)

@@ -124,7 +124,27 @@ object HRControls {
         val gameMode: Boolean? = null, val popup: Boolean? = null,
         val keyLeft: Int? = null, val keyRight: Int? = null, val ancCycleMask: Int? = null,
         val pressLeft: Int? = null, val pressRight: Int? = null,
-    )
+        /** OTA board profile from VER= (e.g. A5G_BY_G25_M05_ST_001_20250701_L), null when unanswered. Last: positional callers keep their shape. */
+        val otaVersion: String? = null,
+        /** BullSuper chip code from CB= (e.g. 05E), null when unanswered. */
+        val chipCode: String? = null,
+    ) {
+        /** The first five VER= segments: the board profile builds are locked to. */
+        val hrDeviceType: String?
+            get() = otaVersion?.trim()?.uppercase()?.split('_')?.filter { it.isNotEmpty() }
+                ?.takeIf { it.size >= 5 }?.take(5)?.joinToString("_")
+
+        /**
+         * Display name only (Studio 2.5.3): A5G_BY_G25_M05_ST on an
+         * AB1562A* IC is the Pro 2 V5.3 HR (one owner). No build exists
+         * for this profile and none follows from the name; the iOS
+         * pairing verdict stays none.
+         */
+        val displayModelName: String?
+            get() = if (hrDeviceType == "A5G_BY_G25_M05_ST" &&
+                icForChipCode(chipCode)?.startsWith("AB1562A") == true
+            ) "AirPods Pro 2 V5.3 HR" else null
+    }
 
     fun parseSettings(chipName: String?, answer: Map<String, String>): Settings {
         fun int(key: String) = answer[key]?.trim()?.toIntOrNull()
@@ -141,6 +161,8 @@ object HRControls {
             inEar = bool("CD"), voiceWake = bool("CK"), gameMode = bool("CL"), popup = bool("CO"),
             keyLeft = ci?.getOrNull(0), keyRight = ci?.getOrNull(1), ancCycleMask = ci?.getOrNull(2),
             pressLeft = cj?.getOrNull(0), pressRight = cj?.getOrNull(1),
+            otaVersion = answer["VER"],
+            chipCode = answer["CB"]?.split(',')?.firstOrNull()?.trim()?.uppercase(),
         )
     }
 }

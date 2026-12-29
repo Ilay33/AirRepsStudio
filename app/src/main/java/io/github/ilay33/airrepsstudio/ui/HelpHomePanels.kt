@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.race.device.BatteryIndicators
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
 import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
 import io.github.ilay33.airrepsstudio.race.protocol.BudsState
 import io.github.ilay33.airrepsstudio.race.help.HelpCheck
@@ -77,6 +78,17 @@ internal fun HomeGlanceCard(buds: BudsState) {
                 } ?: stringResource(R.string.panel_home_listening_unknown),
                 color = StudioDesign.secondary, fontSize = 13.sp,
             )
+            // Studio 2.5.3: S505 Adaptive is a second Transparency and does
+            // not follow the noise; other boards keep the follows text.
+            if (buds.noiseControl == NoiseControl.ADAPTIVE) {
+                Text(
+                    stringResource(
+                        if (CloneModels.adaptiveIsFixed(buds.chip?.firmware))
+                            R.string.panel_home_mode_adaptive_fixed
+                        else R.string.panel_home_mode_adaptive_body),
+                    color = StudioDesign.secondary, fontSize = 13.sp,
+                )
+            }
         }
     }
 }

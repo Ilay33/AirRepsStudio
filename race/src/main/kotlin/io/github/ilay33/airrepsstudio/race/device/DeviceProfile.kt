@@ -40,6 +40,8 @@ data class DeviceProfile(
     val restoredName: String? = null,
     /** FOTA company from AE info `0x1C09` (e.g. `S505_cc ultra`, `Airoha_L`); borrowed-version gate. */
     val fotaCompany: String? = null,
+    /** The name was not the same everywhere on the earbuds when last seen (Studio 2.5.3 namesDiffer). */
+    val namesDiffer: Boolean = false,
 ) {
     /** Made from the data of an app version without profiles, not yet tied to earbuds. */
     val isUnclaimed: Boolean get() = linkIDs.isEmpty()
@@ -59,6 +61,7 @@ data class DeviceProfile(
         pendingNameRestore?.let { put("pendingNameRestore", JsonPrimitive(it)) }
         restoredName?.let { put("restoredName", JsonPrimitive(it)) }
         fotaCompany?.let { put("fotaCompany", JsonPrimitive(it)) }
+        if (namesDiffer) put("namesDiffer", JsonPrimitive(true))
     })
 
     companion object {
@@ -81,6 +84,7 @@ data class DeviceProfile(
                 pendingNameRestore = s("pendingNameRestore"),
                 restoredName = s("restoredName"),
                 fotaCompany = s("fotaCompany"),
+                namesDiffer = (o["namesDiffer"] as? JsonPrimitive)?.booleanOrNull ?: false,
             )
         }
 
@@ -140,40 +144,69 @@ sealed interface ProfileMatch {
 }
 
 /**
- * Name after an update (Studio 2.1.2): if putting the name back was cut
- * short, the pair is still recognised afterwards, and a name already put
- * back is never asked about again.
+ * Name after an update (Studio 2.1.2, half state 2.5.3): if putting the
+ * name back was cut short, the pair is still recognised afterwards, and a
+ * name already put back is never asked about again. An update can also
+ * reset only the phone-visible name and leave the Bluetooth name (S505,
+ * #65): the names then differ, and the saved name is offered again even
+ * though the reported name still matches it. A mismatch that already
+ * existed before ([DeviceProfile.namesDiffer]) is not an update reset,
+ * and a new name the owner chose (reaching even one bud) is never
+ * replaced by the old one.
  */
 object NameRestore {
     private val factory = setOf("airpods", "airpods pro", "airpods max", "airpods pro 2", "airpods pro 3")
     fun isFactoryName(name: String?): Boolean =
         name == null || name.trim().lowercase() in factory
 
-    /** Profile updated for a (re)connection reporting [current] name. */
-    fun onSeen(profile: DeviceProfile, current: String): DeviceProfile {
+    /**
+     * Profile updated for a (re)connection reporting [current] name.
+     * [nameMismatch] is whether the name copies on the earbuds disagree
+     * (null = not read, inconclusive); it is kept apart from [current].
+     */
+    fun onSeen(profile: DeviceProfile, current: String, nameMismatch: Boolean? = null): DeviceProfile {
         val pending = profile.pendingNameRestore
+        val saved = profile.bluetoothName
+        val customSaved = !saved.isNullOrBlank() && !isFactoryName(saved) &&
+            saved != profile.restoredName
         return when {
+            // Half state: Bluetooth name kept, another copy reset. Offer
+            // the saved name again - unless the names already differed
+            // before, which is not the update's doing.
+            pending == null && nameMismatch == true && !profile.namesDiffer &&
+                customSaved && (current == saved || isFactoryName(current)) ->
+                profile.copy(pendingNameRestore = saved, namesDiffer = true)
             // Restore reached the earbuds before completion was recorded:
-            // recognised, finished, no re-ask.
-            pending != null && current == pending ->
-                profile.copy(bluetoothName = current, pendingNameRestore = null, restoredName = current)
+            // recognised, finished, no re-ask. Only when every copy agrees.
+            pending != null && current == pending && nameMismatch != true ->
+                profile.copy(bluetoothName = current, pendingNameRestore = null,
+                    restoredName = current, namesDiffer = false)
             // Already put back once: never ask again.
-            profile.restoredName != null && current == profile.restoredName ->
-                profile.copy(bluetoothName = current, pendingNameRestore = null)
+            profile.restoredName != null && current == profile.restoredName &&
+                nameMismatch != true ->
+                profile.copy(bluetoothName = current, pendingNameRestore = null,
+                    namesDiffer = false)
             // Update reset the name: keep the old one pending, recognition
             // (link id) is untouched, do not overwrite with the factory name.
-            pending == null && isFactoryName(current) &&
-                !profile.bluetoothName.isNullOrBlank() && !isFactoryName(profile.bluetoothName) &&
-                profile.bluetoothName != profile.restoredName ->
-                profile.copy(pendingNameRestore = profile.bluetoothName)
-            pending != null -> profile // still waiting to restore; keep pending
-            else -> profile.copy(bluetoothName = current)
+            pending == null && isFactoryName(current) && customSaved ->
+                profile.copy(pendingNameRestore = saved,
+                    namesDiffer = nameMismatch ?: profile.namesDiffer)
+            // A new name the owner chose, even if it reached only one bud
+            // (the copies differ): theirs, never replaced by the old one.
+            pending != null && current != pending && !isFactoryName(current) ->
+                profile.copy(bluetoothName = current, pendingNameRestore = null,
+                    namesDiffer = nameMismatch ?: profile.namesDiffer)
+            pending != null -> profile.copy(
+                namesDiffer = nameMismatch ?: profile.namesDiffer)
+            else -> profile.copy(bluetoothName = current,
+                namesDiffer = nameMismatch ?: profile.namesDiffer)
         }
     }
 
     /** Owner put [name] back (or renamed): finished, never re-ask. */
     fun finished(profile: DeviceProfile, name: String): DeviceProfile =
-        profile.copy(bluetoothName = name, pendingNameRestore = null, restoredName = name)
+        profile.copy(bluetoothName = name, pendingNameRestore = null,
+            restoredName = name, namesDiffer = false)
 
     /** Owner kept the new name: stop offering the old one. */
     fun kept(profile: DeviceProfile, current: String): DeviceProfile =

@@ -58,19 +58,22 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.4.1 - synced with AirReps Studio 2.5.2.**
+            **Version 2.4.2 - synced with AirReps Studio 2.5.3.**
 
             ### New
 
-            - **Hey Siri** - restoring settings after an update now writes Hey Siri last, the switch warns the earbuds may reconnect, and a drop right after switching says so instead of looking like a lost connection. Not yet tried on real earbuds.
-            - **ULTRA notes** - v1.8.0 and v1.9.0 notes now say iPhone dictation can stop after about 12 seconds, so dictate in short pieces or use the case and iPhone mic for longer.
-            - **Reports** - a problem report after a lost connection now names the earbuds that were connected.
-            - **Describe your sound** - rewording replays the candidate with a Keep undo.
+            - **Your name back** - if an update resets only part of the name and a phone shows another one, the app offers your saved name again. A new name that reached only one earbud is not replaced by the old one. Not yet tried on real earbuds.
+            - **Right names** - the exact Huilian H3sProMax. + type 03 + 377H3 combination shows as Pro 2 V5.4 Huilian, and HR A5G_BY_G25_M05_ST on AB1562A shows as Pro 2 V5.3 HR. Display only: no builds follow from the name. When the maker's server has no update for exactly these earbuds either, the app says so.
+            - **Buttons morph** - buttons now morph with expressive motion.
 
             ### Fixed
 
-            - **EQ** - an untouched new EQ disappears when leaving the editor.
-            - **Transparency** - the level is stored and re-set after connecting and after returning to transparency mode.
+            - **Verify** - ULTRA v1.8.0 is no longer treated as a tester build when verifying.
+            - **Tests** - unused tests removed.
+            - **Adaptive** - on the S505 the text now says Adaptive is much like Transparency and does not follow the noise around; other boards keep the follows-the-noise text.
+            - **ULTRA notes** - v1.8.0 and v1.9.0 notes now say Siri stops listening like dictation after about 12 seconds: the next try fails, the one after works again.
+            - **Tester notes** - S505 longer chimes confirmed by one owner, iCloud tester now five real pairs from four owners, and the way back is the Chimes + Name pack; advisories updated to match.
+            - **Lab sheet** - the Audition & Driver Lab sheet now covers the full screen, so the previous page no longer shows at the top.
 
             Built by Ilay33.
 

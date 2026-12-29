@@ -1687,4 +1687,15 @@
     <string name="panel_tester_go_back">你正在使用测试版。如果出现问题，请回到推荐版本。</string>
     <string name="panel_help_huilian_recovery_title">Huilian 更新中断了？如何恢复</string>
     <string name="panel_help_huilian_recovery_body">让两只耳机都留在充电盒外 - 不要放回去，也不要合上盒盖。重新连接，再次安装同一个版本、同一个文件。如果更新在开始写入之前就停止了，则什么都没有安装，也没有写到一半的内容。</string>
+    <string name="panel_home_mode_adaptive_body">随周围噪声自动调整。</string>
+    <string name="panel_home_mode_adaptive_fixed">在这副耳机上，与通透模式很接近。</string>
+    <string name="panel_maker_no_update">厂商服务器上也没有专为这款耳机提供的更新。你不会因此缺少什么：“控制”和“声音”无需更新即可使用。</string>
+    <string name="panel_name_restore_title">恢复你的名称？</string>
+    <string name="panel_name_restore_body">更新重置了名称的一部分，手机可能会显示另一个名称。要把“%1$s”恢复到所有位置吗？</string>
+    <string name="panel_name_restore_btn">恢复名称</string>
+    <string name="panel_name_restore_keep">保留此名称</string>
+    <string name="panel_tester_advisory_rough">实验版：目前只有五副真实耳机（来自四位用户）在运行此版本，全部可以正常使用。但其中三位用户在刚更新后遇到了问题：两只耳机播放不同步、降噪模式混乱、Studio 无法连接，或 iPhone 没有弹窗。重置后恢复正常。</string>
+    <string name="panel_tester_ack_rough">我了解这是实验版，目前只有五副真实耳机在运行它，更新后我的耳机可能需要重置一两次。我愿意测试它。</string>
+    <string name="panel_tester_advisory_one">实验版：目前只有一两位用户反馈过它在真实耳机上的情况。说明中写了他们的发现。欢迎帮忙确认。</string>
+    <string name="panel_tester_ack_one">我了解这是实验版，目前只有一两位用户反馈过它在真实耳机上的情况。我愿意测试它。</string>
 </resources>

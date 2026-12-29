@@ -183,6 +183,14 @@ object CloneModels {
     fun firmwareProject(firmware: String?): Int? =
         firmware?.let { dottedVersion.find(it) }?.groupValues?.get(3)?.toIntOrNull()
 
+    /**
+     * Studio 2.5.3: on the Pro 2 V5.2 TB (S505) Adaptive is a second
+     * Transparency with a fixed filter - nothing in its firmware follows
+     * the noise around. The other board of that model (130.6.52.128, S52)
+     * and the S705 keep the follows-the-noise text.
+     */
+    fun adaptiveIsFixed(firmware: String?): Boolean = firmwareProject(firmware) == 505
+
     /** The report entry for the user's choice (an id from the table or [UNKNOWN]), same keys as RaceKit's `ModelReport`. */
     fun report(id: String): JsonObject = buildJsonObject {
         val m = model(id)

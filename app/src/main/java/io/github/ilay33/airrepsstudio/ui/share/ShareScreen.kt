@@ -1,7 +1,9 @@
 package io.github.ilay33.airrepsstudio.ui.share
 
+import io.github.ilay33.airrepsstudio.ui.TextButton
+import io.github.ilay33.airrepsstudio.ui.FilledTonalIconButton
+
 import io.github.ilay33.airrepsstudio.ui.ModelQuestion
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.GridView
 import android.content.ClipData
 import android.content.Context
@@ -54,7 +56,6 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text

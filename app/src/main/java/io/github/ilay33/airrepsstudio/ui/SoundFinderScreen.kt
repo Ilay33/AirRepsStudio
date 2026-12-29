@@ -1,6 +1,8 @@
 package io.github.ilay33.airrepsstudio.ui
 
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.activity.compose.BackHandler
@@ -40,7 +42,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,13 +50,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBar
@@ -513,15 +512,34 @@ private fun Result(model: AppModel, finder: SoundFinderRunner, onSave: () -> Uni
         }
     }
     if (!finder.isFlat) FoundChoices(finder.search.tone)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+    val comparePresses = remember { List(2) { MutableInteractionSource() } }
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+        modifier = Modifier.fillMaxWidth(),
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         listOf(false to R.string.sound_finder_yours, true to R.string.sound_finder_factory).forEachIndexed { i, (factory, label) ->
-            FilledTonalToggleButton(
-                checked = finder.comparing == factory,
-                onCheckedChange = { finder.compare(factory) },
-                shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier.weight(1f),
-            ) { Text(stringResource(label)) }
+            customItem(
+                buttonGroupContent = {
+                    FilledTonalToggleButton(
+                        checked = finder.comparing == factory,
+                        onCheckedChange = { finder.compare(factory) },
+                        shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.weight(1f).animateWidth(comparePresses[i]),
+                        interactionSource = comparePresses[i],
+                    ) { Text(stringResource(label)) }
+                },
+                menuContent = {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        onClick = { finder.compare(factory) },
+                        interactionSource = comparePresses[i],
+                    )
+                },
+            )
         }
     }
     when (finder.verdict) {

@@ -816,7 +816,7 @@
     <string name="extra_in_ear_left">Trageerkennung Empfindlichkeit links</string>
     <string name="extra_in_ear_right">Trageerkennung Empfindlichkeit rechts</string>
     <string name="extra_hey_siri">Hey Siri</string>
-    <string name="panel_hey_siri_warning">Die Ohrhörer hören auf Hey Siri. Nach dem Umschalten kann die Verbindung für ein paar Sekunden abreißen.</string>
+    <string name="panel_hey_siri_warning">Die Kopfhörer hören auf „Hey Siri“. Nach dem Umschalten kann die Verbindung kurz abreißen.</string>
     <string name="panel_hey_siri_reconnecting_title">Die Ohrhörer verbinden sich neu</string>
     <string name="panel_hey_siri_reconnecting_body">Das Umschalten von Hey Siri macht das. Die Änderung ist gespeichert, und Studio verbindet sich von selbst wieder.</string>
     <string name="extra_popup">Verbindungs-Pop-up</string>
@@ -1689,4 +1689,15 @@ Der alte Wert wird vor dem Schreiben in eine Datei gesichert und beide Ohrhörer
     <string name="panel_tester_go_back">Du nutzt eine Testversion. Geh zur empfohlenen Version zurück, wenn etwas nicht funktioniert.</string>
     <string name="panel_help_huilian_recovery_title">Huilian-Update gestoppt? So geht die Wiederherstellung</string>
     <string name="panel_help_huilian_recovery_body">Lassen Sie beide Ohrhörer außerhalb des Etuis - legen Sie sie nicht zurück und schließen Sie den Deckel nicht. Verbinden Sie sich erneut und installieren Sie dieselbe Version aus derselben Datei noch einmal. Wenn das Update gestoppt hat, bevor das Schreiben begann, wurde nichts installiert und nichts ist halb geschrieben.</string>
+    <string name="panel_home_mode_adaptive_body">Passt sich an die Geräusche um dich rum an.</string>
+    <string name="panel_home_mode_adaptive_fixed">Klingt bei diesen Kopfhörern fast wie Transparenz.</string>
+    <string name="panel_maker_no_update">Auch der Server vom Hersteller hat kein Update für genau diese Kopfhörer. Es fehlt nichts: Bedienung und Klang gehen auch ohne.</string>
+    <string name="panel_name_restore_title">Deinen Namen wiederherstellen?</string>
+    <string name="panel_name_restore_body">Das Update hat einen Teil des Namens zurückgesetzt, ein Handy zeigt vielleicht einen anderen. „%1$s“ überall wiederherstellen?</string>
+    <string name="panel_name_restore_btn">Namen wiederherstellen</string>
+    <string name="panel_name_restore_keep">Diesen Namen behalten</string>
+    <string name="panel_tester_advisory_rough">Experimentell: Bisher läuft diese Version nur auf fünf echten Paaren von vier Besitzern. Bei allen funktioniert sie. Drei hatten aber direkt nach dem Update Probleme: Die Kopfhörer liefen nicht synchron, die Geräuschmodi waren vertauscht, Studio kam nicht ran oder das iPhone zeigte kein Pop-up. Zurücksetzen hat’s behoben.</string>
+    <string name="panel_tester_ack_rough">Mir ist klar, dass das eine experimentelle Version ist, die bisher nur auf fünf echten Paaren läuft, und dass ich meine Kopfhörer nach dem Update vielleicht ein- oder zweimal zurücksetzen muss. Ich will sie testen.</string>
+    <string name="panel_tester_advisory_one">Experimentell: Bisher haben uns nur ein oder zwei Besitzer erzählt, wie sie auf echten Kopfhörern läuft. In den Hinweisen steht, was sie gemerkt haben. Hilf uns, das zu bestätigen.</string>
+    <string name="panel_tester_ack_one">Mir ist klar, dass das eine experimentelle Version ist und bisher nur ein oder zwei Besitzer erzählt haben, wie sie auf echten Kopfhörern läuft. Ich will sie testen.</string>
 </resources>

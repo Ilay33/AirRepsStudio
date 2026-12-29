@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,12 +44,12 @@ import androidx.compose.material.icons.rounded.NoiseAware
 import androidx.compose.material.icons.rounded.NoiseControlOff
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -231,7 +233,7 @@ private fun StatusCard(model: AppModel, c: Connection, buds: BudsState, onReques
                         Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     } else {
                         ProfileMenu(model) { open ->
-                            androidx.compose.material3.TextButton(onClick = open, contentPadding = PaddingValues(0.dp)) {
+                            TextButton(onClick = open, contentPadding = PaddingValues(0.dp)) {
                                 Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
                                     color = MaterialTheme.colorScheme.onSurface)
                                 Icon(Icons.Rounded.UnfoldMore, null, Modifier.size(18.dp),
@@ -410,30 +412,47 @@ private fun NoiseSection(model: AppModel, buds: BudsState) {
 
     Section(stringResource(R.string.section_noise)) {
         Column(Modifier.padding(vertical = 12.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            val all = model.noiseModes()
+            val noisePresses = remember(all.size) { List(all.size) { MutableInteractionSource() } }
+            ButtonGroup(
+                overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                expandedRatio = 1f,
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val all = model.noiseModes()
                 all.forEachIndexed { i, mode ->
-                    ToggleButton(
-                        checked = current == mode,
-                        onCheckedChange = { model.setNoise(mode) },
-                        enabled = enabled,
-                        shapes = when (i) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            all.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    customItem(
+                        buttonGroupContent = {
+                            ToggleButton(
+                                checked = current == mode,
+                                onCheckedChange = { model.setNoise(mode) },
+                                enabled = enabled,
+                                shapes = when (i) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    all.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                colors = ToggleButtonDefaults.colors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                                modifier = Modifier.weight(1f).animateWidth(noisePresses[i]).height(56.dp),
+                                contentPadding = PaddingValues(0.dp),
+                                interactionSource = noisePresses[i],
+                            ) {
+                                Icon(mode.icon(), contentDescription = stringResource(mode.title()))
+                            }
                         },
-                        colors = ToggleButtonDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        Icon(mode.icon(), contentDescription = stringResource(mode.title()))
-                    }
+                        menuContent = {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(mode.title())) },
+                                onClick = { model.setNoise(mode) },
+                                enabled = enabled,
+                                interactionSource = noisePresses[i],
+                            )
+                        },
+                    )
                 }
             }
             Text(
@@ -451,22 +470,39 @@ private fun NoiseSection(model: AppModel, buds: BudsState) {
                     }
                     val filter = model.shownValue(BudsOption.ANC_FILTER, buds, pendingOption)?.let(ANCFilter::of)
                     val canFilter = model.optionWritable(BudsOption.ANC_FILTER, buds)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    val filterPresses = remember { List(ANCFilter.entries.size) { MutableInteractionSource() } }
+                    ButtonGroup(
+                        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        expandedRatio = 1f,
                         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ANCFilter.entries.forEachIndexed { i, f ->
-                            FilledTonalToggleButton(
-                                checked = filter == f,
-                                onCheckedChange = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); model.setOption(BudsOption.ANC_FILTER, f.raw) },
-                                enabled = canFilter,
-                                shapes = when (i) {
-                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    ANCFilter.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            customItem(
+                                buttonGroupContent = {
+                                    FilledTonalToggleButton(
+                                        checked = filter == f,
+                                        onCheckedChange = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); model.setOption(BudsOption.ANC_FILTER, f.raw) },
+                                        enabled = canFilter,
+                                        shapes = when (i) {
+                                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                            ANCFilter.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                        },
+                                        modifier = Modifier.weight(1f).animateWidth(filterPresses[i]),
+                                        interactionSource = filterPresses[i],
+                                    ) { Text(stringResource(f.title()), maxLines = 1) }
                                 },
-                                modifier = Modifier.weight(1f),
-                            ) { Text(stringResource(f.title()), maxLines = 1) }
+                                menuContent = {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(f.title())) },
+                                        onClick = { model.setOption(BudsOption.ANC_FILTER, f.raw) },
+                                        enabled = canFilter,
+                                        interactionSource = filterPresses[i],
+                                    )
+                                },
+                            )
                         }
                     }
                 }

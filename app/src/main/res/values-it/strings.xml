@@ -1690,4 +1690,15 @@ Il vecchio valore viene salvato in un file prima della scrittura ed entrambi gli
     <string name="panel_tester_go_back">Stai usando una versione di prova. Torna alla versione consigliata se qualcosa non va.</string>
     <string name="panel_help_huilian_recovery_title">Aggiornamento Huilian interrotto? Come recuperarlo</string>
     <string name="panel_help_huilian_recovery_body">Tieni entrambi gli auricolari fuori dalla custodia: non rimetterli dentro e non chiudere il coperchio. Ricollegati e installa di nuovo la stessa versione, dallo stesso file. Se l\'aggiornamento si è interrotto prima dell\'inizio della scrittura, non è stato installato nulla e nulla è rimasto scritto a metà.</string>
+    <string name="panel_home_mode_adaptive_body">Si adatta al rumore intorno a te.</string>
+    <string name="panel_home_mode_adaptive_fixed">Su questi auricolari è molto simile alla trasparenza.</string>
+    <string name="panel_maker_no_update">Nemmeno il server del produttore ha un aggiornamento proprio per questi auricolari. Non ti manca nulla: “Comandi” e “Suono” funzionano anche senza.</string>
+    <string name="panel_name_restore_title">Ripristinare il tuo nome?</string>
+    <string name="panel_name_restore_body">L’aggiornamento ha reimpostato parte del nome, quindi un telefono potrebbe mostrarne un altro. Ripristinare “%1$s” ovunque?</string>
+    <string name="panel_name_restore_btn">Ripristina nome</string>
+    <string name="panel_name_restore_keep">Mantieni questo nome</string>
+    <string name="panel_tester_advisory_rough">Sperimentale: finora solo cinque paia reali, di quattro persone, usano questa versione. Funziona su tutte. Tre persone però hanno avuto problemi subito dopo l’aggiornamento: gli auricolari non suonavano in sincronia, le modalità di ascolto erano scambiate tra loro, Studio non riusciva a connettersi o l’iPhone non mostrava il popup. Dopo aver reimpostato gli auricolari il problema è sparito.</string>
+    <string name="panel_tester_ack_rough">Ho capito che questa è una versione sperimentale, che finora solo cinque paia reali la usano e che dopo l’aggiornamento potrei dover reimpostare i miei auricolari una o due volte. Voglio provarla.</string>
+    <string name="panel_tester_advisory_one">Sperimentale: finora solo una o due persone ci hanno detto come funziona su auricolari reali. Le note riportano cosa hanno notato. Aiutaci a confermarlo.</string>
+    <string name="panel_tester_ack_one">Ho capito che questa è una versione sperimentale e che finora solo una o due persone hanno detto come funziona su auricolari reali. Voglio provarla.</string>
 </resources>

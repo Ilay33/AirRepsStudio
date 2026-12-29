@@ -6,6 +6,7 @@ import io.github.ilay33.airrepsstudio.race.device.DeviceProfile
 import io.github.ilay33.airrepsstudio.race.device.EarbudSettingsBackup
 import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 import io.github.ilay33.airrepsstudio.race.device.IdentityCheck
+import io.github.ilay33.airrepsstudio.race.device.NameRestore
 import io.github.ilay33.airrepsstudio.race.device.UnknownDevice
 import io.github.ilay33.airrepsstudio.race.protocol.Bes
 import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
@@ -44,7 +45,8 @@ class StudioSyncTest {
         assertTrue(FirmwareCatalog.isTester("V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin"))
         assertFalse(FirmwareCatalog.isTester("S62_V31.6.62.15_ultra_chimes_TEST1_L_fota.bin"))
         assertTrue(FirmwareCatalog.maxWarning("H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin")!!.contains("can't be recovered"))
-        assertTrue("V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin" in FirmwareCatalog.packages)
+        // Superseded: not in the offered packages any more, gate kept.
+        assertFalse("V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin" in FirmwareCatalog.packages)
     }
     @Test fun v119_appleModeGate() {
         assertTrue(IdentityCheck.repairFirmwareOk("S705", "V310.1.705.59.ULTRA.v1.7T1"))
@@ -141,6 +143,12 @@ class StudioSyncTest {
 
     @Test fun v122_h23RelaxedButGated() {
         val f = "H23_V152.6.23.50_ios27_tester_fota.bin"
+        // Studio v2.5.2 does not offer it: not in packages, filtered
+        // out of a live catalog too, note gone; gates below stay.
+        assertFalse(f in FirmwareCatalog.packages)
+        assertTrue(FirmwareCatalog.isSuperseded(f))
+        assertTrue(FirmwareCatalog.visiblePackages(listOf(f)).isEmpty())
+        assertNull(FirmwareNotes.note(f))
         assertTrue(FirmwareCatalog.isTester(f))
         assertTrue(FirmwareCatalog.testerAllowed(f, "152.6.23.41"))
         assertTrue(FirmwareCatalog.testerAllowed(f, "152.6.23.50"))
@@ -167,10 +175,21 @@ class StudioSyncTest {
             "3b297d965569c9bb6493f8a1c15c6b7c1ee713a68666dba9ee018ed8b55b99cf",
             "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a")
         assertEquals("tester-build", r5.status)
-        val r6 = InstalledFirmwareVerify.classify("S705",
-            "c9801508ddc48f5cdd655a791b33f0e35ae946cf6db4baad76c23c18e27d4b22",
-            "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a")
-        assertEquals("tester-build", r6.status)
+        // Finished v1.8.0 is the same code as Test 5: the reported
+        // version string decides, finished first when unreported.
+        val cm4 = "c9801508ddc48f5cdd655a791b33f0e35ae946cf6db4baad76c23c18e27d4b22"
+        val rofs = "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"
+        val fin = InstalledFirmwareVerify.classify("S705", cm4, rofs,
+            "V310.1.705.59.ULTRA.v1.8.0")
+        assertEquals("latest", fin.status)
+        assertTrue(fin.detail.contains("ULTRA.v1.8.0"))
+        assertFalse(fin.detail.contains("tester"))
+        val t5 = InstalledFirmwareVerify.classify("S705", cm4, rofs,
+            "V310.1.705.59.ULTRA.v1.8T5")
+        assertEquals("tester-build", t5.status)
+        assertTrue(t5.detail.contains("v1.8T5"))
+        assertEquals("latest",
+            InstalledFirmwareVerify.classify("S705", cm4, rofs).status)
     }
 
     @Test fun v122_logOnlyStatusEventsAreSafe() {
@@ -250,8 +269,8 @@ class StudioSyncTest {
         assertTrue(FirmwareNotes.note(s705t6)!!.contains("one real pair"))
         assertTrue(FirmwareNotes.note(s865t7)!!.contains("Test 7"))
         assertTrue(FirmwareNotes.note(s865t7)!!.contains("Never run on real earbuds"))
-        assertTrue(FirmwareNotes.note("V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin")!!
-            .contains("superseded by Test 5"))
+        // Superseded Test 4 note is unreachable and removed.
+        assertNull(FirmwareNotes.note("V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin"))
     }
 
     @Test fun v200_installedTesterV18() {
@@ -342,7 +361,7 @@ class StudioSyncTest {
         assertEquals(null, FirmwareCatalog.testerHeaderShas[
             "7feae4f88efdd067e04b289b82a9dafe1d0606ccd742e652ee48310cf1fca7aa"])
         for (f in listOf(t8, t10)) {
-            assertTrue(f, f in FirmwareCatalog.packages)
+            assertFalse(f, f in FirmwareCatalog.packages)
             // Studio v2.3.1: Test 8 superseded by v1.9.0 Test 1; v2.4.5:
             // Test 10 superseded by Test 12. Neither listed, both gated.
             assertFalse(f, f in visible)
@@ -464,15 +483,10 @@ class StudioSyncTest {
             .contains("Previous"))
         assertTrue(FirmwareNotes.note("V310.1.865.10_ultra_v1.7.0_fota.bin")!!
             .contains("Recommended ULTRA v1.7.0 Pro 3"))
-        assertTrue(FirmwareNotes.note(t8)!!.contains("nod correction"))
-        assertTrue(FirmwareNotes.note(t8)!!.contains("first real pair"))
-        assertTrue(FirmwareNotes.note(t10)!!.contains("diagnostic only"))
-        assertTrue(FirmwareNotes.note(t10)!!.contains("only if asked"))
-        assertTrue(FirmwareNotes.note(t9s705)!!.contains("Withdrawn"))
-        assertTrue(FirmwareNotes.note(t9s865)!!.contains("Withdrawn"))
-        assertTrue(FirmwareNotes.note(
-            "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin")!!
-            .contains("superseded by the v1.8.0 final"))
+        // Superseded/withdrawn notes are unreachable and removed.
+        for (f in listOf(t8, t10, t9s705, t9s865,
+            "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin"))
+            assertNull(f, FirmwareNotes.note(f))
         for (f in listOf(s52l, s52r)) {
             assertTrue(f, FirmwareNotes.note(f)!!.lowercase().contains("guide-only"))
             assertTrue(f, FirmwareNotes.note(f)!!.contains("AB1562F"))
@@ -497,12 +511,11 @@ class StudioSyncTest {
         val pending = InstalledFirmwareVerify.PENDING_STUDIO_2_1_1
         fun entry(project: String, version: String) =
             pending.first { it.project == project && it.version == version }
-        assertEquals("latest",
-            entry("S705", "V310.1.705.59.ULTRA.v1.8.0").channel)
-        assertEquals("7feae4f88efdd067e04b289b82a9dafe1d0606ccd742e652ee48310cf1fca7aa",
-            entry("S705", "V310.1.705.59.ULTRA.v1.8.0").headerSha)
-        assertEquals("04fc31377738504d032fe9cd23b4ea1c5cf8b62463665579ded4454118eb5881",
-            entry("S705", "V310.1.705.59.ULTRA.v1.8.0").fileSha)
+        // Finished v1.8.0 left pending: its partition hashes are the
+        // Test 5 ones, verified on real earbuds.
+        assertTrue(pending.none { it.version.endsWith("ULTRA.v1.8.0") })
+        assertEquals("latest", InstalledFirmwareVerify.ENTRIES
+            .first { it.version.endsWith("ULTRA.v1.8.0") }.channel)
         assertEquals("488f2477f6175d64d696dbf45250aebd38273e355631f2f0ea3b90c5717801a7",
             entry("S705", "V310.1.705.59.ULTRA.v1.8T8").headerSha)
         assertEquals("a41cd777bedb5b02f9ec87e61f17059ef660dd558c63026fbf07f0ab6dce76fb",
@@ -518,7 +531,7 @@ class StudioSyncTest {
         // No invented CM4/ROFS hashes: pending builds are not classify
         // entries, and S52 stays unsupported there.
         assertTrue(InstalledFirmwareVerify.ENTRIES.none {
-            it.version.endsWith("v1.8.0") || it.version.endsWith("v1.8T8") ||
+            it.version.endsWith("v1.8T8") ||
                 it.version.endsWith("v1.8T9") || it.version.endsWith("v1.8T10") ||
                 it.project == "S52"
         })
@@ -639,7 +652,7 @@ class StudioSyncTest {
 
     @Test fun v230_v19Test1TesterCatalog() {
         val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
-        assertTrue(t1v19 in FirmwareCatalog.packages)
+        assertFalse(t1v19 in FirmwareCatalog.packages)
         // Studio v2.4.1+: finished v1.9.0 supersedes Test 1 (see v245).
         assertFalse(t1v19 in visible)
         assertTrue(FirmwareCatalog.isTester(t1v19))
@@ -648,8 +661,7 @@ class StudioSyncTest {
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerFromVersions[t1v19])
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
             "99d20bd4a277c9b6bdfc401fee69d8c0fec886afd7dc79af91b0847ed8fa85ef"])
-        assertEquals("596a28e67104ad74466bad5beff8eef00c402fe9c5e7829c8f6c414b0050344f",
-            FirmwareCatalog.packageFileShas[t1v19])
+        assertNull(FirmwareCatalog.packageFileShas[t1v19])
         assertTrue(FirmwareCatalog.testerAllowed(t1v19, "V310.1.705.59.ULTRA.v1.8.0"))
         assertFalse(FirmwareCatalog.testerAllowed(t1v19, "V310.1.865.10.ULTRA.v1.7.0"))
         // v1.8.0 stays recommended; Studio v2.3.1: Test 8 is superseded
@@ -659,14 +671,10 @@ class StudioSyncTest {
         assertFalse(t8 in visible)
         assertTrue(FirmwareCatalog.isSuperseded(t8))
         assertTrue(FirmwareCatalog.isTester(t8))
-        val n = FirmwareNotes.note(t1v19)!!
-        assertTrue(n.contains("Save in the earbuds"))
-        assertTrue(n.contains("Now works on its first real pair"))
-        assertTrue(n.contains("Still a test build"))
-        assertTrue(n.contains("off until you set it"))
-        assertTrue(n.contains("go back to v1.8.0"))
-        assertTrue(FirmwareNotes.note(t8)!!.contains("walking and running"))
-        assertTrue(FirmwareNotes.note(t8)!!.contains("forgot the correction in the case"))
+        // Superseded Test 1 / Test 8 notes removed; finished v1.9.0
+        // note (v245) carries the nod-save guidance now.
+        assertNull(FirmwareNotes.note(t1v19))
+        assertNull(FirmwareNotes.note(t8))
     }
 
     @Test fun v230_nodSaveGatesAndReport() {
@@ -722,9 +730,8 @@ class StudioSyncTest {
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerFromVersions[t8])
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
             "488f2477f6175d64d696dbf45250aebd38273e355631f2f0ea3b90c5717801a7"])
-        assertTrue(FirmwareNotes.note(t1v19)!!.contains("takes the place of Test 8"))
-        assertTrue(FirmwareNotes.note(t1v19)!!.contains("nods and shakes count"))
-        assertTrue(FirmwareNotes.note(t8)!!.contains("no longer listed"))
+        assertNull(FirmwareNotes.note(t1v19))
+        assertNull(FirmwareNotes.note(t8))
     }
 
     @Test fun v231_serialMakerLengthPad() {
@@ -843,8 +850,8 @@ class StudioSyncTest {
         assertTrue(n19.contains("second pair"))
         assertTrue(n19.contains("v1.8.0 stays recommended"))
         assertTrue(n19.contains("12 seconds"))
-        assertTrue(FirmwareNotes.note(t1v19)!!.contains("12 seconds"))
-        assertTrue(FirmwareNotes.note(t2v19)!!.contains("12 seconds"))
+        assertNull(FirmwareNotes.note(t1v19))
+        assertNull(FirmwareNotes.note(t2v19))
         val n12 = FirmwareNotes.note(t12)!!
         assertTrue(n12.contains("one real pair with an iPhone and a Windows PC"))
         assertTrue(n12.contains("Nobody has tried it with a Mac yet"))
@@ -867,8 +874,7 @@ class StudioSyncTest {
 
     @Test fun v245_supersededAndPulledStayGatedNotListed() {
         val visible = FirmwareCatalog.visiblePackages(FirmwareCatalog.packages)
-        // Test 1 / Test 10 stay in packages but hidden; Test 11 and
-        // pulled Test 2 are never in packages at all. A live catalog
+        // None of them is in packages any more. A live catalog
         // naming any of them is filtered the same way.
         val live = FirmwareCatalog.visiblePackages(
             listOf(t1v19, t10, t11, t2v19, v19, t12))
@@ -880,20 +886,17 @@ class StudioSyncTest {
             assertEquals(f, listOf("310.1.705.59"),
                 FirmwareCatalog.testerFromVersions[f])
         }
-        assertFalse(t11 in FirmwareCatalog.packages)
-        assertFalse(t2v19 in FirmwareCatalog.packages)
+        for (f in listOf(t1v19, t10, t11, t2v19))
+            assertFalse(f, f in FirmwareCatalog.packages)
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
             "0c866fdc7e314d60280e48bd059c165b6b854e66015dcd19805f24d33eb66d11"])
         assertEquals(listOf("310.1.705.59"), FirmwareCatalog.testerHeaderShas[
             "e1800e0cf00d6f91c6944d74f443713097f79142df9d5c1f7907780106d33c90"])
-        assertEquals("a110f0246088fe882d66a9cbc9ec9ee5d3dda2c04ab3b47d80a16d52d5633287",
-            FirmwareCatalog.packageFileShas[t11])
-        assertEquals("6a228acf7449cdeba48e60a3e5831ce6dbe84b7044766c0ce445ee1904dc1722",
-            FirmwareCatalog.packageFileShas[t2v19])
-        assertTrue(FirmwareNotes.note(t11)!!.contains("superseded by Test 12"))
-        assertTrue(FirmwareNotes.note(t2v19)!!.contains("Pulled"))
-        assertTrue(FirmwareNotes.note(t2v19)!!.contains("never listed"))
-        assertTrue(FirmwareNotes.note(t10)!!.contains("superseded by Test 12"))
+        assertNull(FirmwareCatalog.packageFileShas[t11])
+        assertNull(FirmwareCatalog.packageFileShas[t2v19])
+        assertNull(FirmwareNotes.note(t11))
+        assertNull(FirmwareNotes.note(t2v19))
+        assertNull(FirmwareNotes.note(t10))
         // Parallel tester lists stay aligned.
         assertEquals(FirmwareCatalog.testerFromVersions.size,
             FirmwareCatalog.testerHeaderShas.size)
@@ -1067,6 +1070,53 @@ class StudioSyncTest {
         assertFalse(FirmwareCatalog.isTesterFirmware(null))
     }
 
+    // Unused tests cleanup: superseded/pulled/withheld/not-offered
+    // builds are out of the offered packages and notes, still-offered
+    // tester builds stay, and every tester/withheld gate stays.
+    @Test fun unusedTestsNotListedButStillGated() {
+        val hidden = FirmwareCatalog.supersededFiles + FirmwareCatalog.withheldFiles
+        for (f in hidden) {
+            assertFalse(f, f in FirmwareCatalog.packages)
+            assertNull(f, FirmwareNotes.note(f))
+        }
+        // A live catalog naming them is filtered the same way.
+        val live = FirmwareCatalog.visiblePackages(
+            FirmwareCatalog.packages + hidden)
+        for (f in hidden) assertFalse(f, f in live)
+        // Still offered tester builds stay listed (incl. S705 Test 6).
+        for (f in listOf(
+            "V310.1.705.59_ultra_v1.9.0_fota.bin",
+            "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin",
+            "V310.1.705.59_ultra_v1.8T6_TEST6_fota.bin",
+            "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin",
+            "V310.1.865.10_ultra_v1.8T7_TEST7_fota.bin",
+            "V310.1.605.27_ultra_chimes_TEST1_fota.bin",
+            "H22_V152.6.22.131_ios27_TEST1_fota.bin",
+            "S52_V130.6.52.128_ios27_TEST1_L_fota.bin",
+            "S52_V130.6.52.128_ios27_TEST1_R_fota.bin")) {
+            assertTrue(f, f in FirmwareCatalog.packages)
+            assertTrue(f, f in live)
+            assertTrue(f, FirmwareCatalog.isTester(f))
+        }
+        // Gates unchanged: 38 tester name/header entries, withheld
+        // header SHAs absolute, S62 chimes confirmed not tester.
+        assertEquals(38, FirmwareCatalog.testerFromVersions.size)
+        assertEquals(38, FirmwareCatalog.testerHeaderShas.size)
+        assertEquals(4, FirmwareCatalog.withheldHeaderShas.size)
+        for (f in FirmwareCatalog.supersededFiles)
+            assertTrue(f, FirmwareCatalog.isTester(f))
+        assertFalse(FirmwareCatalog.isTester(
+            "S62_V31.6.62.15_ultra_chimes_TEST1_L_fota.bin"))
+        // Verify recognition kept for owners still on an old test:
+        // exact reported version decides v1.8.0 vs v1.8T5 (same code).
+        val cm4 = "c9801508ddc48f5cdd655a791b33f0e35ae946cf6db4baad76c23c18e27d4b22"
+        val rofs = "b35fefee1f0e331f6d7f15c7e66da4100707d0816d1f22da52c1f0067d41dd7a"
+        assertEquals("latest", InstalledFirmwareVerify.classify(
+            "S705", cm4, rofs, "V310.1.705.59.ULTRA.v1.8.0").status)
+        assertEquals("tester-build", InstalledFirmwareVerify.classify(
+            "S705", cm4, rofs, "V310.1.705.59.ULTRA.v1.8T5").status)
+    }
+
     // Borrowed version: company names no TigerBuilder project (Airoha_L)
     // while the version borrows one (31.3.45.121 claims S45). No offer,
     // no catalog fit, flash refused first; confirmed base/project and
@@ -1114,5 +1164,125 @@ class StudioSyncTest {
         val profile = DeviceProfile(name = "Buds", fotaCompany = "Airoha_L")
         assertEquals("Airoha_L",
             DeviceProfile.listFromJson(DeviceProfile.listToJson(listOf(profile)))[0].fotaCompany)
+    }
+
+    // ---- Studio v2.5.3 sync ----
+
+    @Test fun v253_nameHalfStateOfferedAgain() {
+        val saved = DeviceProfile(name = "Mine", bluetoothName = "Mine")
+        // Bluetooth name kept, phone-visible copy reset: names differ and
+        // the saved name is offered even though the reported name matches.
+        val half = NameRestore.onSeen(saved, "Mine", nameMismatch = true)
+        assertEquals("Mine", half.pendingNameRestore)
+        assertTrue(half.namesDiffer)
+        // Still half on the next connection: offer stays, not finished.
+        val again = NameRestore.onSeen(half, "Mine", nameMismatch = true)
+        assertEquals("Mine", again.pendingNameRestore)
+        // Every copy agrees again: finished, never asked again.
+        val done = NameRestore.onSeen(half, "Mine", nameMismatch = false)
+        assertNull(done.pendingNameRestore)
+        assertEquals("Mine", done.restoredName)
+        // Phone-visible name is the reset one: same offer.
+        assertEquals("Mine",
+            NameRestore.onSeen(saved, "AirPods Pro", nameMismatch = true).pendingNameRestore)
+        // namesDiffer persists in the profile backup.
+        val round = DeviceProfile.listFromJson(DeviceProfile.listToJson(listOf(half)))[0]
+        assertTrue(round.namesDiffer)
+        assertEquals("Mine", round.pendingNameRestore)
+    }
+
+    @Test fun v253_namePreExistingMismatchNoOffer() {
+        val before = DeviceProfile(name = "Mine", bluetoothName = "Mine", namesDiffer = true)
+        val seen = NameRestore.onSeen(before, "Mine", nameMismatch = true)
+        assertNull(seen.pendingNameRestore)
+        assertTrue(seen.namesDiffer)
+    }
+
+    @Test fun v253_newNameOnOneBudNotReplaced() {
+        val pending = DeviceProfile(name = "Mine", bluetoothName = "Mine",
+            pendingNameRestore = "Mine", namesDiffer = true)
+        // The owner renamed; it reached only one bud, so copies differ.
+        val seen = NameRestore.onSeen(pending, "New Name", nameMismatch = true)
+        assertNull(seen.pendingNameRestore)
+        assertEquals("New Name", seen.bluetoothName)
+    }
+
+    @Test fun v253_huilianExactCombinationDisplayOnly() {
+        val s = Huilian.Settings(model = "377H3", product = "H3sProMax.", productType = 3)
+        assertEquals("AirPods Pro 2 V5.4 Huilian", s.displayModelName)
+        // Identity and gates unchanged; no catalog build follows the name.
+        assertEquals("huilian-377H3", s.identity)
+        assertFalse(FirmwareCatalog.catalogFits(
+            "huilian_h2sultra_ultra_chimes.up", "S505", null))
+        // Exact combination only.
+        assertNull(Huilian.Settings(model = "377H3", product = "H3sProMax.", productType = 1)
+            .displayModelName)
+        assertNull(Huilian.Settings(model = "377", product = "H3sProMax.", productType = 3)
+            .displayModelName)
+        assertNull(Huilian.Settings(model = "377H3", product = "H3sProMax", productType = 3)
+            .displayModelName)
+        assertNull(Huilian.Settings(model = "SL6801", product = "H3sProMax.", productType = 3)
+            .displayModelName)
+    }
+
+    @Test fun v253_hrExactCombinationDisplayOnly() {
+        val answer = mapOf(
+            "CB" to "05E,1", "VER" to "A5G_BY_G25_M05_ST_001_20250701_L")
+        val s = HRControls.parseSettings("AB1562AE", answer)
+        assertEquals("A5G_BY_G25_M05_ST", s.hrDeviceType)
+        assertEquals("AirPods Pro 2 V5.3 HR", s.displayModelName)
+        // Exact combination only: other IC / other profile get no name.
+        assertNull(HRControls.parseSettings("AB1563E",
+            mapOf("CB" to "14E,1", "VER" to "A5G_BY_G25_M05_ST_001_20250701_L")).displayModelName)
+        assertNull(HRControls.parseSettings("AB1562AE",
+            mapOf("CB" to "05E,1", "VER" to "A5G_BY_G23_M03_EQ2_012_20250715_L")).displayModelName)
+        assertNull(HRControls.parseSettings("AB1562AE", mapOf("CB" to "05E,1")).displayModelName)
+    }
+
+    @Test fun v253_makerHasNoUpdate() {
+        assertTrue(FirmwareCatalog.makerHasNothing(huilianProductMode = "H3sProMax."))
+        assertTrue(FirmwareCatalog.makerHasNothing(huilianProductMode = "H2S Ultra."))
+        assertTrue(FirmwareCatalog.makerHasNothing(huilianProductMode = "H3slimC"))
+        assertTrue(FirmwareCatalog.makerHasNothing(hrDeviceType = "A5G_BY_G25_M05_ST"))
+        assertTrue(FirmwareCatalog.makerHasNothing(hrDeviceType = "A5G_HZ_G23_M05_ST"))
+        assertFalse(FirmwareCatalog.makerHasNothing(huilianProductMode = "H2S Ultra"))
+        assertFalse(FirmwareCatalog.makerHasNothing(hrDeviceType = "A5G_BY_G23_M03_EQ2"))
+        assertFalse(FirmwareCatalog.makerHasNothing())
+    }
+
+    @Test fun v253_adaptiveTextSelection() {
+        assertTrue(CloneModels.adaptiveIsFixed("31.6.505.190"))
+        assertTrue(CloneModels.adaptiveIsFixed("V310.6.505.190.ULTRA"))
+        // The other board of the model and the S705 follow the noise.
+        assertFalse(CloneModels.adaptiveIsFixed("130.6.52.128"))
+        assertFalse(CloneModels.adaptiveIsFixed("V310.1.705.59.ULTRA.v1.8.0"))
+        assertFalse(CloneModels.adaptiveIsFixed(null))
+    }
+
+    @Test fun v253_testerAdvisoriesAndNotes() {
+        assertEquals(FirmwareCatalog.TesterAdvisory.ONE_OWNER,
+            FirmwareCatalog.testerAdvisory("S505_V310.6.505.190_ultra_chimes_TEST1_L_fota.bin"))
+        assertEquals(FirmwareCatalog.TesterAdvisory.ROUGH_START,
+            FirmwareCatalog.testerAdvisory("S505_V310.6.505.190_icloud_beta_R_fota.bin"))
+        assertEquals(FirmwareCatalog.TesterAdvisory.ROUGH_START,
+            FirmwareCatalog.testerAdvisory("renamed.bin",
+                "7d50a27fba3383dea640adb41f68256d1dd9a994e7c5a5ea5b886734af680284"))
+        assertNull(FirmwareCatalog.testerAdvisory("S505_V310.6.505.190_ultra_chimes_L_fota.bin"))
+        val chimes = FirmwareNotes.note("S505_V310.6.505.190_ultra_chimes_TEST1_L_fota.bin")!!
+        assertTrue(chimes.contains("one real pair"))
+        assertTrue(chimes.contains("Chimes + Name pack"))
+        val icloud = FirmwareNotes.note("S505_V310.6.505.190_icloud_beta_L_fota.bin")!!
+        assertTrue(icloud.contains("five real pairs from four owners"))
+        assertTrue(icloud.contains("three owners"))
+        for (file in listOf(
+            "S65_V31.6.65.6_ultra_chimes_TEST1_L_fota.bin",
+            "S45_V31.6.45.153_ultra_chimes_TEST1_L_fota.bin",
+            "S235_V31.6.235.138_ultra_chimes_TEST1_L_fota.bin")) {
+            assertTrue(FirmwareNotes.note(file)!!.contains("Chimes + Name pack"))
+        }
+        assertTrue(FirmwareNotes.note("V310.1.705.59_ultra_v1.8.0_fota.bin")!!
+            .contains("Siri stops listening"))
+        assertTrue(FirmwareNotes.note("V310.1.705.59_ultra_v1.9.0_fota.bin")!!
+            .contains("Siri stops listening"))
     }
 }

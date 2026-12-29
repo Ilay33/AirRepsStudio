@@ -17,6 +17,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,7 +28,6 @@ import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -92,16 +94,36 @@ internal fun FoundSoundPage(model: AppModel, eq: CustomEQ, found: FoundSound, on
         }
         // Recorded since 2026-12-16; only for the bass/vocals/treble axes.
         found.chosen?.takeIf { found.axes == 2 && it.any { v -> v != 0.0 } }?.let { FoundChoices(it) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        val comparePresses = remember { List(2) { MutableInteractionSource() } }
+        ButtonGroup(
+            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+            modifier = Modifier.fillMaxWidth(),
+            expandedRatio = 1f,
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             listOf(false to R.string.sound_finder_yours, true to R.string.sound_finder_factory).forEachIndexed { i, (factory, label) ->
-                FilledTonalToggleButton(
-                    checked = comparing == factory,
-                    onCheckedChange = { comparing = factory; model.compareFound(eq.id, factory) },
-                    enabled = AppModel.canWrite(buds),
-                    shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(label)) }
+                customItem(
+                    buttonGroupContent = {
+                        FilledTonalToggleButton(
+                            checked = comparing == factory,
+                            onCheckedChange = { comparing = factory; model.compareFound(eq.id, factory) },
+                            enabled = AppModel.canWrite(buds),
+                            shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier.weight(1f).animateWidth(comparePresses[i]),
+                            interactionSource = comparePresses[i],
+                        ) { Text(stringResource(label)) }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = { comparing = factory; model.compareFound(eq.id, factory) },
+                            enabled = AppModel.canWrite(buds),
+                            interactionSource = comparePresses[i],
+                        )
+                    },
+                )
             }
         }
         val hearing by model.hearing.collectAsStateWithLifecycle()

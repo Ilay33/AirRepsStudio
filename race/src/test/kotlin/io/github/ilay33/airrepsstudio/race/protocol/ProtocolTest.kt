@@ -62,6 +62,20 @@ class FramingTest {
         assertTrue(items.all { it is StreamItem.Packet })
     }
 
+    @Test fun relayAnswerSplitAtInnerHeaderReassembles() {
+        // Partner name-copy answer: outer relay frame split exactly where
+        // the inner NVKEY response starts. That chunk looks like a fresh
+        // header, but it completes the outer frame and must not flush it.
+        val inner = RaceFrame.encode(RaceType.RESPONSE, RaceID.NVKEY_READ, le16(1) + bytesOf(0))
+        val outer = RaceFrame.encode(RaceType.INDICATION, RaceID.RELAY, bytesOf(0x05, 0x04) + inner)
+        val s = RaceStream()
+        val items = s.feed(outer.copyOfRange(0, 8)) + s.feed(outer.copyOfRange(8, outer.size))
+        assertEquals(1, items.size)
+        val packet = (items[0] as StreamItem.Packet).packet
+        assertEquals(RaceID.RELAY, packet.id)
+        assertArrayEquals(bytesOf(0x05, 0x04) + inner, packet.payload)
+    }
+
     @Test fun flushesIncompleteFrameOnNewHeader() {
         val s = RaceStream()
         val a = RaceFrame.encode(RaceType.RESPONSE, 0x2100, ByteArray(30))

@@ -283,7 +283,7 @@ internal fun StudioControlsScreen(
             Spacer(Modifier.weight(1f))
             Box {
                 StudioGlassSurface(Modifier.size(40.dp), CircleShape) {
-                    androidx.compose.material3.IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.Settings, "App settings", Modifier.size(22.dp), tint = StudioDesign.accent)
                     }
                 }
@@ -1499,7 +1499,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
                 color = StudioDesign.accent, fontSize = 13.sp,
             )
             if (downloaded) {
-                androidx.compose.material3.IconButton(onClick = {
+                IconButton(onClick = {
                     java.io.File(context.filesDir, "firmware/$name").delete()
                     if (report?.fileName == name) report = null
                     deleted++
@@ -1653,7 +1653,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
                         flashProgress = it
                     }
                 } else {
-                    model.session.flashFirmware(bytes) { flashProgress = it }
+                    model.session.flashFirmware(bytes, name) { flashProgress = it }
                 }
                 flashedName = name
                 flashDone = true
@@ -1693,6 +1693,24 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.panel_install_tester_q), color = StudioDesign.warning,
                     fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            // Studio 2.5.3 advisory + acknowledgement counts for this build.
+            when (FirmwareCatalog.testerAdvisory(name, pickedPkg?.headerSha256)) {
+                FirmwareCatalog.TesterAdvisory.ROUGH_START -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.panel_tester_advisory_rough),
+                        color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text(stringResource(R.string.panel_tester_ack_rough),
+                        color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                FirmwareCatalog.TesterAdvisory.ONE_OWNER -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.panel_tester_advisory_one),
+                        color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text(stringResource(R.string.panel_tester_ack_one),
+                        color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                null -> Unit
             }
             if (isMaxPackage) {
                 Spacer(Modifier.height(8.dp))

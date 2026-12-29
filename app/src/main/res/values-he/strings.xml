@@ -1692,4 +1692,15 @@
     <string name="panel_tester_go_back">אתה משתמש בגרסת בדיקה. חזור לגרסה המומלצת אם משהו לא עובד.</string>
     <string name="panel_help_huilian_recovery_title">עדכון Huilian נעצר? כך מתאוששים</string>
     <string name="panel_help_huilian_recovery_body">השאירו את שתי האוזניות מחוץ לקייס - אל תחזירו אותן פנימה ואל תסגרו את המכסה. התחברו שוב והתקינו שוב את אותה גרסה, מאותו קובץ. אם העדכון נעצר לפני שהכתיבה התחילה, שום דבר לא הותקן ושום דבר לא נכתב למחצה.</string>
+    <string name="panel_home_mode_adaptive_body">מתאים את עצמו לרעש סביבך.</string>
+    <string name="panel_home_mode_adaptive_fixed">באוזניות האלה זה כמעט כמו שקיפות.</string>
+    <string name="panel_maker_no_update">גם בשרת של היצרן אין עדכון בדיוק לאוזניות האלה. לא חסר לך כלום: ״בקרות״ ו״צליל״ עובדים גם בלעדיו.</string>
+    <string name="panel_name_restore_title">להחזיר את השם שלך?</string>
+    <string name="panel_name_restore_body">העדכון איפס חלק מהשם, אז טלפון עשוי להציג שם אחר. להחזיר את ״%1$s״ לכל המקומות?</string>
+    <string name="panel_name_restore_btn">החזר שם</string>
+    <string name="panel_name_restore_keep">שמור שם זה</string>
+    <string name="panel_tester_advisory_rough">ניסיוני: עד כה רק חמישה זוגות אמיתיים, של ארבעה בעלים, מריצים את הגרסה הזו. היא עובדת בכולם. אבל אצל שלושה בעלים משהו השתבש מיד אחרי העדכון: האוזניות ניגנו לא מסונכרן, מצבי ההאזנה התערבבו, Studio לא הצליח להתחבר, או שהאייפון לא הציג חלונית. איפוס תיקן את זה.</string>
+    <string name="panel_tester_ack_rough">אני מבין שזו גרסה ניסיונית, שעד כה רק חמישה זוגות אמיתיים מריצים אותה, ושאולי אצטרך לאפס את האוזניות שלי פעם או פעמיים אחרי העדכון. אני רוצה לבדוק אותה.</string>
+    <string name="panel_tester_advisory_one">ניסיוני: עד כה רק בעלים אחד או שניים סיפרו לנו איך זה עובד על אוזניות אמיתיות. בהערות כתוב מה הם מצאו. עזור לנו לאשר את זה.</string>
+    <string name="panel_tester_ack_one">אני מבין שזו גרסה ניסיונית ושעד כה רק בעלים אחד או שניים אמרו איך היא עובדת על אוזניות אמיתיות. אני רוצה לבדוק אותה.</string>
 </resources>

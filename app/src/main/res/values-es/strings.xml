@@ -1690,4 +1690,15 @@ El valor anterior se respalda en un archivo antes de escribir, y ambos auricular
     <string name="panel_tester_go_back">Estás usando una versión de prueba. Vuelve a la versión recomendada si algo falla.</string>
     <string name="panel_help_huilian_recovery_title">¿Se detuvo la actualización Huilian? Cómo recuperarla</string>
     <string name="panel_help_huilian_recovery_body">Mantén ambos auriculares fuera del estuche: no los vuelvas a meter ni cierres la tapa. Conéctate de nuevo e instala otra vez la misma versión, desde el mismo archivo. Si la actualización se detuvo antes de empezar a escribir, no se instaló nada y nada quedó a medio escribir.</string>
+    <string name="panel_home_mode_adaptive_body">Se adapta al ruido que te rodea.</string>
+    <string name="panel_home_mode_adaptive_fixed">En estos auriculares se parece mucho al sonido ambiente.</string>
+    <string name="panel_maker_no_update">El servidor del fabricante tampoco tiene una actualización para exactamente estos auriculares. No te falta nada: “Controles” y “Sonido” funcionan sin ella.</string>
+    <string name="panel_name_restore_title">¿Restablecer tu nombre?</string>
+    <string name="panel_name_restore_body">La actualización restableció parte del nombre, así que un teléfono puede mostrar otro. ¿Restablecer “%1$s” en todas partes?</string>
+    <string name="panel_name_restore_btn">Restablecer nombre</string>
+    <string name="panel_name_restore_keep">Conservar este nombre</string>
+    <string name="panel_tester_advisory_rough">Experimental: hasta ahora, solo cinco pares reales, de cuatro personas, tienen esta versión. Funciona en todos. Pero tres personas tuvieron problemas justo después de la actualización: los auriculares sonaban desincronizados, los modos de escucha estaban intercambiados, Studio no podía conectarse o el iPhone no mostraba la ventana emergente. Se solucionó al restablecer los auriculares.</string>
+    <string name="panel_tester_ack_rough">Entiendo que esta es una versión experimental, que hasta ahora solo la usan cinco pares reales y que es posible que tenga que restablecer mis auriculares una o dos veces después de la actualización. Quiero probarla.</string>
+    <string name="panel_tester_advisory_one">Experimental: hasta ahora, solo una o dos personas nos han contado cómo funciona en auriculares reales. Las notas dicen qué encontraron. Ayúdanos a confirmarlo.</string>
+    <string name="panel_tester_ack_one">Entiendo que esta es una versión experimental y que, hasta ahora, solo una o dos personas han contado cómo funciona en auriculares reales. Quiero probarla.</string>
 </resources>

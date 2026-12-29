@@ -2158,6 +2158,16 @@ class AppModel(private val app: Application) {
     /** The picked model has its live EQ confirmed (`CloneModel.liveEQ`); the session lets custom EQs through then. */
     fun modelHasLiveEQ(): Boolean = CloneModels.model(myModel())?.liveEQ == true
 
+    /** Saved name an update reset (in part or whole), offered again (Studio 2.5.3). */
+    fun pendingNameRestore(): String? = connectedProfile()?.pendingNameRestore
+
+    /** Owner kept the name the earbuds report now: stop offering the saved one. */
+    fun keepPendingName() {
+        val profile = connectedProfile() ?: return
+        val current = buds.value.reportedBluetoothName ?: profile.bluetoothName ?: return
+        updateProfile(profile.id) { NameRestore.kept(it, current) }
+    }
+
     fun setBluetoothName(name: String, done: (Boolean) -> Unit) {
         viewModelScope.launch { try { session.setBluetoothName(name)
             currentProfile()?.let { p -> updateProfile(p.id) { NameRestore.finished(it, name) } }
@@ -2550,7 +2560,7 @@ class AppModel(private val app: Application) {
                     val named = if (p.nameIsAuto || p.isUnclaimed) p.copy(name = name, nameIsAuto = true) else p
                     // Interrupted name restore still recognises the pair;
                     // a restored name is never asked about again (2.1.2).
-                    NameRestore.onSeen(named, name).copy(
+                    NameRestore.onSeen(named, name, s.nameMismatch).copy(
                         linkIDs = if (linkID in p.linkIDs) p.linkIDs else p.linkIDs + linkID,
                         chip = chip ?: p.chip, firmware = s.chip?.firmware ?: p.firmware,
                         fotaCompany = s.fotaCompany ?: p.fotaCompany,

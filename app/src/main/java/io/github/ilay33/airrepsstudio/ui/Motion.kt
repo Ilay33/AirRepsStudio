@@ -37,8 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -207,8 +206,9 @@ class SheetClose {
 }
 
 /**
- * A task over the app (the hearing test, Find my sound) in Material 3's modal bottom sheet at full height: the app
- * stays visible, dimmed, behind it; dragging down or the back gesture (with its predictive preview) closes it.
+ * A task over the app (the hearing test, Find my sound, Audition & Driver Lab) in Material 3's modal bottom
+ * sheet at full screen height, covering the page behind it; dragging down or the back gesture (with its
+ * predictive preview) closes it.
  * [content] gets a [SheetClose] to hold the sheet while work is in progress, and `close()` to close it animated.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -228,8 +228,9 @@ fun TaskSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
         containerColor = containerColor,
-        // Below the status bar, so the dimmed app stays in sight above the sheet (as in Google's own apps).
-        modifier = Modifier.statusBarsPadding().padding(top = 8.dp),
+        // Full screen height: the sheet covers the previous page whole,
+        // so nothing of it (Save sound / Reset) stays visible at the top.
+        modifier = Modifier.fillMaxHeight(),
         // While the sheet is held, back goes to the content (which asks) instead of closing the sheet.
         properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = guard.allowed),
     ) {

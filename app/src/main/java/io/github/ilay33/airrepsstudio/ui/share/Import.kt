@@ -1,5 +1,11 @@
 package io.github.ilay33.airrepsstudio.ui.share
 
+import io.github.ilay33.airrepsstudio.ui.Button
+import io.github.ilay33.airrepsstudio.ui.FilledTonalButton
+import io.github.ilay33.airrepsstudio.ui.OutlinedButton
+import io.github.ilay33.airrepsstudio.ui.TextButton
+import io.github.ilay33.airrepsstudio.ui.IconButton
+
 import io.github.ilay33.airrepsstudio.race.sound.SharedPreset
 import androidx.compose.foundation.layout.offset
 import android.content.Context
@@ -31,16 +37,11 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import io.github.ilay33.airrepsstudio.ui.ExpressiveMenu
 import io.github.ilay33.airrepsstudio.ui.MenuAction
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -312,8 +313,8 @@ private fun LinkEntryDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
                 )
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = ::submit, enabled = text.isNotBlank()) { Text(stringResource(R.string.import_link_open)) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = ::submit, enabled = text.isNotBlank()) { Text(stringResource(R.string.import_link_open)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
     androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
 }

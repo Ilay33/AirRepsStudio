@@ -202,6 +202,14 @@ object Huilian {
             get() {
                 val mode = product?.trim()?.lowercase()?.replace(" ", "")
                 return when {
+                    // Studio 2.5.3: a Pro 2 V5.4 on the 377H3 chip, spelled
+                    // with a dot at the end (one real pair). Checked before
+                    // the Pro 3 chip reading; display only - identity stays
+                    // huilian-377H3, no catalog build follows from the name,
+                    // and SL6801 builds must not be offered for it.
+                    mode == "h3spromax." && productType == 3 &&
+                        model?.trim()?.replace(" ", "")?.equals("377H3", ignoreCase = true) == true ->
+                        "AirPods Pro 2 V5.4 Huilian"
                     mode == "h2sultra" -> "AirPods Pro 2 V5.4 / V5.3"
                     mode == "h2sultra." && productType == 3 && model?.trim() == "277" ->
                         "AirPods Pro 2 V5.4 / V5.3"

@@ -344,7 +344,7 @@ fun AuraColorEditor(stored: String, onChange: (String) -> Unit, onDismiss: () ->
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     if (colors.entries.size < AuraColors.RANGE.last) {
-                        androidx.compose.material3.FilledTonalIconButton(onClick = {
+                        FilledTonalIconButton(onClick = {
                             // A new colour opposite the first one, so it adds contrast right away.
                             val first = colors.entries[0]
                             onChange(colors.copy(entries = colors.entries + AuraColors.Entry((first.hue + 0.5f) % 1f, first.saturation)).stored)
@@ -352,7 +352,7 @@ fun AuraColorEditor(stored: String, onChange: (String) -> Unit, onDismiss: () ->
                         }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Add,
                             androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.aura_add_colour)) }
                     } else {
-                        androidx.compose.material3.FilledTonalIconButton(onClick = {
+                        FilledTonalIconButton(onClick = {
                             onChange(colors.copy(entries = colors.entries.dropLast(1)).stored)
                             active = active.coerceAtMost(colors.entries.size - 2)
                         }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Remove,
@@ -374,9 +374,9 @@ fun AuraColorEditor(stored: String, onChange: (String) -> Unit, onDismiss: () ->
                 StudioLiquidSlider(e.saturation, { update(e.copy(saturation = it)) }, valueRange = 0.25f..1f)
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) {
+        confirmButton = { TextButton(onClick = onDismiss) {
             androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.done)) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { onChange(AuraColors.DEFAULT); active = 0 }) {
+        dismissButton = { TextButton(onClick = { onChange(AuraColors.DEFAULT); active = 0 }) {
             androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.reset)) } },
     )
 }

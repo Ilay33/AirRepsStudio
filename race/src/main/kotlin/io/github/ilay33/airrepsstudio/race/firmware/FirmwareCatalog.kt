@@ -10,6 +10,10 @@ import io.github.ilay33.airrepsstudio.race.sound.from
  */
 object FirmwareCatalog {
     const val BASE_URL = "https://studio.airpodsreplicas.com/firmware/"
+    /** Offered packages only: superseded, pulled, withheld and the
+     * not-offered H23 tester build are not listed here (their tester /
+     * withheld gates below stay, and [visiblePackages] still filters
+     * them out of a live catalog that names them). */
     val packages: List<String> = listOf(
         "H20_V152.6.20.125_icloud_beta_fota.bin",
         "H20_V152.6.20.125_ultra_name_fota.bin",
@@ -19,7 +23,6 @@ object FirmwareCatalog {
         "H230_V152.6.230.5_icloud_beta_fota.bin",
         "H230_V152.6.230.5_ultra_chimes_fs.bin",
         "H230_V152.6.230.5_ultra_name_fota.bin",
-        "H23_V152.6.23.50_ios27_tester_fota.bin",
         "H25_V310.6.25.13_ultra_chimes_L_fota.bin",
         "H25_V310.6.25.13_ultra_chimes_R_fota.bin",
         "HR_M03_EQ2_V012_iOS27_fota.bin",
@@ -34,12 +37,8 @@ object FirmwareCatalog {
         "S45_V31.6.45.153_ultra_chimes_R_fota.bin",
         "S505_V310.6.505.190_ultra_chimes_L_fota.bin",
         "S505_V310.6.505.190_ultra_chimes_R_fota.bin",
-        "S62_V31.6.62.15_icloud_beta_L_fota.bin",
-        "S62_V31.6.62.15_icloud_beta_R_fota.bin",
         "S62_V31.6.62.15_ultra_chimes_L_fota.bin",
         "S62_V31.6.62.15_ultra_chimes_R_fota.bin",
-        "S65_V31.6.65.6_icloud_beta_L_fota.bin",
-        "S65_V31.6.65.6_icloud_beta_R_fota.bin",
         "S65_V31.6.65.6_ultra_chimes_L_fota.bin",
         "S65_V31.6.65.6_ultra_chimes_R_fota.bin",
         "V310.1.605.27_fota.bin",
@@ -56,23 +55,12 @@ object FirmwareCatalog {
         "S505_V310.6.505.190_icloud_beta_L_fota.bin",
         "S505_V310.6.505.190_icloud_beta_R_fota.bin",
         "V310.1.605.27_ultra_chimes_TEST1_fota.bin",
-        "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
-        "V310.1.865.10_ultra_v1.8.0_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.8T6_TEST6_fota.bin",
-        "V310.1.705.59_ultra_v1.8T5_TEST5_fota.bin",
-        "V310.1.705.59_ultra_v1.8T4_TEST4_fota.bin",
-        "V310.1.705.59_ultra_v1.8T2_TEST2_fota.bin",
         "V310.1.865.10_ultra_v1.8T7_TEST7_fota.bin",
         "V310.1.865.10_ultra_v1.8T6_TEST6_fota.bin",
-        "V310.1.865.10_ultra_v1.8T5_TEST5_fota.bin",
         "V310.1.705.59_ultra_v1.8.0_fota.bin",
-        "V310.1.705.59_ultra_v1.8T8_TEST8_fota.bin",
-        "V310.1.705.59_ultra_v1.9T1_TEST1_fota.bin",
-        "V310.1.705.59_ultra_v1.8T10_TEST10_fota.bin",
         "V310.1.705.59_ultra_v1.9.0_fota.bin",
         "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin",
-        "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin",
-        "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin",
         "S52_V130.6.52.128_ios27_TEST1_L_fota.bin",
         "S52_V130.6.52.128_ios27_TEST1_R_fota.bin",
         "S52_V130.6.52.128_sounds_fs.bin",
@@ -107,6 +95,39 @@ object FirmwareCatalog {
     )
     fun isWithheld(name: String): Boolean = name in withheldFiles
 
+    /**
+     * Boards the maker's own server has no file for, whatever version it
+     * is asked about (Studio 2.5.3, checked 2026-12-29). Exactly as the
+     * earbuds say it: Huilian product mode / HR board profile.
+     */
+    val makerHasNothingHuilianModes: Set<String> = setOf("H2S Ultra.", "H3slimC", "H3sProMax.")
+    val makerHasNothingHrProfiles: Set<String> = setOf("A5G_HZ_G23_M05_ST", "A5G_BY_G25_M05_ST")
+    fun makerHasNothing(huilianProductMode: String? = null, hrDeviceType: String? = null): Boolean =
+        huilianProductMode?.trim() in makerHasNothingHuilianModes ||
+            hrDeviceType?.trim()?.uppercase() in makerHasNothingHrProfiles
+
+    /** Tester advisory a build carries (Studio 2.5.3): rough start / one owner. */
+    enum class TesterAdvisory { ROUGH_START, ONE_OWNER }
+    private val roughStartFiles: Set<String> = setOf(
+        "S505_V310.6.505.190_icloud_beta_L_fota.bin",
+        "S505_V310.6.505.190_icloud_beta_R_fota.bin")
+    private val oneOwnerFiles: Set<String> = setOf(
+        "S505_V310.6.505.190_ultra_chimes_TEST1_L_fota.bin",
+        "S505_V310.6.505.190_ultra_chimes_TEST1_R_fota.bin")
+    private val roughStartHeaderShas: Set<String> = setOf(
+        "7d50a27fba3383dea640adb41f68256d1dd9a994e7c5a5ea5b886734af680284",
+        "d2c859209d4ecf1031ed7837dc886820f81f51c0de78d2d0c56a022c134d9204")
+    private val oneOwnerHeaderShas: Set<String> = setOf(
+        "f9a3270c0170605d0744dc2039658553af7b090402148c653d7097091904efb7",
+        "7ed9cc29c7fab6795165922d5181d8adf58cfb687c366efdb4c76d96f57ecbfb")
+    fun testerAdvisory(name: String, headerSha256: String? = null): TesterAdvisory? = when {
+        name in roughStartFiles || headerSha256?.lowercase() in roughStartHeaderShas ->
+            TesterAdvisory.ROUGH_START
+        name in oneOwnerFiles || headerSha256?.lowercase() in oneOwnerHeaderShas ->
+            TesterAdvisory.ONE_OWNER
+        else -> null
+    }
+
     /** Tester builds a newer test build replaced (Studio supersededBy, v2.0.0):
      * not listed, still tester-gated by header SHA as a local file. Retained
      * next to the new builds: S705 v1.8T5 (with v1.8T6) and S865 v1.8T6 (with
@@ -123,7 +144,10 @@ object FirmwareCatalog {
      * Test 1) supersedes v1.9.0 Test 1; v1.9.0 Test 2 was pulled and
      * is never listed; two-devices Test 12 supersedes Test 11 and
      * Test 10. All stay tester-gated by name and header SHA as local
-     * or renamed files; v1.8.0 stays recommended for S705. */
+     * or renamed files; v1.8.0 stays recommended for S705. Studio
+     * v2.5.2 no longer offers the H23 iOS 27 tester build either, so
+     * it joins this not-listed set (still tester-gated by name and
+     * header SHA as a local file, Max warning kept). */
     val supersededFiles: Set<String> = setOf(
         "V310.1.705.59_ultra_v1.7T1_TEST1_fota.bin",
         "V310.1.705.59_ultra_v1.8T1_TEST1_fota.bin",
@@ -141,6 +165,7 @@ object FirmwareCatalog {
         "V310.1.705.59_ultra_v1.8T11_TEST11_fota.bin",
         "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin",
         "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin",
+        "H23_V152.6.23.50_ios27_tester_fota.bin",
     )
     fun isSuperseded(name: String): Boolean = name in supersededFiles
 
@@ -332,16 +357,10 @@ object FirmwareCatalog {
     val packageFileShas: Map<String, String> = mapOf(
         "V310.1.705.59_ultra_v1.8.0_fota.bin" to
             "04fc31377738504d032fe9cd23b4ea1c5cf8b62463665579ded4454118eb5881",
-        "V310.1.705.59_ultra_v1.9T1_TEST1_fota.bin" to
-            "596a28e67104ad74466bad5beff8eef00c402fe9c5e7829c8f6c414b0050344f",
         "V310.1.705.59_ultra_v1.9.0_fota.bin" to
             "111d33475c1f503c7d0f7edac78993260f111855347c86abb21b3d6a2c34102c",
         "V310.1.705.59_ultra_v1.8T12_TEST12_fota.bin" to
             "7ef287718288837f97b3d062a6bba825df49e9954c298358084a53f3f6f3018b",
-        "V310.1.705.59_ultra_v1.8T11_TEST11_fota.bin" to
-            "a110f0246088fe882d66a9cbc9ec9ee5d3dda2c04ab3b47d80a16d52d5633287",
-        "V310.1.705.59_ultra_v1.9T2_TEST2_fota.bin" to
-            "6a228acf7449cdeba48e60a3e5831ce6dbe84b7044766c0ce445ee1904dc1722",
         "S52_V130.6.52.128_sounds_fs.bin" to
             "6fd07497d98eddeb085d1003996727090f2505183bd3ce4c6ed3f9acb65b1026",
     )
