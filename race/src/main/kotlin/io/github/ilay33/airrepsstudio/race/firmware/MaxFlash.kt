@@ -33,6 +33,7 @@ object MaxPreflight {
     val MAX_PROJECTS = SINGLE_PROJECTS + DUAL_CUP_PROJECT
 
     enum class Refusal {
+        BORROWED_VERSION,
         NOT_CONFIRMED, UNKNOWN_DEVICE, UNKNOWN_PACKAGE, MISMATCH, DUAL_CUP_NEEDS_PAIR,
         SIDE_SPECIFIC, WITHHELD, TESTER_OTHER_VERSION, CHIP_MISMATCH, BATTERY, SOUND_WIPING,
     }
@@ -79,7 +80,13 @@ object MaxPreflight {
         batteryPercent: Int?,
         confirmation: ExperimentalConfirmation?,
         minBatteryPercent: Int = 20,
+        company: String? = null,
     ): Plan {
+        // Borrowed version first, before sound-wiping and confirmation:
+        // a confirmed project does not lift it (see FirmwareCatalog).
+        if (FirmwareCatalog.borrowsVersion(company))
+            return Plan.Refused(Refusal.BORROWED_VERSION,
+                FirmwareCatalog.borrowedVersionReason(company))
         fun refused(r: Refusal, why: String) = Plan.Refused(r, "$why Nothing was written.")
         val device = deviceProject?.uppercase()
         val pack = pkg.targetProject?.uppercase()
@@ -107,7 +114,7 @@ object MaxPreflight {
             }
         }
         if (fileName != null && FirmwareCatalog.isTester(fileName) &&
-            !FirmwareCatalog.testerAllowed(fileName, deviceFirmware)
+            !FirmwareCatalog.testerAllowed(fileName, deviceFirmware, company)
         ) return refused(Refusal.TESTER_OTHER_VERSION,
             "Tester build: only for a headset already running a confirmed base version.")
         if (device == DUAL_CUP_PROJECT || pack == DUAL_CUP_PROJECT) {
@@ -180,11 +187,17 @@ class MaxFlash(
         fileName: String?,
         batteryPercent: Int?,
         confirmation: ExperimentalConfirmation?,
+        company: String? = null,
     ): FotaPackageInfo {
+        // Borrowed version refused before the package is even parsed.
+        require(!FirmwareCatalog.borrowsVersion(company)) {
+            FirmwareCatalog.borrowedVersionReason(company)
+        }
         onProgress(FotaProgress(0, "Verifying FOTA package SHA-256…"))
         val pkg = FotaPackage.parse(data)
         when (val plan = MaxPreflight.plan(
             deviceProject, deviceChip, deviceFirmware, pkg, fileName, batteryPercent, confirmation,
+            company = company,
         )) {
             is MaxPreflight.Plan.Refused -> throw IllegalStateException(plan.reason)
             is MaxPreflight.Plan.Ok -> Unit

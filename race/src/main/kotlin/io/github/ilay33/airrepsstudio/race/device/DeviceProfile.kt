@@ -38,6 +38,8 @@ data class DeviceProfile(
     val pendingNameRestore: String? = null,
     /** Name already put back: never ask again for it (Studio 2.1.2). */
     val restoredName: String? = null,
+    /** FOTA company from AE info `0x1C09` (e.g. `S505_cc ultra`, `Airoha_L`); borrowed-version gate. */
+    val fotaCompany: String? = null,
 ) {
     /** Made from the data of an app version without profiles, not yet tied to earbuds. */
     val isUnclaimed: Boolean get() = linkIDs.isEmpty()
@@ -56,6 +58,7 @@ data class DeviceProfile(
         lastSeen?.let { put("lastSeen", JsonPrimitive(it)) }
         pendingNameRestore?.let { put("pendingNameRestore", JsonPrimitive(it)) }
         restoredName?.let { put("restoredName", JsonPrimitive(it)) }
+        fotaCompany?.let { put("fotaCompany", JsonPrimitive(it)) }
     })
 
     companion object {
@@ -77,6 +80,7 @@ data class DeviceProfile(
                 lastSeen = (o["lastSeen"] as? JsonPrimitive)?.longOrNull,
                 pendingNameRestore = s("pendingNameRestore"),
                 restoredName = s("restoredName"),
+                fotaCompany = s("fotaCompany"),
             )
         }
 

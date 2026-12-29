@@ -37,6 +37,20 @@ class PresetGalleryTest {
         assertEquals(g.entries.size, g.search("  ").size)
     }
 
+    @Test fun searchIgnoresSoftHyphens() {
+        fun entry(id: String, name: String) = PresetGallery.Entry(
+            id, "2026-01-01", "some-one", "", false,
+            SharedPreset(name, "u/example", 2, SharedPreset.Curve.Basic(listOf(2, 1, -1))),
+        )
+        val g = PresetGallery(listOf(
+            entry("shy", "Konversations\u00ADbewusstsein"),
+            entry("plain", "Lautstaerke"),
+        ))
+        // A plain typed query matches a name carrying a soft hyphen, and the reverse.
+        assertEquals(listOf("shy"), g.search("konversationsbewusstsein").map { it.id })
+        assertEquals(listOf("plain"), g.search("laut\u00ADstaerke").map { it.id })
+    }
+
     @Test fun rejectsOtherFilesAndNewerVersions() {
         assertEquals(PresetError.UnsupportedVersion(2), runCatching { PresetGallery.parse(bytes("newerVersion")) }.exceptionOrNull())
         assertThrows(PresetError.NotAPreset::class.java) { PresetGallery.parse("[]".toByteArray()) }

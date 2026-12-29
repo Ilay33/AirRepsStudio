@@ -100,8 +100,27 @@ enum class ExtraSetting(val key: String, val index: Int, val group: Group) {
         /** Highest legal Max color index for these buds: Gen 1 = 4, Gen 2 = 9. */
         fun maxColorLimit(info: ByteArray?): Int =
             (if (maxColorIsGen2(info)) MAX2_COLOR_NAMES else MAX_COLOR_NAMES).size - 1
-        /** A Max color index clamped to the generation's range (site `setMaxColor`). */
+        /** A Max color index clamped to the generation's range (site `setMaxColor`). Display only: writes refuse, below. */
         fun clampMaxColor(value: Int, info: ByteArray?): Int = value.coerceIn(0, maxColorLimit(info))
+
+        /**
+         * Colours setting 27 may be written to from [current] (upstream FlyEQ): the two tables never cross -
+         * a current 0..4 stays in 0..4 and a current 5..9 stays in 5..9. The 5..9 table additionally needs
+         * project 0x81 with info flags2 bit 6; without that proof (or with an unknown current) nothing is
+         * writable, so a picked Max V3 / Gen 1 unit can never be written a 5..9 colour, nor the reverse.
+         */
+        fun maxColorChoices(current: Int?, info: ByteArray?): List<Int> = when {
+            current == null -> emptyList()
+            current in 0..4 -> (0..4).toList()
+            current in 5..9 ->
+                if (Capabilities(info).let { it.project == 0x81 && it.maxColorIsGen2 }) (5..9).toList()
+                else emptyList()
+            else -> emptyList()
+        }
+
+        /** Whether writing Max colour [value] from [current] is allowed; see [maxColorChoices]. */
+        fun maxColorWriteAllowed(current: Int?, value: Int, info: ByteArray?): Boolean =
+            value in maxColorChoices(current, info)
 
         /** What the buds report, in display order; settings the model does not have are left out. */
         fun read(settings: ByteArray, info: ByteArray?): List<Reading> {

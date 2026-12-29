@@ -1626,6 +1626,9 @@ Giá trị cũ được sao lưu vào tệp trước khi ghi và cả hai bên �
     <string name="describe_region_thin">độ dày</string>
     <string name="describe_region_dull">độ rõ</string>
     <string name="describe_region_flat">phẳng hơn / tự nhiên hơn</string>
+    <string name="describe_asks_direction">Nhiều hơn hay ít hơn %1$s?</string>
+    <string name="describe_more">Nhiều hơn</string>
+    <string name="describe_less">Ít hơn</string>
     <string name="eq_exact_gain_title">Mức tăng chính xác · %1$s Hz</string>
     <string name="eq_exact_gain_label">Mức tăng (dB)</string>
     <string name="eq_exact_gain_hint">Bước 0,1 dB, từ %1$s đến %2$s dB.</string>
@@ -1679,5 +1682,9 @@ Giá trị cũ được sao lưu vào tệp trước khi ghi và cả hai bên �
     <string name="panel_have_recommended">Bạn đã có phiên bản được đề xuất</string>
     <string name="panel_install_it_again">Cài lại</string>
     <string name="panel_no_recommended">Không có phiên bản nào được đề xuất cho tai nghe này</string>
+    <string name="panel_borrowed_version">Tai nghe này dùng số phiên bản của một mẫu TigerBuilder nhưng không cho biết chúng là bo mạch nào (%1$s), nên không thể dựa vào phiên bản để biết mẫu của chúng. Phần mềm của mẫu đó có thể khiến chúng không dùng được nữa, vì vậy không có bản cập nhật nào được cung cấp cho chúng.</string>
+    <string name="panel_borrowed_version_blocked">⚠ Đã chặn cài đặt: tai nghe này dùng số phiên bản của một mẫu TigerBuilder nhưng không cho biết chúng là bo mạch nào (%1$s). Phần mềm của mẫu đó có thể khiến chúng không dùng được nữa, vì vậy không có phần mềm nào được cung cấp. Chưa ghi gì cả.</string>
     <string name="panel_tester_go_back">Bạn đang dùng phiên bản thử nghiệm. Hãy quay lại phiên bản được đề xuất nếu có sự cố.</string>
+    <string name="panel_help_huilian_recovery_title">Bản cập nhật Huilian bị dừng? Cách khôi phục</string>
+    <string name="panel_help_huilian_recovery_body">Giữ cả hai tai nghe ở ngoài hộp - đừng cho vào lại và đừng đóng nắp. Kết nối lại và cài lại cùng một phiên bản, từ cùng một tệp. Nếu bản cập nhật dừng trước khi bắt đầu ghi, chưa có gì được cài và không có gì bị ghi dở dang.</string>
 </resources>

@@ -69,6 +69,8 @@ class SessionTest {
         assertEquals(EQPreset.ULTRA_BASS, st.eqPreset)
         assertEquals("AB1571AM", st.chip!!.shortName)
         assertEquals(WriteAccess.VERIFIED, st.writeAccess)
+        assertEquals("S705", st.fotaCompany)
+        assertFalse(st.borrowsVersion)
         assertTrue(buds.written.any { it.contentEquals(FlyccCommand.requestInfo()) })
     }
 

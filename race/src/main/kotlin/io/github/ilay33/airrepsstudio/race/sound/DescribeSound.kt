@@ -31,8 +31,36 @@ object GraphicGain {
 /** A sound region a plain-words description can point at. The UI localises these. */
 enum class DescribeRegion { BASS, PUNCH, MUDDY, VOCALS, SHRILL, TREBLE, WARM, THIN, DULL, FLAT }
 
-/** One understood change: [deltaDb] is the signed peak change before the strength scale. */
-data class DescribeIntent(val region: DescribeRegion, val deltaDb: Double)
+/**
+ * How much a wish asks for, on this app's existing magnitude scale: slight was 1.5 dB, the default
+ * 3 dB and strong 4.5 dB, so those stay ([SUBTLE]/[MODERATE]/[STRONG]) and [TINY] sits under slight
+ * at 1 dB instead of taking over the old slight value. Upstream FlyEQ's parametric scale
+ * (tiny 1.5 / subtle 2.5 / moderate 4 / strong 6) is not copied: these deltas are graphic-band peaks
+ * and the panel's strength scale multiplies them again.
+ */
+enum class DescribeIntensity(val magnitudeDb: Double) {
+    TINY(1.0), SUBTLE(1.5), MODERATE(3.0), STRONG(4.5)
+}
+
+/** Which way a wish wants a region moved; also the answer to [DescribeResult.asksDirection]. */
+enum class DescribeDirection { MORE, LESS }
+
+/** Where a matched phrase sits in the typed text, for highlighting it in context. */
+data class DescribeSpan(val start: Int, val length: Int)
+
+/**
+ * One understood change: [deltaDb] is the signed peak change before the strength scale. [span] is
+ * the region words in the typed text and [cues] the amount/direction words that went with them
+ * ("a bit", "more"); both are null/empty when lowercasing changed the text length.
+ */
+data class DescribeIntent(
+    val region: DescribeRegion,
+    val deltaDb: Double,
+    val intensity: DescribeIntensity = DescribeIntensity.MODERATE,
+    val gentle: Boolean = false,
+    val span: DescribeSpan? = null,
+    val cues: List<DescribeSpan> = emptyList(),
+)
 
 /**
  * What "Describe your sound" understood, on-device only: a list of region changes and, when the text
@@ -41,6 +69,12 @@ data class DescribeIntent(val region: DescribeRegion, val deltaDb: Double)
 data class DescribeResult(
     val intents: List<DescribeIntent>,
     val basePreset: EQPreset? = null,
+    /**
+     * The wish names this region and that it should change, but not which way ("a subtle change to
+     * the bass"): the UI asks "more or less?" and parses again with that answer as `assuming`.
+     * Only set when nothing concrete was understood, so a candidate is never half-guessed.
+     */
+    val asksDirection: DescribeRegion? = null,
 ) {
     val understood: Boolean get() = intents.isNotEmpty() || basePreset != null
 
@@ -98,7 +132,13 @@ object DescribeSound {
     // Order matters: "vocals shrill" must hit SHRILL before VOCALS. [complaint] is the signed peak
     // correction when the word itself is the problem; null means direction comes from more/less.
     private val rules = listOf(
-        Rule(DescribeRegion.SHRILL, listOf("shrill", "harsh", "sibilant", "piercing", "sharp", "צורם", "צורמים", "צורמות", "חד מדי", "schrill", "scharf", "harsch"), -3.0),
+        // Sibilance phrases first and longest: "harsh S sounds" is one complaint, so its span claims
+        // the "harsh" inside it instead of counting harshness as a second change.
+        Rule(DescribeRegion.SHRILL, listOf("harsh s sounds", "harsh s sound", "sharp s sounds", "sharp s sound",
+            "scharfe s", "scharfes s", "harsh s", "sharp s", "das s", "the s", " s sounds", " s sound",
+            " s-sounds", " s-sound", " s laut", " s laute", " s lauten", "sibilance", "sibilant", "fizzy", "fizz",
+            "shrill", "harsh", "piercing", "sharp", "צורם", "צורמים", "צורמות", "חד מדי", "schrill", "scharf", "harsch",
+            "zischel", "zisch"), -3.0),
         Rule(DescribeRegion.MUDDY, listOf("muddy", "boomy", "bloated", "muffled bass", "בוצי", "מהדהד", "matschig", "dröhnend", "wummernd"), -3.0),
         Rule(DescribeRegion.DULL, listOf("dull", "muffled", "veiled", "lifeless", "עמום", "חנוק", "dumpf", "matt"), 3.0),
         Rule(DescribeRegion.THIN, listOf("thin", "tinny", "no body", "דק", "רזה", "dünn", "blechern"), 3.0),
@@ -110,50 +150,339 @@ object DescribeSound {
         Rule(DescribeRegion.FLAT, listOf("flat", "natural", "neutral", "balanced", "טבעי", "מאוזן", "שטוח", "neutral", "ausgewogen", "flach"), 1.0),
     )
 
+    // Bare "S" references only count when the S stands alone, not inside "the sound" / "das sind".
+    private val boundaryPhrases = setOf("harsh s sounds", "harsh s sound", "sharp s sounds", "sharp s sound",
+        "scharfe s", "scharfes s", "harsh s", "sharp s", "das s", "the s", " s sounds", " s sound",
+        " s-sounds", " s-sound", " s laut", " s laute", " s lauten")
+
     private val lessWords = listOf("less", "reduce", "lower", "cut", "too much", "too many", "overpowering", "dominates",
-        "פחות", "להוריד", "יותר מדי", "מדי", "too ", "weniger", "reduzier", "zu viel", "senken")
-    private val moreWords = listOf("more", "increase", "raise", "boost", "not enough", "lacking", "missing", "weak", "needs",
-        "יותר", "להוסיף", "חסר", "חלש", "mehr", "erhöhen", "fehlt", "zu wenig", "schwach")
-    private val slightWords = listOf("a bit", "a little", "slightly", "bit ", "קצת", "מעט", "etwas", "ein bisschen", "leicht")
-    private val strongWords = listOf("much more", "much less", "a lot", "very", "way", "really", "הרבה", "מאוד", "sehr", "deutlich")
+        "tame", "calm", "remove", "quieter", "softer", "lighter", "attenuat", "dial back", "ease off", "back off",
+        "decrease", "excess", "too loud", "too strong", "too intense", "not so much", "not that much",
+        "פחות", "להוריד", "להנמיך", "להחליש", "יותר מדי", "מדי", "too ",
+        "weniger", "reduzier", "zu viel", "zuviel", "senken", "senk", "leiser", "zu laut", "zu stark", "zu krass",
+        "zu heftig", "dämpfen", "zähmen", "runter", "nervt", "stört", "zurück", "absenken", "verringer",
+        "abschwäch", "schwächer", "übermächtig", "nicht so viel", "nicht so stark", "weniger stark")
+    private val moreWords = listOf("more", "increase", "raise", "boost", "not enough", "lacking", "lacks", "missing",
+        "weak", "louder", "stronger", "add", "enhance", "emphasi", "extra ", "too quiet", "barely any", "hardly any",
+        "underwhelming",
+        "יותר", "להוסיף", "להגביר", "לחזק", "חסר", "חלש",
+        "mehr", "erhöhen", "erhöh", "fehlt", "fehlen", "mangelt", "zu wenig", "schwach", "lauter", "stärker",
+        "kräftiger", "anheb", "verstärk", "hochdreh", "aufdreh", "rauf", "zu leise", "nicht genug")
+
+    // "turn the bass up", "dreh die Höhen runter": the small word after the verb says which way.
+    private val turnVerbs = listOf("turn", "bring", "dial", "crank", "bump", "pull", "push", "tone",
+        "dreh", "zieh", "schraub", "heb")
+    private val turnUp = setOf("up", "hoch", "auf", "an")
+    private val turnDown = setOf("down", "back", "ab", "runter")
+
+    /**
+     * How much, as whole words ("leicht" is not in "vielleicht"), English and German plus the Hebrew
+     * amounts that were already here. Where two overlap the longer one counts ("quite a bit" over
+     * "a bit", "ganz leicht" over "leicht"), per clause, so each part of a wish has its own amount.
+     */
+    private val amounts: List<Pair<String, DescribeIntensity>> = listOf(
+        DescribeIntensity.TINY to listOf(
+            "a tiny bit", "tiny bit", "tiny", "a teeny bit", "a wee bit", "a touch", "a tad", "tad", "a hair",
+            "a smidge", "a smidgen", "a hint", "a pinch", "a dash", "ever so slightly", "very slightly",
+            "very slight", "very subtle", "very subtly", "very gently", "minimal", "minimally",
+            "einen hauch", "hauch", "einen tick", "einen ticken", "tick", "ticken", "eine spur", "ne spur",
+            "eine nuance", "eine prise", "kaum merklich", "ganz leicht", "ganz leichte", "ganz leichten",
+            "ganz sanft", "ganz dezent", "ganz kleines bisschen", "ein ganz kleines bisschen",
+            "ein klitzekleines bisschen", "ein klein wenig", "klein wenig", "טיפה", "טיפונת", "ממש קצת",
+        ),
+        DescribeIntensity.SUBTLE to listOf(
+            // common typos first, as upstream has them
+            "a bitt", "bitt", "abit", "a litle", "a litte", "slighly", "slighty", "sligthly",
+            "ein bischen", "bischen", "ein bißchen", "bißchen", "bisschn", "bissle", "bissel",
+            "a bit", "a little", "a little bit", "little bit", "bit", "slightly", "slight", "somewhat",
+            "some more", "a notch", "small", "minor", "mildly", "kinda", "kind of", "sort of", "subtle",
+            "subtly", "not much more", "not much less", "not a lot more", "not a lot less", "not a lot",
+            "ein bisschen", "bisschen", "ein bisserl", "bisserl", "bissl", "bissi", "bisschen was", "etwas",
+            "leicht", "leichte", "leichten", "leichter", "leichtes", "ein wenig", "kleine", "kleinen",
+            "nicht viel mehr", "קצת", "מעט",
+        ),
+        DescribeIntensity.MODERATE to listOf(
+            "quite a bit", "a good bit", "a fair bit", "a decent amount", "quite", "noticeably", "noticeable",
+            "moderately", "moderate", "ein gutes stück", "ein ganzes stück", "ziemlich", "spürbar", "merklich",
+            "די הרבה",
+        ),
+        DescribeIntensity.STRONG to listOf(
+            "alot", "a lot", "lots", "a ton", "tons", "loads", "much more", "much less", "much too", "far more",
+            "far less", "far too", "way too", "way more", "way less", "way", "very", "super", "mega", "really",
+            "extreme", "extremely", "massive", "massively", "heavily", "hugely", "huge", "big", "significantly",
+            "considerably", "substantially", "drastically",
+            "viel zu", "viel mehr", "viel weniger", "sehr", "extrem", "extreme", "extremen", "extremer",
+            "richtig", "total", "voll", "übelst", "massiv", "massive", "massiven", "deutlich", "erheblich",
+            "wesentlich", "ordentlich", "kräftig", "einiges", "drastisch", "gewaltig", "הרבה", "מאוד",
+        ),
+    ).flatMap { (size, list) -> list.map { it to size } }.sortedByDescending { it.first.length }
+
+    /** Say that something should change, not which way. */
+    private val changeWords = listOf("change", "adjust", "tweak", "alter", "modif", "fine-tune",
+        "änder", "anpass", "justier", "לשנות", "שינוי", "תשנה", "לכוון")
+
+    // "ohne zu übertreiben" / "sanft" / "not too much": keep it gentle, so the amount drops to subtle
+    // (a tiny amount stays tiny). The "too much" inside "not too much" is not a reduce cue.
+    private val gentleCues = listOf("ohne zu übertreiben", "ohne sie zu übertreiben", "nicht übertreiben",
+        "nicht übertrieben", "sanft", "dezent", "nicht nervig", "nicht zu viel", "natürlich", "subtle",
+        "not too much", "keep it natural", "gentle", "gently", "behutsam", "בעדינות", "לא להגזים", "בלי להגזים")
+
+    // "not so / nicht so <quality>" softens one notch; explicit amounts ("not so much") do not.
+    private val softenCues = listOf("nicht ganz so", "nicht so", "not quite so", "not so", "not as", "ned so")
+    private val softenExclude = listOf("nicht so viel", "nicht so stark", "not so much", "not that much")
+
+    /** A matched phrase in the padded lowercase text; spans shift by one back to the typed text. */
+    private data class Match(val start: Int, val end: Int) {
+        val length: Int get() = end - start
+    }
+
+    private fun occurrences(phrase: String, text: String, from: Int, to: Int): List<Match> {
+        val out = ArrayList<Match>()
+        var at = text.indexOf(phrase, from)
+        while (at >= 0 && at + phrase.length <= to) {
+            out.add(Match(at, at + phrase.length))
+            at = text.indexOf(phrase, at + 1)
+        }
+        return out
+    }
+
+    /** Whole-word occurrences: a letter on either side means the phrase is part of another word. */
+    private fun wholeWordOccurrences(phrase: String, text: String, from: Int, to: Int): List<Match> =
+        occurrences(phrase, text, from, to).filter { m ->
+            (m.start == 0 || !text[m.start - 1].isLetter()) &&
+                (m.end >= text.length || !text[m.end].isLetter())
+        }
+
+    /** Amounts in one clause: longest whole-word phrase wins where phrases overlap. */
+    private fun amountsIn(text: String, from: Int, to: Int): List<Pair<Match, DescribeIntensity>> {
+        val found = ArrayList<Pair<Match, DescribeIntensity>>()
+        for ((phrase, intensity) in amounts) {
+            for (m in wholeWordOccurrences(phrase, text, from, to)) {
+                if (found.any { it.first.start < m.end && m.start < it.first.end }) continue
+                found.add(m to intensity)
+            }
+        }
+        return found.sortedBy { it.first.start }
+    }
+
+    /** Expand a match to the whole word(s) it touches ("vocal" in "vocals", "reduzier" in "reduzieren"). */
+    private fun wholeWord(m: Match, text: String): Match {
+        var lo = m.start
+        var hi = m.end
+        while (lo < hi && !text[lo].isLetter()) lo++
+        while (hi > lo && !text[hi - 1].isLetter()) hi--
+        while (lo > 0 && text[lo - 1].isLetter()) lo--
+        while (hi < text.length && text[hi].isLetter()) hi++
+        return Match(lo, hi)
+    }
+
+    /** Clause ranges in the padded text, split on punctuation and joining words, in reading order. */
+    private fun clauseRanges(text: String): List<IntRange> {
+        val cuts = listOf(",", ";", "\n", " and ", " but ", " then ", " plus ",
+            " und ", " aber ", " dann ", " jedoch ", " וגם ", " אבל ")
+        val ranges = ArrayList<IntRange>()
+        var start = 0
+        var i = 0
+        while (i < text.length) {
+            val cut = cuts.firstOrNull { text.startsWith(it, i) }
+            if (cut == null) {
+                i++
+            } else {
+                if (i > start) ranges.add(start until i)
+                i += cut.length
+                start = i
+            }
+        }
+        if (start < text.length) ranges.add(start until text.length)
+        return ranges
+    }
+
+    /** "turn the bass up" in one clause: the direction word after a turn verb, if there is one. */
+    private fun turnDirection(text: String, from: Int, to: Int): Pair<Match, DescribeDirection>? {
+        val words = Regex("\\p{L}+").findAll(text.substring(from, to)).toList()
+        for ((index, word) in words.withIndex()) {
+            if (turnVerbs.none { word.value.startsWith(it) }) continue
+            for (next in words.drop(index + 1).take(6)) {
+                val direction = when (next.value) {
+                    in turnUp -> DescribeDirection.MORE
+                    in turnDown -> DescribeDirection.LESS
+                    else -> null
+                } ?: continue
+                return Match(from + next.range.first, from + next.range.last + 1) to direction
+            }
+        }
+        return null
+    }
 
     /**
      * Parses [text]. [presetNames] maps factory presets to the names this model shows (e.g. the Max
-     * calls raw 2 "Pure Voice"); the display names are always recognised too.
+     * calls raw 2 "Pure Voice"); the display names are always recognised too. [assuming] is the
+     * answer to a previous result's [DescribeResult.asksDirection]: a wish that named a region and a
+     * change but no direction is then read that way.
      */
-    fun parse(text: String, presetNames: Map<EQPreset, String> = emptyMap()): DescribeResult {
-        val lower = " " + text.lowercase().trim() + " "
+    fun parse(
+        text: String,
+        presetNames: Map<EQPreset, String> = emptyMap(),
+        assuming: DescribeDirection? = null,
+    ): DescribeResult {
+        val lowered = text.lowercase()
+        // Spans only line up when lowercasing kept the length (German and Hebrew text does).
+        val spansReliable = lowered.length == text.length
+        val lower = " " + lowered + " "
         // This model's own names first: on the Max V3 raw 2 is "Pure Voice", not the display-name raw 1.
         val base = EQPreset.entries.firstOrNull { preset ->
             presetNames[preset]?.takeIf { it.isNotBlank() }?.let { lower.contains(it.lowercase()) } == true
         } ?: EQPreset.entries.firstOrNull { preset -> lower.contains(preset.displayName.lowercase()) }
-        val clauses = lower.split(',', ';', '\n')
-            .flatMap { it.split(" and ", " but ", " וגם ", " אבל ", " und ", " aber ") }
-        val found = linkedMapOf<DescribeRegion, Double>()
-        for (clause in clauses) {
-            val rule = rules.firstOrNull { r -> r.words.any { clause.contains(it) } } ?: continue
-            // A clause that only names the liked preset ("i like pure voice") is not a vocals change.
-            if (rule.region == DescribeRegion.VOCALS && base != null &&
-                listOfNotNull(presetNames[base], base.displayName).any { clause.contains(it.lowercase()) } &&
-                !clause.contains("vocal") && !clause.contains("קולות")
-            ) continue
-            val magnitude = when {
-                slightWords.any { clause.contains(it) } -> 1.5
-                strongWords.any { clause.contains(it) } -> 4.5
-                else -> 3.0
-            }
-            val delta = if (rule.complaint != null) {
-                // Complaint words carry their direction; "less shrill" must not flip to a boost.
-                if (rule.region == DescribeRegion.FLAT) 1.0 else rule.complaint * (magnitude / 3.0)
-            } else when {
-                lessWords.any { clause.contains(it) } -> -magnitude
-                moreWords.any { clause.contains(it) } -> magnitude
-                // A bare noun ("bass") reads as wanting more of it; the preview shows it before keeping.
-                else -> magnitude
-            }
-            found[rule.region] = (found[rule.region] ?: 0.0) + delta
+
+        fun spanOf(m: Match): DescribeSpan? {
+            if (!spansReliable) return null
+            val whole = wholeWord(m, lower)
+            // The padded text is the typed text shifted by one; clamp back into it.
+            val start = (whole.start - 1).coerceIn(0, text.length)
+            val end = (whole.end - 1).coerceIn(start, text.length)
+            return DescribeSpan(start, end - start)
         }
-        return DescribeResult(found.map { (region, delta) -> DescribeIntent(region, delta) }, base)
+
+        val clauses = clauseRanges(lower)
+        val clauseAmounts = clauses.map { amountsIn(lower, it.first, it.last + 1) }
+        val gentleClauses = clauses.indices.filter { i ->
+            gentleCues.any { lower.indexOf(it, clauses[i].first) in clauses[i] }
+        }.toSet()
+        val softened = softenCues.any { lower.contains(it) } && softenExclude.none { lower.contains(it) }
+        // Words already claimed by a longer phrase ("harsh" inside "harsh S sounds") do not count again.
+        val claimed = ArrayList<Pair<Match, DescribeRegion>>()
+        val found = linkedMapOf<DescribeRegion, DescribeIntent>()
+        var asks: DescribeRegion? = null
+
+        for ((index, clause) in clauses.withIndex()) {
+            val from = clause.first
+            val to = clause.last + 1
+            val clauseText = lower.substring(from, to)
+            // Region rules in priority order; within a rule the longest phrase wins, so a sibilance
+            // phrase claims its words before plain "harsh" can fire on its own.
+            var rule: Rule? = null
+            var regionMatch: Match? = null
+            for (candidate in rules) {
+                val match = candidate.words
+                    .flatMap { phrase ->
+                        occurrences(phrase, lower, from, to).filter { m ->
+                            phrase !in boundaryPhrases ||
+                                m.end >= lower.length || !lower[m.end].isLetter()
+                        }
+                    }
+                    .filter { m -> claimed.none { (c, region) ->
+                        region != candidate.region && m.start >= c.start && m.end <= c.end
+                    } }
+                    .maxWithOrNull(compareBy<Match> { it.length }.thenBy { -it.start })
+                    ?: continue
+                rule = candidate
+                regionMatch = match
+                break
+            }
+            val matchedRule = rule ?: continue
+            val match = regionMatch ?: continue
+            // A clause that only names the liked preset ("i like pure voice") is not a vocals change.
+            if (matchedRule.region == DescribeRegion.VOCALS && base != null &&
+                listOfNotNull(presetNames[base], base.displayName).any { clauseText.contains(it.lowercase()) } &&
+                !clauseText.contains("vocal") && !clauseText.contains("קולות")
+            ) continue
+
+            val amount = clauseAmounts[index].minByOrNull { kotlin.math.abs(it.first.start - match.start) }
+            // Gentle in this clause, or said afterwards on its own ("more bass, gently") when this
+            // clause names no amount of its own.
+            val gentle = index in gentleClauses ||
+                (gentleClauses.isNotEmpty() && clauseAmounts[index].isEmpty())
+            var intensity = amount?.second ?: DescribeIntensity.MODERATE
+            if (gentle && intensity != DescribeIntensity.TINY) intensity = DescribeIntensity.SUBTLE
+            if (softened && intensity != DescribeIntensity.TINY) {
+                intensity = if (intensity == DescribeIntensity.STRONG) {
+                    DescribeIntensity.MODERATE
+                } else {
+                    DescribeIntensity.SUBTLE
+                }
+            }
+            val magnitude = intensity.magnitudeDb
+
+            // Direction: the nearest boost/reduce cue to the region words in this clause. The
+            // "too much" inside a gentle "not too much" is masked out first.
+            val masked = clauseText.replace("not too much", "            ")
+                .replace("nicht zu viel", "             ")
+            fun nearestCue(words: List<String>): Match? = words
+                .flatMap { occurrences(it, masked, 0, masked.length) }
+                .map { Match(from + it.start, from + it.end) }
+                .minByOrNull { kotlin.math.abs(it.start - match.start) }
+            val turn = turnDirection(lower, from, to)
+            val moreCue = listOfNotNull(
+                nearestCue(moreWords),
+                turn?.takeIf { it.second == DescribeDirection.MORE }?.first,
+            ).minByOrNull { kotlin.math.abs(it.start - match.start) }
+            val lessCue = listOfNotNull(
+                nearestCue(lessWords),
+                turn?.takeIf { it.second == DescribeDirection.LESS }?.first,
+            ).minByOrNull { kotlin.math.abs(it.start - match.start) }
+            val direction = when {
+                moreCue != null && lessCue != null ->
+                    if (kotlin.math.abs(moreCue.start - match.start) <
+                        kotlin.math.abs(lessCue.start - match.start)
+                    ) DescribeDirection.MORE else DescribeDirection.LESS
+                moreCue != null -> DescribeDirection.MORE
+                lessCue != null -> DescribeDirection.LESS
+                else -> null
+            }
+
+            val wantsChange = amount != null || gentle ||
+                changeWords.any { clauseText.contains(it) }
+            val delta = if (matchedRule.complaint != null) {
+                // Complaint words carry their direction; "less shrill" must not flip to a boost.
+                if (matchedRule.region == DescribeRegion.FLAT) 1.0
+                else matchedRule.complaint * (magnitude / 3.0)
+            } else when (direction) {
+                DescribeDirection.LESS -> -magnitude
+                DescribeDirection.MORE -> magnitude
+                null -> when {
+                    // A target plus a change but no direction asks, instead of guessing.
+                    wantsChange && assuming == null -> {
+                        if (asks == null) asks = matchedRule.region
+                        continue
+                    }
+                    wantsChange && assuming == DescribeDirection.LESS -> -magnitude
+                    // A bare noun ("bass") reads as wanting more of it; the preview shows it first.
+                    else -> magnitude
+                }
+            }
+
+            claimed.add(match to matchedRule.region)
+            val cues = ArrayList<DescribeSpan>()
+            amount?.let { spanOf(it.first)?.let(cues::add) }
+            val directionCue = when {
+                matchedRule.complaint != null -> lessCue ?: moreCue
+                delta < 0 -> lessCue
+                else -> moreCue
+            }
+            // A cue inside the amount phrase ("not much more") is already shown with the amount.
+            if (directionCue != null &&
+                (amount == null || directionCue.start < amount.first.start ||
+                    directionCue.end > amount.first.end)
+            ) {
+                spanOf(directionCue)?.let { if (it !in cues) cues.add(it) }
+            }
+            val intent = DescribeIntent(
+                region = matchedRule.region,
+                deltaDb = delta,
+                intensity = intensity,
+                gentle = gentle,
+                span = spanOf(match),
+                cues = cues,
+            )
+            val previous = found[matchedRule.region]
+            found[matchedRule.region] = if (previous == null) intent
+                else previous.copy(deltaDb = previous.deltaDb + delta)
+        }
+        return DescribeResult(
+            intents = found.values.toList(),
+            basePreset = base,
+            asksDirection = if (found.isEmpty()) asks else null,
+        )
     }
 }
 

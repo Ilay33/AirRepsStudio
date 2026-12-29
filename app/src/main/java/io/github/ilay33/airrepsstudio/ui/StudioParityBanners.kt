@@ -137,7 +137,7 @@ internal fun AppleModeHintBanner(model: AppModel, buds: BudsState, onOpenIdentit
     var appleModeOff by remember { mutableStateOf<Boolean?>(null) }
     val firmware = buds.chip?.firmware
     val project = FirmwareFileVerify.extractProjectCode(firmware)
-    val repairAvailable = IdentityCheck.repairFirmwareOk(project, firmware)
+    val repairAvailable = !buds.borrowsVersion && IdentityCheck.repairFirmwareOk(project, firmware)
     LaunchedEffect(buds.isReady, firmware, dismissed) {
         appleModeOff = null
         if (dismissed || model.isDemo || !buds.isReady || !repairAvailable) return@LaunchedEffect

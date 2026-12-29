@@ -1648,6 +1648,9 @@
     <string name="describe_region_thin">тело</string>
     <string name="describe_region_dull">ясность</string>
     <string name="describe_region_flat">ровнее / естественнее</string>
+    <string name="describe_asks_direction">Больше или меньше: %1$s?</string>
+    <string name="describe_more">Больше</string>
+    <string name="describe_less">Меньше</string>
     <string name="eq_exact_gain_title">Точное усиление · %1$s Гц</string>
     <string name="eq_exact_gain_label">Усиление (дБ)</string>
     <string name="eq_exact_gain_hint">Шаги по 0,1 дБ, от %1$s до %2$s дБ.</string>
@@ -1701,5 +1704,9 @@
     <string name="panel_have_recommended">У вас рекомендуемая версия</string>
     <string name="panel_install_it_again">Установить ещё раз</string>
     <string name="panel_no_recommended">Для этих наушников нет рекомендуемой версии</string>
+    <string name="panel_borrowed_version">Эти наушники используют номер версии одной из моделей TigerBuilder, но не сообщают, какая у них плата (%1$s), поэтому по версии нельзя определить их модель. Прошивка той модели может сделать их непригодными к использованию, поэтому обновление для них не предлагается.</string>
+    <string name="panel_borrowed_version_blocked">⚠ Установка заблокирована: эти наушники используют номер версии одной из моделей TigerBuilder, но не сообщают, какая у них плата (%1$s). Прошивка той модели может сделать их непригодными к использованию, поэтому прошивка не предлагается. Ничего не было записано.</string>
     <string name="panel_tester_go_back">Вы используете тестовую версию. Вернитесь к рекомендуемой, если что-то работает неправильно.</string>
+    <string name="panel_help_huilian_recovery_title">Обновление Huilian прервалось? Как восстановиться</string>
+    <string name="panel_help_huilian_recovery_body">Держите оба наушника вне кейса - не кладите их обратно и не закрывайте крышку. Подключитесь снова и установите ту же версию из того же файла ещё раз. Если обновление остановилось до начала записи, ничего не было установлено и ничего не записано наполовину.</string>
 </resources>

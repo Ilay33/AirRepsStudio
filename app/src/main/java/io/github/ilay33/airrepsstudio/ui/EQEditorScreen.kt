@@ -70,6 +70,7 @@ import io.github.ilay33.airrepsstudio.race.sound.AirohaPEQ
 import io.github.ilay33.airrepsstudio.race.sound.BandText
 import io.github.ilay33.airrepsstudio.race.sound.CustomEQ
 import io.github.ilay33.airrepsstudio.race.sound.EQMode
+import io.github.ilay33.airrepsstudio.race.sound.DescribeDirection
 import io.github.ilay33.airrepsstudio.race.sound.DescribeRegion
 import io.github.ilay33.airrepsstudio.race.sound.DescribeSound
 import io.github.ilay33.airrepsstudio.race.sound.GraphicEQ
@@ -547,6 +548,8 @@ private fun describeRegionLabel(region: DescribeRegion): String = stringResource
 @Composable
 private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.ilay33.airrepsstudio.race.protocol.BudsState) {
     var text by rememberSaveable(eq.id) { mutableStateOf("") }
+    // Answer to "more or less?" for a wish that named a change but no direction; reset on retype.
+    var assuming by rememberSaveable(eq.id) { mutableStateOf<String?>(null) }
     var strengthIndex by rememberSaveable(eq.id) { mutableIntStateOf(1) }
     val strengths = listOf(0.6, 1.0, 1.5)
     val strength = strengths[strengthIndex.coerceIn(strengths.indices)]
@@ -560,8 +563,9 @@ private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.il
     val presetNames = remember(buds, eq.id) {
         AppModel.availablePresets(buds).associateWith { model.presetName(it, buds) }
     }
-    val result = remember(text, presetNames) {
-        if (text.isBlank()) null else DescribeSound.parse(text, presetNames)
+    val result = remember(text, presetNames, assuming) {
+        if (text.isBlank()) null
+        else DescribeSound.parse(text, presetNames, assuming?.let { DescribeDirection.valueOf(it) })
     }
     val candidate = result?.takeIf { it.understood }?.applyTo(original ?: eq, strength)
 
@@ -593,7 +597,7 @@ private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.il
                 color = StudioDesign.secondary)
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it.take(200); message = null },
+                onValueChange = { text = it.take(200); assuming = null; message = null },
                 placeholder = { Text(stringResource(R.string.describe_placeholder)) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = TextFieldDefaults.colors(focusedContainerColor = StudioDesign.glassFill,
@@ -603,7 +607,20 @@ private fun DescribeSoundPanel(model: AppModel, eq: CustomEQ, buds: io.github.il
                     focusedLabelColor = StudioDesign.accent, unfocusedLabelColor = StudioDesign.secondary,
                     cursorColor = StudioDesign.accent),
             )
-            if (text.isNotBlank() && result != null && !result.understood) {
+            val asksDirection = result?.asksDirection
+            if (asksDirection != null) {
+                // The wish named a change but not which way: ask, then re-parse assuming the answer.
+                Text(stringResource(R.string.describe_asks_direction, describeRegionLabel(asksDirection)),
+                    style = MaterialTheme.typography.bodySmall, color = StudioDesign.text)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassPillButton(stringResource(R.string.describe_more), primary = true) {
+                        assuming = DescribeDirection.MORE.name
+                    }
+                    GlassPillButton(stringResource(R.string.describe_less), primary = false) {
+                        assuming = DescribeDirection.LESS.name
+                    }
+                }
+            } else if (text.isNotBlank() && result != null && !result.understood) {
                 Text(stringResource(R.string.describe_not_understood),
                     style = MaterialTheme.typography.bodySmall, color = StudioDesign.secondary)
             }

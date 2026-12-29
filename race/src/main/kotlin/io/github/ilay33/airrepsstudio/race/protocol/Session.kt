@@ -5,6 +5,7 @@ import io.github.ilay33.airrepsstudio.race.device.Diagnostics
 import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 import io.github.ilay33.airrepsstudio.race.device.IdentityCheck
 import io.github.ilay33.airrepsstudio.race.device.rawName
+import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
 import io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
 import io.github.ilay33.airrepsstudio.race.firmware.FotaChannel
 import io.github.ilay33.airrepsstudio.race.firmware.FotaFlash
@@ -178,7 +179,11 @@ data class BudsState(
     val transparencyGain: Int? = null,
     /** The last `0x2100/09` info answer (payload from `09`): byte 1 is Flycc's project id ([CloneModels.detect]). */
     val deviceInfo: ByteArray? = null,
+    /** FOTA company from AE info `0x1C09`, read once per connection; null until read or unanswered. */
+    val fotaCompany: String? = null,
 ) {
+    /** Borrowed TigerBuilder version number: no update offer or flash (see FirmwareCatalog). */
+    val borrowsVersion: Boolean get() = FirmwareCatalog.borrowsVersion(fotaCompany)
     val noiseControl: NoiseControl? get() = settings?.noiseControl
     /** Whether this chip has the transparency level (firmware traced: AB1571 only). */
     val supportsTransparencyGain: Boolean get() = TransparencyGain.isSupported(chip)
@@ -747,6 +752,7 @@ class BudsSession(
             readBattery()
             readSettings()
             readBuildInfoOnce()
+            readFotaCompanyOnce()
             Unit
         }
         refreshTask = task
@@ -781,6 +787,35 @@ class BudsSession(
             request(FlyccCommand.requestBuildInfo(), 1_500) { it is FlyccMessage.Other && it.packet.id == RaceID.BUILD_INFO }
         }.getOrNull() as? FlyccMessage.Other
         msg?.let { m -> _state.update { it.copy(buildInfo = BuildInfo.parse(m.packet.payload)) } }
+    }
+
+    private var fotaCompanyRead = false
+
+    /**
+     * Reads the FOTA company once per connection (AE info `0x1C09`, read
+     * only, exact shape already allowlisted for the S52 check; buds that
+     * do not answer it are asked once). A company naming no TigerBuilder
+     * project means the version number is borrowed (see FirmwareCatalog).
+     */
+    private suspend fun readFotaCompanyOnce() {
+        if (fotaCompanyRead || _state.value.chip == null) return
+        fotaCompanyRead = true
+        val msg = runCatching {
+            request(RaceFrame.encode(RaceType.COMMAND, S52Sounds.CMD_AE_INFO, bytesOf(0x01, 0xFF)), 1_500) {
+                it is FlyccMessage.Other && it.packet.id == S52Sounds.CMD_AE_INFO &&
+                    it.packet.type == RaceType.INDICATION
+            }
+        }.getOrNull() as? FlyccMessage.Other
+        val company = msg?.let { S52Sounds.parseAeInfo(it.packet.payload).first }
+        if (company != null) _state.update { it.copy(fotaCompany = company) }
+    }
+
+    /** Borrowed-version refusal, after a last chance to read the company. */
+    private suspend fun requireNotBorrowed() {
+        readFotaCompanyOnce()
+        val company = _state.value.fotaCompany
+        if (FirmwareCatalog.borrowsVersion(company))
+            throw BudsError.Blocked(FirmwareCatalog.borrowedVersionReason(company))
     }
 
     /**
@@ -1231,9 +1266,14 @@ class BudsSession(
         // know, so the old one can always be written back.
         val s = _state.value
         if (s.chip?.isVerified != true && s.settings?.value(option)?.let { it in option.values } != true) throw BudsError.Rejected
-        // Max color: Gen 1 clamps to 0..4, Gen 2 (info flags2 0x40) to 0..9, like the site.
-        val effective = if (option == BudsOption.MAX_COLOR)
-            ExtraSetting.clampMaxColor(value, s.deviceInfo) else value
+        // Max colour: refuse, never clamp or cross tables. 0..4 stays 0..4 (picked Max V3 / Gen 1 included);
+        // 5..9 only from a current 5..9 on project 0x81 with info flags2 bit 6, and never back down to 0..4.
+        // An unknown current colour refuses too: the band cannot be proven. The guard re-checks at send.
+        if (option == BudsOption.MAX_COLOR &&
+            !ExtraSetting.maxColorWriteAllowed(s.settings?.value(option), value, s.deviceInfo))
+            throw BudsError.Blocked("Max colour $value refused from current " +
+                "${s.settings?.value(option)}: 0..4 and 5..9 never cross")
+        val effective = value
         setAndVerify(FlyccCommand.set(option, effective), option.raw,
             "${option.logName} → $effective") { it.value(option) == effective }
     }
@@ -1668,6 +1708,7 @@ class BudsSession(
      */
     suspend fun enableAppleMode(): IdentityCheck.Result {
         checkWritable()
+        requireNotBorrowed()
         val chip = _state.value.chip
         val project = FirmwareFileVerify.extractProjectCode(chip?.firmware)
         if (project !in setOf("S705", "S865"))
@@ -2125,6 +2166,10 @@ class BudsSession(
      */
     /** Read-only: hash active CM4+ROFS (0x0431) and match Studio's catalog. */
     suspend fun verifyInstalledFirmware(): InstalledFirmwareVerify.Result {
+        // Borrowed version: no catalog entry fits these earbuds.
+        readFotaCompanyOnce()
+        if (_state.value.borrowsVersion)
+            return InstalledFirmwareVerify.classify(null, null, null)
         val project = FirmwareFileVerify.extractProjectCode(_state.value.chip?.firmware)
         val cm4Length = InstalledFirmwareVerify.ENTRIES.firstOrNull { it.project == project }?.cm4Length
             ?: return InstalledFirmwareVerify.classify(project, null, null)
@@ -2221,6 +2266,7 @@ class BudsSession(
         image: ByteArray, onProgress: (FotaProgress) -> Unit = {},
     ): S52Sounds.Check {
         ensureChip()
+        requireNotBorrowed()
         return withS52Lock { S52SoundRestore(s52Channel(), onProgress).check(image) }
     }
 
@@ -2234,6 +2280,7 @@ class BudsSession(
     ): S52Sounds.Result {
         if (!writesAllowed()) throw BudsError.Blocked("earbuds not recognised yet")
         ensureChip()
+        requireNotBorrowed()
         val battery = _state.value.battery
         fun level(percent: Int?) = percent?.takeIf { it in 1..100 }
         val charging = battery?.left?.charging == true || battery?.right?.charging == true
@@ -2251,6 +2298,7 @@ class BudsSession(
 
     suspend fun flashFirmware(data: ByteArray, onProgress: (FotaProgress) -> Unit): FotaPackageInfo {
         checkWritable()
+        requireNotBorrowed()
         val s = _state.value
         val chip = s.chip ?: throw BudsError.UnverifiedChip("unknown")
         if (!chip.isVerified) throw BudsError.UnverifiedChip(chip.shortName)
@@ -2291,6 +2339,7 @@ class BudsSession(
                 FotaFlash(channel, onProgress).flash(
                     data, chip.firmware,
                     level(battery?.left?.percent), level(battery?.right?.percent),
+                    company = s.fotaCompany,
                 )
             }
         } finally {
@@ -2318,6 +2367,8 @@ class BudsSession(
     ): FotaPackageInfo {
         if (!writesAllowed()) throw BudsError.Blocked("earbuds not recognised yet")
         ensureChip()
+        // Borrowed first: a confirmed Max project does not lift it.
+        requireNotBorrowed()
         val s = _state.value
         val chip = s.chip ?: throw BudsError.UnverifiedChip("unknown")
         if (!s.isReady) throw BudsError.NotConnected
@@ -2354,7 +2405,8 @@ class BudsSession(
                     }
                 }
                 MaxFlash(channel, onProgress).flashSingle(
-                    data, deviceProject, chip.name, chip.firmware, fileName, battery, confirmation)
+                    data, deviceProject, chip.name, chip.firmware, fileName, battery, confirmation,
+                    company = s.fotaCompany)
             }
         } finally {
             if (_state.value.isReady && keepAliveMillis > 0) {
@@ -2371,7 +2423,11 @@ class BudsSession(
 
     private fun send(frame: ByteArray) {
         val chip = _state.value.chip
-        val verdict = OutgoingGuard.check(frame, chip?.firmware, chip?.name)
+        // Max colour context for the guard: info answer + colour read now, so setting 27 cannot cross tables
+        // even on a path that did not go through setOption (backup restore, lab).
+        val verdict = OutgoingGuard.check(frame, chip?.firmware, chip?.name,
+            deviceInfo = _state.value.deviceInfo,
+            currentMaxColor = _state.value.settings?.value(BudsOption.MAX_COLOR))
         if (!verdict.allowed) throw BudsError.Blocked(verdict.reason)
         try {
             transport.write(frame)
@@ -2513,9 +2569,10 @@ class BudsSession(
         // Custom curve unknown after a reconnect (RAM only), other buds may connect next.
         _state.update {
             it.copy(isReady = false, isSilent = false, customEQ = null, customSlots = null, chip = null, chipUnknown = false, deviceInfo = null,
-                buildInfo = null, audioLink = null, transparencyGain = null)
+                buildInfo = null, audioLink = null, transparencyGain = null, fotaCompany = null)
         }
         buildInfoRead = false
+        fotaCompanyRead = false
         keepAlive?.cancel()
         append(LogEntry.Direction.INFO, "Disconnected")
         for (w in waiters.toList()) w.result.completeExceptionally(BudsError.NotConnected)

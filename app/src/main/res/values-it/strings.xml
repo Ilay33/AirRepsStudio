@@ -1626,6 +1626,9 @@ Il vecchio valore viene salvato in un file prima della scrittura ed entrambi gli
     <string name="describe_region_thin">corpo</string>
     <string name="describe_region_dull">chiarezza</string>
     <string name="describe_region_flat">più piatto / più naturale</string>
+    <string name="describe_asks_direction">Più o meno %1$s?</string>
+    <string name="describe_more">Più</string>
+    <string name="describe_less">Meno</string>
     <string name="eq_exact_gain_title">Guadagno esatto · %1$s Hz</string>
     <string name="eq_exact_gain_label">Guadagno (dB)</string>
     <string name="eq_exact_gain_hint">Passi da 0,1 dB, da %1$s a %2$s dB.</string>
@@ -1679,5 +1682,9 @@ Il vecchio valore viene salvato in un file prima della scrittura ed entrambi gli
     <string name="panel_have_recommended">Hai la versione consigliata</string>
     <string name="panel_install_it_again">Installala di nuovo</string>
     <string name="panel_no_recommended">Nessuna versione è consigliata per questi auricolari</string>
+    <string name="panel_borrowed_version">Questi auricolari usano il numero di versione di un modello TigerBuilder, ma non dicono quale scheda sono (%1$s), quindi la versione non permette di sapere il loro modello. Il firmware di quel modello potrebbe renderli inutilizzabili, perciò non viene offerto loro nessun aggiornamento.</string>
+    <string name="panel_borrowed_version_blocked">⚠ Installazione bloccata: questi auricolari usano il numero di versione di un modello TigerBuilder, ma non dicono quale scheda sono (%1$s). Il firmware di quel modello potrebbe renderli inutilizzabili, perciò non ne viene offerto nessuno. Non è stato scritto nulla.</string>
     <string name="panel_tester_go_back">Stai usando una versione di prova. Torna alla versione consigliata se qualcosa non va.</string>
+    <string name="panel_help_huilian_recovery_title">Aggiornamento Huilian interrotto? Come recuperarlo</string>
+    <string name="panel_help_huilian_recovery_body">Tieni entrambi gli auricolari fuori dalla custodia: non rimetterli dentro e non chiudere il coperchio. Ricollegati e installa di nuovo la stessa versione, dallo stesso file. Se l\'aggiornamento si è interrotto prima dell\'inizio della scrittura, non è stato installato nulla e nulla è rimasto scritto a metà.</string>
 </resources>

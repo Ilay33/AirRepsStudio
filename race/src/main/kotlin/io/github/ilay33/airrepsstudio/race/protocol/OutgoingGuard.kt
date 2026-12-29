@@ -1,5 +1,6 @@
 package io.github.ilay33.airrepsstudio.race.protocol
 
+import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 import io.github.ilay33.airrepsstudio.race.firmware.FotaFlash
 import io.github.ilay33.airrepsstudio.race.firmware.FotaPackage
 import io.github.ilay33.airrepsstudio.race.firmware.NodCorrection
@@ -87,12 +88,32 @@ object OutgoingGuard {
      * shapes/values; this overload adds the context:
      * - setting-33 test values only on their exact test firmware;
      * - on an S52, erase/write (direct or relayed) only as exact
-     *   sound-area shapes ([S52Sounds.checkChangeFrame]) — generic S52
-     *   flashing stays blocked at the guard, not just in preflight.
+     *   sound-area shapes ([S52Sounds.checkChangeFrame]) - generic S52
+     *   flashing stays blocked at the guard, not just in preflight;
+     * - Max colour (setting 27) never crosses the 0..4 / 5..9 tables:
+     *   5..9 needs a current 5..9 on project 0x81 with info flags2 bit 6
+     *   ([ExtraSetting.maxColorWriteAllowed]), and a current 5..9 refuses
+     *   0..4. [deviceInfo]/[currentMaxColor] are that context; without it
+     *   a 5..9 write is refused here (the stateless [check] has no context
+     *   and keeps the plain 0..9 allowlist for shape-only callers).
      * Everything else is exactly the stateless verdict.
      */
-    fun check(frame: ByteArray, firmware: String?, chip: String? = null): Verdict {
+    fun check(
+        frame: ByteArray, firmware: String?, chip: String? = null,
+        deviceInfo: ByteArray? = null, currentMaxColor: Int? = null,
+    ): Verdict {
         val p = RaceFrame.decodeOrNull(frame) ?: return check(frame)
+        if (p.type == RaceType.COMMAND && p.id == RaceID.VENDOR && p.payload.size == 5 &&
+            p.payload.u8(0) == VendorSub.SET && p.payload.u8(1) == BudsOption.MAX_COLOR.raw &&
+            p.payload.u8(2) == 0 && p.payload.u8(3) == 0
+        ) {
+            val value = p.payload.u8(4)
+            val crossesDown = currentMaxColor != null && currentMaxColor in 5..9 && value in 0..4
+            if (crossesDown || (value in 5..9 &&
+                    !ExtraSetting.maxColorWriteAllowed(currentMaxColor, value, deviceInfo)))
+                return Verdict(false, "Max colour $value refused from current $currentMaxColor: " +
+                    "0..4 and 5..9 never cross, 5..9 needs current 5..9 on project 0x81 with flags2 bit 6")
+        }
         if (p.type == RaceType.COMMAND && p.id == RaceID.VENDOR && p.payload.size == 5 &&
             p.payload.u8(0) == VendorSub.SET && p.payload.u8(1) == TestBuilds.SETTING_ID &&
             p.payload.u8(2) == 0 && p.payload.u8(3) == 0

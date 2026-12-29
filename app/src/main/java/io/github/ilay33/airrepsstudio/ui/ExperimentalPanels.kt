@@ -351,6 +351,7 @@ fun MaxHeadphoneExperimentalPanel(model: AppModel) {
     val active by model.activeCustomID.collectAsStateWithLifecycle()
     val backup by model.maxSlotBackup.collectAsStateWithLifecycle()
     val pendingSlot by model.pendingSlot.collectAsStateWithLifecycle()
+    val stockCurves by model.stockCurves.collectAsStateWithLifecycle()
     // Recomputed when the picked model or the connection changes.
     val identity = model.maxSlotIdentity(buds).also { cloneModels }
     if (identity == null && backup == null) return
@@ -402,14 +403,21 @@ fun MaxHeadphoneExperimentalPanel(model: AppModel) {
             Text(stringResource(R.string.panel_max_bass_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val selectedBands = custom.firstOrNull { it.id == eqId }?.bands
-            if (selectedBands != null && !OldLayoutSlots.cleanBassNeedsReduction(selectedBands)) {
+            // Clean Bass saves over the factory tuning playing now (not the EQ picked above), so the
+            // no-reduction note and the button follow that tuning: no playing preset / unread tuning /
+            // no bass boost to reduce means no save is offered. Gains and gate stay as they were;
+            // the exact upstream live Clean Bass is not this slot curve (see desc: gains unverified).
+            val bassBase = buds.eqPreset?.let { stockCurves[it] }
+            val bassNeedsReduction = remember(bassBase) {
+                bassBase?.peakingEstimate?.let { OldLayoutSlots.cleanBassNeedsReduction(it) } == true
+            }
+            if (bassBase != null && !bassNeedsReduction) {
                 Text(stringResource(R.string.panel_max_bass_no_reduction),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(
-                enabled = canSave,
+                enabled = canSave && bassNeedsReduction,
                 onClick = { run { model.saveCleanBassToMaxSlot(slot, confirmation) } },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.panel_max_bass_save, slot + 1)) }

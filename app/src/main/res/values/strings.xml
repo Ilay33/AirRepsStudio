@@ -1626,6 +1626,9 @@ The old value is backed up to a file before writing, and both buds are read back
     <string name="describe_region_thin">body</string>
     <string name="describe_region_dull">clarity</string>
     <string name="describe_region_flat">flatter / more natural</string>
+    <string name="describe_asks_direction">More or less %1$s?</string>
+    <string name="describe_more">More</string>
+    <string name="describe_less">Less</string>
     <string name="eq_exact_gain_title">Exact gain · %1$s Hz</string>
     <string name="eq_exact_gain_label">Gain (dB)</string>
     <string name="eq_exact_gain_hint">0.1 dB steps, from %1$s to %2$s dB.</string>
@@ -1679,5 +1682,9 @@ The old value is backed up to a file before writing, and both buds are read back
     <string name="panel_have_recommended">You have the recommended version</string>
     <string name="panel_install_it_again">Install it again</string>
     <string name="panel_no_recommended">No version is recommended for these earbuds</string>
+    <string name="panel_borrowed_version">These earbuds use a TigerBuilder model\'s version number but do not say which board they are (%1$s), so the version cannot be trusted to name their model. That model\'s firmware could leave them unusable, so no update is offered for them.</string>
+    <string name="panel_borrowed_version_blocked">⚠ Install blocked: these earbuds use a TigerBuilder model\'s version number but do not say which board they are (%1$s). That model\'s firmware could leave them unusable, so none is offered. Nothing was written.</string>
     <string name="panel_tester_go_back">You are on a test version. Go back to the recommended version if anything misbehaves.</string>
+    <string name="panel_help_huilian_recovery_title">Huilian update stopped? Recovering</string>
+    <string name="panel_help_huilian_recovery_body">Keep both earbuds out of the case - do not put them back in and do not close the lid. Connect again and install the same version, from the same file, again. If the update stopped before writing began, nothing was installed and nothing is half-written.</string>
 </resources>

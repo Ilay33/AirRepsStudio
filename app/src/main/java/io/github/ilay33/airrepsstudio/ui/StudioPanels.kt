@@ -83,6 +83,11 @@ internal fun HelpNotes() {
     Spacer(Modifier.height(2.dp))
     NoteText(stringResource(R.string.panel_help_huilian_body))
     Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.panel_help_huilian_recovery_title), color = StudioDesign.text,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(2.dp))
+    NoteText(stringResource(R.string.panel_help_huilian_recovery_body))
+    Spacer(Modifier.height(10.dp))
     Text(stringResource(R.string.panel_help_hr_iphone_title), color = StudioDesign.text,
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(2.dp))

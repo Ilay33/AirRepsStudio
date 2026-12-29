@@ -1626,6 +1626,9 @@ El valor anterior se respalda en un archivo antes de escribir, y ambos auricular
     <string name="describe_region_thin">cuerpo</string>
     <string name="describe_region_dull">claridad</string>
     <string name="describe_region_flat">más plano / más natural</string>
+    <string name="describe_asks_direction">¿Más o menos %1$s?</string>
+    <string name="describe_more">Más</string>
+    <string name="describe_less">Menos</string>
     <string name="eq_exact_gain_title">Ganancia exacta · %1$s Hz</string>
     <string name="eq_exact_gain_label">Ganancia (dB)</string>
     <string name="eq_exact_gain_hint">Pasos de 0,1 dB, de %1$s a %2$s dB.</string>
@@ -1679,5 +1682,9 @@ El valor anterior se respalda en un archivo antes de escribir, y ambos auricular
     <string name="panel_have_recommended">Tienes la versión recomendada</string>
     <string name="panel_install_it_again">Instalarla de nuevo</string>
     <string name="panel_no_recommended">No hay ninguna versión recomendada para estos auriculares</string>
+    <string name="panel_borrowed_version">Estos auriculares usan el número de versión de un modelo TigerBuilder, pero no dicen qué placa son (%1$s), así que la versión no permite saber su modelo. El firmware de ese modelo podría dejarlos inutilizables, por lo que no se les ofrece ninguna actualización.</string>
+    <string name="panel_borrowed_version_blocked">⚠ Instalación bloqueada: estos auriculares usan el número de versión de un modelo TigerBuilder, pero no dicen qué placa son (%1$s). El firmware de ese modelo podría dejarlos inutilizables, por lo que no se ofrece ninguno. No se escribió nada.</string>
     <string name="panel_tester_go_back">Estás usando una versión de prueba. Vuelve a la versión recomendada si algo falla.</string>
+    <string name="panel_help_huilian_recovery_title">¿Se detuvo la actualización Huilian? Cómo recuperarla</string>
+    <string name="panel_help_huilian_recovery_body">Mantén ambos auriculares fuera del estuche: no los vuelvas a meter ni cierres la tapa. Conéctate de nuevo e instala otra vez la misma versión, desde el mismo archivo. Si la actualización se detuvo antes de empezar a escribir, no se instaló nada y nada quedó a medio escribir.</string>
 </resources>

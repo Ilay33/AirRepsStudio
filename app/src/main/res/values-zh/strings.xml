@@ -1623,6 +1623,9 @@
     <string name="describe_region_thin">厚度</string>
     <string name="describe_region_dull">清晰度</string>
     <string name="describe_region_flat">更平直 / 更自然</string>
+    <string name="describe_asks_direction">%1$s要更多还是更少？</string>
+    <string name="describe_more">更多</string>
+    <string name="describe_less">更少</string>
     <string name="eq_exact_gain_title">精确增益 · %1$s Hz</string>
     <string name="eq_exact_gain_label">增益 (dB)</string>
     <string name="eq_exact_gain_hint">以 0.1 dB 为步进，从 %1$s 到 %2$s dB。</string>
@@ -1676,5 +1679,9 @@
     <string name="panel_have_recommended">你已拥有推荐版本</string>
     <string name="panel_install_it_again">再次安装</string>
     <string name="panel_no_recommended">没有为这副耳机推荐的版本</string>
+    <string name="panel_borrowed_version">这副耳机使用的是某个 TigerBuilder 型号的版本号，却没有说明自己是哪块主板（%1$s），因此不能凭这个版本判断它的型号。那个型号的固件可能会让它无法使用，所以不会为它提供任何更新。</string>
+    <string name="panel_borrowed_version_blocked">⚠ 已阻止安装：这副耳机使用的是某个 TigerBuilder 型号的版本号，却没有说明自己是哪块主板（%1$s）。那个型号的固件可能会让它无法使用，所以不会提供任何固件。没有写入任何内容。</string>
     <string name="panel_tester_go_back">你正在使用测试版。如果出现问题，请回到推荐版本。</string>
+    <string name="panel_help_huilian_recovery_title">Huilian 更新中断了？如何恢复</string>
+    <string name="panel_help_huilian_recovery_body">让两只耳机都留在充电盒外 - 不要放回去，也不要合上盒盖。重新连接，再次安装同一个版本、同一个文件。如果更新在开始写入之前就停止了，则什么都没有安装，也没有写到一半的内容。</string>
 </resources>

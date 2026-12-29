@@ -25,7 +25,7 @@ class PresetGallery(val entries: List<Entry>) {
         val preset: SharedPreset,
     )
 
-    /** Entries whose name or author contains [text] (case and accents ignored); all for an empty search. */
+    /** Entries whose name or author contains [text] (case, accents and soft hyphens ignored); all for an empty search. */
     fun search(text: String): List<Entry> {
         val q = fold(text.trim())
         if (q.isEmpty()) return entries
@@ -83,8 +83,10 @@ class PresetGallery(val entries: List<Entry>) {
             return parts.map { it.length } == listOf(4, 2, 2) && parts.all { p -> p.all { it in '0'..'9' } }
         }
 
+        // Soft hyphens (U+00AD, e.g. in long German compound titles) are dropped too, on both
+        // the query and the searched text, so a plain typed word still matches.
         private fun fold(s: String) =
-            Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+            Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("[\\p{M}\u00AD]+"), "").lowercase()
 
         /** "Submit to Gallery": a prefilled issue with the preset as `.flyeq` JSON and as a link; the user creates it. */
         fun submission(preset: SharedPreset, description: String): IssueLink {

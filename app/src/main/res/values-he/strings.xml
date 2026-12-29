@@ -1620,6 +1620,9 @@
     <string name="describe_region_thin">גוף</string>
     <string name="describe_region_dull">בהירות</string>
     <string name="describe_region_flat">שטוח / טבעי יותר</string>
+    <string name="describe_asks_direction">יותר או פחות %1$s?</string>
+    <string name="describe_more">יותר</string>
+    <string name="describe_less">פחות</string>
     <string name="eq_exact_gain_title">הגבר מדויק · %1$s Hz</string>
     <string name="eq_exact_gain_label">הגבר (dB)</string>
     <string name="eq_exact_gain_hint">צעדים של 0.1 dB, מ־%1$s עד %2$s dB.</string>
@@ -1681,5 +1684,9 @@
     <string name="panel_have_recommended">יש לך את הגרסה המומלצת</string>
     <string name="panel_install_it_again">התקן שוב</string>
     <string name="panel_no_recommended">אין גרסה מומלצת לאוזניות האלה</string>
+    <string name="panel_borrowed_version">האוזניות האלה משתמשות במספר גרסה של דגם TigerBuilder, אבל לא אומרות איזה לוח הן (%1$s), ולכן אי אפשר לדעת מהגרסה מה הדגם שלהן. הקושחה של אותו דגם עלולה להשאיר אותן לא שמישות, ולכן לא מוצע להן שום עדכון.</string>
+    <string name="panel_borrowed_version_blocked">⚠ ההתקנה נחסמה: האוזניות האלה משתמשות במספר גרסה של דגם TigerBuilder, אבל לא אומרות איזה לוח הן (%1$s). הקושחה של אותו דגם עלולה להשאיר אותן לא שמישות, ולכן לא מוצעת שום קושחה. לא נכתב דבר.</string>
     <string name="panel_tester_go_back">אתה משתמש בגרסת בדיקה. חזור לגרסה המומלצת אם משהו לא עובד.</string>
+    <string name="panel_help_huilian_recovery_title">עדכון Huilian נעצר? כך מתאוששים</string>
+    <string name="panel_help_huilian_recovery_body">השאירו את שתי האוזניות מחוץ לקייס - אל תחזירו אותן פנימה ואל תסגרו את המכסה. התחברו שוב והתקינו שוב את אותה גרסה, מאותו קובץ. אם העדכון נעצר לפני שהכתיבה התחילה, שום דבר לא הותקן ושום דבר לא נכתב למחצה.</string>
 </resources>

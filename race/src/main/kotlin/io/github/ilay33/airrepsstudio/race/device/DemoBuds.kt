@@ -134,6 +134,13 @@ class DemoBuds(
                 transparencyGain = p.payload.copyOfRange(2, 4)
                 return reply(bytesOf(0, 0x0F) + transparencyGain + bytesOf(p.payload.u8(4), 2), p.id)
             }
+            // AE info (0x1C09): company S705 at info[9..29], module at info[29..49]
+            // (S52Sounds.parseAeInfo), so refresh does not wait out the read timeout.
+            0x1C09 -> return reply(ByteArray(4 + 49).apply {
+                this[3] = 49
+                "S705".toByteArray().copyInto(this, 4 + 9)
+                "AB1571AM".toByteArray().copyInto(this, 4 + 29)
+            }, p.id, RaceType.INDICATION)
             // Real answers of AB1571AM (shared/fixtures/sdk-queries.json).
             RaceID.BUILD_INFO -> return reply(hexBytes("006162313537785f65766b000000000000496f545f53444b5f666f725f42545f417564696f5f56332e31302e302e63343373705f5946595f310000000000000000323032362f30362f31352031353a30353a333920474d54202b30383a3030000000000000000000000000000000000000")!!, p.id)
             RaceID.AUDIO_LINK -> return reply(hexBytes("0000e022020002ffff00e80300")!!, p.id)

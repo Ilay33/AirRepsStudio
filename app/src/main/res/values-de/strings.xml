@@ -1606,6 +1606,9 @@ Der alte Wert wird vor dem Schreiben in eine Datei gesichert und beide Ohrhörer
     <string name="describe_region_thin">Körper</string>
     <string name="describe_region_dull">Klarheit</string>
     <string name="describe_region_flat">flacher / natürlicher</string>
+    <string name="describe_asks_direction">Mehr oder weniger %1$s?</string>
+    <string name="describe_more">Mehr</string>
+    <string name="describe_less">Weniger</string>
     <string name="eq_exact_gain_title">Exakte Verstärkung · %1$s Hz</string>
     <string name="eq_exact_gain_label">Verstärkung (dB)</string>
     <string name="eq_exact_gain_hint">0,1-dB-Schritte, von %1$s bis %2$s dB.</string>
@@ -1678,5 +1681,9 @@ Der alte Wert wird vor dem Schreiben in eine Datei gesichert und beide Ohrhörer
     <string name="panel_have_recommended">Du hast die empfohlene Version</string>
     <string name="panel_install_it_again">Erneut installieren</string>
     <string name="panel_no_recommended">Für diese Ohrhörer ist keine Version empfohlen</string>
+    <string name="panel_borrowed_version">Diese Ohrhörer verwenden die Versionsnummer eines TigerBuilder-Modells, sagen aber nicht, welche Platine sie sind (%1$s), sodass sich ihr Modell nicht an der Version erkennen lässt. Die Firmware jenes Modells könnte sie unbrauchbar machen, deshalb wird ihnen kein Update angeboten.</string>
+    <string name="panel_borrowed_version_blocked">⚠ Installation blockiert: Diese Ohrhörer verwenden die Versionsnummer eines TigerBuilder-Modells, sagen aber nicht, welche Platine sie sind (%1$s). Die Firmware jenes Modells könnte sie unbrauchbar machen, deshalb wird keine angeboten. Es wurde nichts geschrieben.</string>
     <string name="panel_tester_go_back">Du nutzt eine Testversion. Geh zur empfohlenen Version zurück, wenn etwas nicht funktioniert.</string>
+    <string name="panel_help_huilian_recovery_title">Huilian-Update gestoppt? So geht die Wiederherstellung</string>
+    <string name="panel_help_huilian_recovery_body">Lassen Sie beide Ohrhörer außerhalb des Etuis - legen Sie sie nicht zurück und schließen Sie den Deckel nicht. Verbinden Sie sich erneut und installieren Sie dieselbe Version aus derselben Datei noch einmal. Wenn das Update gestoppt hat, bevor das Schreiben begann, wurde nichts installiert und nichts ist halb geschrieben.</string>
 </resources>

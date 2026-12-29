@@ -2,6 +2,7 @@ package io.github.ilay33.airrepsstudio.race.firmware
 
 import io.github.ilay33.airrepsstudio.race.device.BackupMatch
 import io.github.ilay33.airrepsstudio.race.device.CloneModels
+import io.github.ilay33.airrepsstudio.race.device.DeviceProfile
 import io.github.ilay33.airrepsstudio.race.device.EarbudSettingsBackup
 import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 import io.github.ilay33.airrepsstudio.race.device.IdentityCheck
@@ -838,7 +839,8 @@ class StudioSyncTest {
         assertTrue(n19.contains("second pair"))
         assertTrue(n19.contains("v1.8.0 stays recommended"))
         val n12 = FirmwareNotes.note(t12)!!
-        assertTrue(n12.contains("Nobody has run it on real earbuds yet"))
+        assertTrue(n12.contains("one real pair with an iPhone and a Windows PC"))
+        assertTrue(n12.contains("Nobody has tried it with a Mac yet"))
         assertTrue(n12.contains("Do not use it with an Apple TV"))
         assertTrue(n12.contains("off until you choose a round"))
         assertTrue(n12.contains("takes the place of Test 11"))
@@ -1056,5 +1058,54 @@ class StudioSyncTest {
         assertTrue(FirmwareCatalog.isTesterFirmware("V310.1.705.59.ULTRA.v1.9.0"))
         assertFalse(FirmwareCatalog.isTesterFirmware("V310.1.705.59.ULTRA.v1.8.0"))
         assertFalse(FirmwareCatalog.isTesterFirmware(null))
+    }
+
+    // Borrowed version: company names no TigerBuilder project (Airoha_L)
+    // while the version borrows one (31.3.45.121 claims S45). No offer,
+    // no catalog fit, flash refused first; confirmed base/project and
+    // confirmation do not lift it.
+    @Test fun borrowedVersionGate() {
+        assertEquals("S45", FirmwareFileVerify.extractProjectCode("31.3.45.121"))
+        assertTrue(FirmwareCatalog.borrowsVersion("Airoha_L"))
+        assertTrue(FirmwareCatalog.borrowsVersion(" Airoha_L "))
+        assertFalse(FirmwareCatalog.borrowsVersion("S505_cc ultra"))
+        assertFalse(FirmwareCatalog.borrowsVersion("S45_cc"))
+        assertFalse(FirmwareCatalog.borrowsVersion(null))
+        assertFalse(FirmwareCatalog.borrowsVersion(""))
+        assertFalse(FirmwareCatalog.borrowsVersion("  "))
+        assertTrue(FirmwareCatalog.borrowedVersionReason("Airoha_L")
+            .endsWith("Nothing was written."))
+        // No recommended/Get offer and nothing fits, even for claimed S45.
+        assertTrue(FirmwareCatalog.recommendedForProject("S45", "Airoha_L").isEmpty())
+        assertNull(FirmwareCatalog.recommendedVersionForProject("S45", "Airoha_L"))
+        assertFalse(FirmwareCatalog.isRecommendedInstalled(
+            "S45", "V31.6.45.153.ULTRA", "Airoha_L"))
+        assertFalse(FirmwareCatalog.catalogFits(
+            "S45_V31.6.45.153_ultra_chimes_L_fota.bin", "S45", "Airoha_L"))
+        assertTrue(FirmwareCatalog.catalogFits(
+            "S45_V31.6.45.153_ultra_chimes_L_fota.bin", "S45", "S45_cc"))
+        // Confirmed tester base does not lift it.
+        assertFalse(FirmwareCatalog.testerAllowed(
+            "V310.1.705.59_ultra_v1.9.0_fota.bin", "310.1.705.59", "Airoha_L"))
+        // Max preflight: borrowed before sound-wiping (S52 pack) and
+        // before confirmation (none given here).
+        val pkg = FotaPackageInfo(0, "00", "00", true, 0, "130.6.52.128",
+            "S52", "AB1562F", null, emptyList(), emptyList(), false)
+        val plan = MaxPreflight.plan("S52", "AB1562F", "130.6.52.128", pkg,
+            "S52_V130.6.52.128_ios27_TEST1_L_fota.bin", 90, null, company = "Airoha_L")
+        assertTrue(plan is MaxPreflight.Plan.Refused)
+        val refused = plan as MaxPreflight.Plan.Refused
+        assertEquals(MaxPreflight.Refusal.BORROWED_VERSION, refused.refusal)
+        assertTrue(refused.reason.endsWith("Nothing was written."))
+        // AE info parse: company at info[9..29], module at info[29..49].
+        val info = ByteArray(49)
+        "Airoha_L".toByteArray(Charsets.US_ASCII).copyInto(info, 9)
+        "AB1562AE_ENC+_L".toByteArray(Charsets.US_ASCII).copyInto(info, 29)
+        val payload = bytesOf(0, 1, 0xFF, 49) + info
+        assertEquals("Airoha_L" to "AB1562AE_ENC+_L", S52Sounds.parseAeInfo(payload))
+        // Profile storage round-trips the company.
+        val profile = DeviceProfile(name = "Buds", fotaCompany = "Airoha_L")
+        assertEquals("Airoha_L",
+            DeviceProfile.listFromJson(DeviceProfile.listToJson(listOf(profile)))[0].fotaCompany)
     }
 }

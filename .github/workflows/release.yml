@@ -58,11 +58,20 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.3.2 - synced with AirReps Studio 2.4.6.**
+            **Version 2.4.0 - synced with AirReps Studio 2.5.1.**
 
             ### New
 
-            - **Faster startup** - the startup profile is now generated from a real app run instead of written by hand, so the first screens open quicker after install and after an update.
+            - **Borrowed version numbers** - earbuds that use a TigerBuilder model's version number but do not say which board they have are offered no update, with the reason shown. Nothing is written to them.
+            - **Huilian recovery help** - if an earbud does not start again after an update, keep both earbuds out of the case, connect again and install the same version again.
+            - **Describe your sound** - amounts like "a bit" and "a lot" are understood, and when the direction is missing the app asks more or less instead of guessing.
+            - **Test 12** - the two-devices test now runs on one real pair with an iPhone and a Windows PC. Still testers only, v1.8.0 stays recommended.
+
+            ### Fixed
+
+            - **Max colour** - a colour write can no longer cross between the first-model and second-model colour tables.
+            - **Clean Bass** - the note and button now follow the playing preset, and the button stays off when no reduction is needed.
+            - **Search** - search ignores soft hyphens, so German words with one are still found.
 
             Built by Ilay33.
 

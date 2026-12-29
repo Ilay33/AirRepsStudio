@@ -374,16 +374,19 @@ private fun ExtraReadingRows(model: AppModel, buds: BudsState, vararg settings: 
         val opt = BudsOption.entries.firstOrNull { it.raw == r.setting.index }
         val v = opt?.let { buds.settings?.value(it) }
         if (opt != null && v != null && v in opt.values) {
+            // Max colour cycles only inside its current table (0..4 or proven 5..9); no choices = read-only row.
+            val maxChoices = if (opt == BudsOption.MAX_COLOR)
+                ExtraSetting.maxColorChoices(v, buds.deviceInfo) else null
             StudioCycleOption(extraTitle(r.setting), extraValue(r.value),
-                model.optionWritable(opt, buds), v,
+                model.optionWritable(opt, buds) && (maxChoices == null || maxChoices.isNotEmpty()), v,
                 // Max colour tint by the reported setting-27 value; the
                 // name beside it is the read-back display. No colour
                 // picture/profile exists, so no manual override picker.
                 tint = if (opt == BudsOption.MAX_COLOR) maxColorTint(v) else null) {
-                // Max color cycles only its generation's range: Gen 1 = 0..4, Gen 2 = 0..9.
-                val choices = if (opt == BudsOption.MAX_COLOR)
-                    (0..ExtraSetting.maxColorLimit(buds.deviceInfo)).toList() else opt.values
-                model.setOption(opt, choices[(choices.indexOf(v) + 1) % choices.size])
+                // Max colour never crosses 0..4 <-> 5..9: cycle inside the current table only.
+                val choices = maxChoices ?: opt.values
+                if (choices.isNotEmpty() && v in choices)
+                    model.setOption(opt, choices[(choices.indexOf(v) + 1) % choices.size])
             }
         } else {
             Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 4.dp),
@@ -1054,7 +1057,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                 if (r.mode == 0 || r.partnerMode == 0)
                     Text(stringResource(R.string.panel_apple_mode_off),
                         color = Color(0xFFFFB340), fontSize = 12.sp, lineHeight = 17.sp)
-                if (r.appleModeOnlyFault &&
+                if (r.appleModeOnlyFault && !buds.borrowsVersion &&
                     io.github.ilay33.airrepsstudio.race.device.IdentityCheck.repairFirmwareOk(r.project, r.firmware)) {
                     Spacer(Modifier.height(8.dp))
                     ActionPill(if (identityBusy) stringResource(R.string.panel_enabling) else stringResource(R.string.panel_enable_apple), {
@@ -1142,9 +1145,10 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
             }
         }
         StudioIdentityPanel("1 · Get the update") {
-            FirmwareCatalogPanel(model, buds.chip?.firmware)
+            FirmwareCatalogPanel(model, buds.chip?.firmware, buds.fotaCompany)
         }
-        S52GuidedPanel(model, buds)
+        // Borrowed version: no S52 offer either.
+        if (!buds.borrowsVersion) S52GuidedPanel(model, buds)
         Spacer(Modifier.height(8.dp + padding.calculateBottomPadding()))
     }
 }
@@ -1188,7 +1192,8 @@ private fun FirmwareReadyCheck(ok: Boolean, label: String) {
 
 /** All-model package catalog; downloads on demand, caches, then verifies. */
 @Composable
-private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
+private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, company: String?) {
+    val borrowed = FirmwareCatalog.borrowsVersion(company)
     val buds by model.buds.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1252,9 +1257,11 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     ) }
     val activeModel = selectedModel ?: if (deviceProject != null) "My earbuds" else "All"
     val activeProjects = models.firstOrNull { it.first == activeModel }?.second.orEmpty()
-    val names = remember(catalogNames, activeModel, activeProjects) {
+    val names = remember(catalogNames, activeModel, activeProjects, borrowed) {
         catalogNames.filter { !FirmwareCatalog.isWithheld(it) && !FirmwareCatalog.isSuperseded(it) }.filter { name ->
             when {
+                // Borrowed version: no catalog package fits these earbuds.
+                borrowed && activeModel == "My earbuds" -> false
                 activeModel == "All" -> true
                 activeModel == "Pro 2 HR" -> name.startsWith("HR")
                 activeModel == "Huilian" -> name.startsWith("huilian")
@@ -1313,20 +1320,25 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
     }
     // Firmware status like the site: now on your earbuds, then the
     // recommended pick for this project. An unread model recommends
-    // nothing, so no card until the project is known.
-    if (deviceProject != null) {
-        val pickFiles = FirmwareCatalog.recommendedForProject(deviceProject)
-        val pickVersion = FirmwareCatalog.recommendedVersionForProject(deviceProject)
+    // nothing, so no card until the project is known. Borrowed-version
+    // earbuds always get the explanation card instead of an offer.
+    if (deviceProject != null || borrowed) {
+        val pickFiles = FirmwareCatalog.recommendedForProject(deviceProject, company)
+        val pickVersion = FirmwareCatalog.recommendedVersionForProject(deviceProject, company)
         Text(stringResource(R.string.panel_now_on_earbuds),
             color = StudioDesign.secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(deviceFirmware ?: stringResource(R.string.panel_unknown),
             color = StudioDesign.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        if (pickVersion == null || pickFiles.isEmpty()) {
+        if (borrowed) {
+            // No update offer, no recommended pick, no Get button.
+            Text(stringResource(R.string.panel_borrowed_version, company.orEmpty()),
+                color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
+        } else if (pickVersion == null || pickFiles.isEmpty()) {
             Text(stringResource(R.string.panel_no_recommended),
                 color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
         } else {
-            val installedPick = FirmwareCatalog.isRecommendedInstalled(deviceProject, deviceFirmware)
+            val installedPick = FirmwareCatalog.isRecommendedInstalled(deviceProject, deviceFirmware, company)
             Text(stringResource(R.string.panel_recommended_for_earbuds),
                 color = StudioDesign.secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(pickVersion,
@@ -1529,7 +1541,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
         FirmwareCatalog.testerHeaderShas[it.headerSha256.lowercase()]
     }
     val testerBlocked = report?.takeIf {
-        (FirmwareCatalog.isTester(it.fileName) && !FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware)) ||
+        (FirmwareCatalog.isTester(it.fileName) && !FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware, company)) ||
             (testerHeaderFrom != null && !FirmwareCatalog.testerBaseMatches(testerHeaderFrom, deviceFirmware))
     }
     val withheldBlocked = report?.takeIf {
@@ -1567,7 +1579,14 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             fontWeight = FontWeight.SemiBold)
     }
     val isMaxByContent = pickedPkg?.targetProject in setOf("H20", "H23", "H230", "H25")
+    if (borrowed && report != null) {
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.panel_borrowed_version_blocked, company.orEmpty()),
+            color = StudioDesign.danger, fontSize = 13.sp, lineHeight = 18.sp,
+            fontWeight = FontWeight.SemiBold)
+    }
     val installable = report?.takeIf {
+        !borrowed &&
         withheldBlocked == null &&
         (pickedPkg == null || pickedPkg!!.sha256Valid) &&
         (pickedPkg == null || isMaxByContent || FirmwareCatalog.isMaxPackage(it.fileName) ||
@@ -1580,7 +1599,7 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?) {
             it.verdict == FirmwareFileVerify.Verdict.MATCH &&
             it.packageProject != MaxPreflight.DUAL_CUP_PROJECT &&
             it.deviceProject != MaxPreflight.DUAL_CUP_PROJECT &&
-            (!FirmwareCatalog.isTester(it.fileName) || FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware))
+            (!FirmwareCatalog.isTester(it.fileName) || FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware, company))
     }
     // Step 2, like the site: after downloading, a separate Ready to install
     // section with checks and a risk checkbox gates Install now.

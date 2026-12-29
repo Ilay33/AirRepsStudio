@@ -2495,6 +2495,7 @@ class AppModel(private val app: Application) {
                     NameRestore.onSeen(named, name).copy(
                         linkIDs = if (linkID in p.linkIDs) p.linkIDs else p.linkIDs + linkID,
                         chip = chip ?: p.chip, firmware = s.chip?.firmware ?: p.firmware,
+                        fotaCompany = s.fotaCompany ?: p.fotaCompany,
                         lastSeen = System.currentTimeMillis(),
                     )
                 }
@@ -2568,7 +2569,7 @@ class AppModel(private val app: Application) {
         val profile = DeviceProfile(
             name = trimmed.ifEmpty { new.bluetoothName }, nameIsAuto = trimmed.isEmpty() || trimmed == new.bluetoothName,
             linkIDs = listOf(new.linkID), bluetoothName = new.bluetoothName, chip = new.chip,
-            firmware = buds.value.chip?.firmware, lastSeen = System.currentTimeMillis(),
+            firmware = buds.value.chip?.firmware, fotaCompany = buds.value.fotaCompany, lastSeen = System.currentTimeMillis(),
         )
         setProfiles(_profiles.value + profile)
         _newEarbuds.value = null

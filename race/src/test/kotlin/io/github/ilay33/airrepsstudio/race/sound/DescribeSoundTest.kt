@@ -64,6 +64,86 @@ class DescribeSoundTest {
         assertFalse(DescribeSound.parse("hello there").understood)
     }
 
+    @Test fun tinyAmountSitsUnderSlightAndExistingMagnitudesStay() {
+        // Existing scale kept: slight 1.5, default 3, strong 4.5; tiny is the new step under slight.
+        assertEquals(1.0, intent("a tiny bit more bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(DescribeIntensity.TINY, intent("a tiny bit more bass", DescribeRegion.BASS)!!.intensity)
+        assertEquals(1.5, intent("a bit more bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(3.0, intent("more bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(4.5, intent("a lot more bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(-1.0, intent("einen Hauch weniger Bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(1.0, intent("ganz leicht mehr Bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(1.0, intent("טיפה יותר באס", DescribeRegion.BASS)!!.deltaDb, 0.0)
+    }
+
+    @Test fun amountPhrasesWholeWordLongestWinsPerClause() {
+        // "quite a bit" (moderate) beats the "a bit" inside it; "leicht" is not in "vielleicht".
+        assertEquals(3.0, intent("quite a bit more bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(3.0, intent("vielleicht mehr Bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(1.5, intent("ein bisschen mehr Bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(-1.5, intent("a bitt less vocals", DescribeRegion.VOCALS)!!.deltaDb, 0.0)
+        assertEquals(4.5, intent("alot more bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        // Each clause has its own amount.
+        val r = DescribeSound.parse("a bit more bass and a lot less treble")
+        assertEquals(1.5, r.intents.first { it.region == DescribeRegion.BASS }.deltaDb, 0.0)
+        assertEquals(-4.5, r.intents.first { it.region == DescribeRegion.TREBLE }.deltaDb, 0.0)
+    }
+
+    @Test fun gentleDowngradesToSubtleButTinyStaysTiny() {
+        val gentle = intent("a lot more bass gently", DescribeRegion.BASS)!!
+        assertEquals(1.5, gentle.deltaDb, 0.0)
+        assertTrue(gentle.gentle)
+        assertEquals(1.5, intent("more bass, not too much", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(1.5, intent("mehr Bass, ohne zu übertreiben", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        assertEquals(1.0, intent("very gently more bass", DescribeRegion.BASS)!!.deltaDb, 0.0)
+        // "not so shrill" softens the complaint one notch.
+        assertEquals(-1.5, intent("not so shrill", DescribeRegion.SHRILL)!!.deltaDb, 0.0)
+    }
+
+    @Test fun wishWithoutDirectionAsksMoreOrLess() {
+        val asked = DescribeSound.parse("a subtle change to the bass")
+        assertEquals(DescribeRegion.BASS, asked.asksDirection)
+        assertTrue(asked.intents.isEmpty())
+        assertFalse(asked.understood)
+        // The answer re-parses the same wish that way, keeping its amount.
+        assertEquals(1.5, DescribeSound.parse("a subtle change to the bass", assuming = DescribeDirection.MORE)
+            .intents.first().deltaDb, 0.0)
+        assertEquals(-1.5, DescribeSound.parse("a subtle change to the bass", assuming = DescribeDirection.LESS)
+            .intents.first().deltaDb, 0.0)
+        assertEquals(DescribeRegion.TREBLE, DescribeSound.parse("die Höhen ändern").asksDirection)
+        assertEquals(DescribeRegion.BASS, DescribeSound.parse("שינוי קטן לבאס").asksDirection)
+        // A bare noun still reads as wanting more, and a concrete wish never asks.
+        assertNull(DescribeSound.parse("bass").asksDirection)
+        assertNull(DescribeSound.parse("more bass").asksDirection)
+        assertNull(DescribeSound.parse("hello there").asksDirection)
+    }
+
+    @Test fun newBoostAndReduceCues() {
+        assertTrue(intent("turn the bass up", DescribeRegion.BASS)!!.deltaDb > 0)
+        assertTrue(intent("turn the treble down", DescribeRegion.TREBLE)!!.deltaDb < 0)
+        assertTrue(intent("dreh die Höhen runter", DescribeRegion.TREBLE)!!.deltaDb < 0)
+        assertTrue(intent("louder vocals", DescribeRegion.VOCALS)!!.deltaDb > 0)
+        assertTrue(intent("quieter vocals", DescribeRegion.VOCALS)!!.deltaDb < 0)
+        assertTrue(intent("tame the treble", DescribeRegion.TREBLE)!!.deltaDb < 0)
+        assertTrue(intent("Bass rauf", DescribeRegion.BASS)!!.deltaDb > 0)
+        assertTrue(intent("Höhen leiser", DescribeRegion.TREBLE)!!.deltaDb < 0)
+    }
+
+    @Test fun harshSSoundsIsOneChangeWithCueSpans() {
+        val text = "a bit more bass, less harsh S sounds"
+        val r = DescribeSound.parse(text)
+        assertEquals(2, r.intents.size)
+        val shrill = r.intents.first { it.region == DescribeRegion.SHRILL }
+        assertEquals(-3.0, shrill.deltaDb, 0.0)
+        fun words(intent: DescribeIntent) =
+            (intent.cues + listOfNotNull(intent.span)).map { text.substring(it.start, it.start + it.length) }
+        assertEquals(listOf("a bit", "more", "bass"), words(r.intents.first { it.region == DescribeRegion.BASS }))
+        assertEquals(listOf("less", "harsh S sounds"), words(shrill))
+        // "the s" inside "the sound" is not sibilance.
+        assertNull(intent("the sound is dull", DescribeRegion.SHRILL))
+        assertTrue(intent("the sound is dull", DescribeRegion.DULL)!!.deltaDb > 0)
+    }
+
     @Test fun exactGainStepsClampsAndText() {
         assertEquals(3.5, GraphicGain.exact(3.54), 0.0)
         assertEquals(12.0, GraphicGain.exact(99.0), 0.0)

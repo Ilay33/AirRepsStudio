@@ -64,9 +64,11 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
         }
     }
     val filtered = remember(safeLog, query, direction) {
+        // Soft hyphens (U+00AD) are dropped on both sides, like the gallery search.
+        val q = query.replace("\u00AD", "")
         safeLog.filter { (entry, safeText, _) ->
             (direction == null || entry.direction == direction) &&
-                (query.isBlank() || safeText.contains(query, ignoreCase = true))
+                (q.isBlank() || safeText.replace("\u00AD", "").contains(q, ignoreCase = true))
         }
     }
     LaunchedEffect(log.size, query, direction) { if (filtered.isNotEmpty()) list.animateScrollToItem(filtered.lastIndex) }

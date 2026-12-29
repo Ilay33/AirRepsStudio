@@ -148,8 +148,9 @@ class FotaFlash(
     suspend fun flash(
         data: ByteArray, deviceFirmware: String?,
         batteryLeft: Int?, batteryRight: Int?, minBatteryPercent: Int = 20,
+        company: String? = null,
     ): FotaPackageInfo = try {
-        flashInternal(data, deviceFirmware, batteryLeft, batteryRight, minBatteryPercent, allowResume = true)
+        flashInternal(data, deviceFirmware, batteryLeft, batteryRight, minBatteryPercent, company, allowResume = true)
     } catch (_: ResumeRetry) {
         // Continued copy failed: reject it and write everything again, like a
         // first attempt (fresh instance = fresh FOTA head state, preflight rerun).
@@ -157,14 +158,21 @@ class FotaFlash(
         onProgress(FotaProgress(3,
             "The part that was already there could not be continued. Writing everything again…"))
         FotaFlash(channel, onProgress)
-            .flashInternal(data, deviceFirmware, batteryLeft, batteryRight, minBatteryPercent, allowResume = false)
+            .flashInternal(data, deviceFirmware, batteryLeft, batteryRight, minBatteryPercent, company, allowResume = false)
     }
 
     private suspend fun flashInternal(
         data: ByteArray, deviceFirmware: String?,
         batteryLeft: Int?, batteryRight: Int?, minBatteryPercent: Int,
+        company: String?,
         allowResume: Boolean,
     ): FotaPackageInfo {
+        // Borrowed version first, before package parsing and every other
+        // gate (held/tester/sound-wiping): the version does not name
+        // these earbuds' board, so no file may be written to them.
+        require(!FirmwareCatalog.borrowsVersion(company)) {
+            FirmwareCatalog.borrowedVersionReason(company)
+        }
         onProgress(FotaProgress(0, "Verifying FOTA package SHA-256…"))
         val pkg = FotaPackage.parse(data)
         require(pkg.sha256Valid) { "FOTA package failed SHA-256 integrity check — file may be corrupt." }

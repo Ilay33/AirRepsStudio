@@ -57,6 +57,48 @@ class ExtraSettingsTest {
         assertEquals(10, ExtraSetting.MAX2_COLOR_NAMES.size)
     }
 
+    /**
+     * Max colour writes never cross 0..4 <-> 5..9 (upstream FlyEQ): 5..9 only from a current 5..9 on
+     * project 0x81 with flags2 bit 6. A picked Max V3 / Gen 1 unit reporting 0..4 cannot write 5..9
+     * even when the info flag is set, and a 5..9 unit cannot be written back down. Session refuses
+     * via [ExtraSetting.maxColorWriteAllowed]; the contextual guard re-checks the frame at send.
+     */
+    @Test fun maxColorWriteNeverCrossesTables() {
+        fun info(project: Int, flags2: Int) =
+            byteArrayOf(VendorSub.INFO.toByte(), project.toByte(), 0, 0, 0, 5, 1, flags2.toByte())
+        val gen2 = info(0x81, 0x40)
+        // Current 0..4 (Max V3 / Gen 1): stays 0..4 whatever the flag says.
+        assertEquals((0..4).toList(), ExtraSetting.maxColorChoices(2, gen2))
+        assertTrue(ExtraSetting.maxColorWriteAllowed(2, 4, gen2))
+        assertFalse(ExtraSetting.maxColorWriteAllowed(2, 5, gen2))
+        assertFalse(ExtraSetting.maxColorWriteAllowed(0, 9, gen2))
+        assertTrue(ExtraSetting.maxColorWriteAllowed(0, 4, null))
+        // Current 5..9 with project 0x81 + flags2 bit 6: stays 5..9, never back down.
+        assertEquals((5..9).toList(), ExtraSetting.maxColorChoices(7, gen2))
+        assertTrue(ExtraSetting.maxColorWriteAllowed(7, 9, gen2))
+        assertFalse(ExtraSetting.maxColorWriteAllowed(7, 4, gen2))
+        assertFalse(ExtraSetting.maxColorWriteAllowed(7, 0, gen2))
+        // Current 5..9 without the full proof: nothing writable.
+        assertTrue(ExtraSetting.maxColorChoices(7, info(0x80, 0x40)).isEmpty())
+        assertTrue(ExtraSetting.maxColorChoices(7, info(0x81, 0x00)).isEmpty())
+        assertFalse(ExtraSetting.maxColorWriteAllowed(7, 7, null))
+        // Unknown current: band unproven, refuse everything.
+        assertTrue(ExtraSetting.maxColorChoices(null, gen2).isEmpty())
+        assertTrue(ExtraSetting.maxColorChoices(0xFF, gen2).isEmpty())
+        assertFalse(ExtraSetting.maxColorWriteAllowed(null, 0, gen2))
+        // Guard with context (what BudsSession.send passes): same refusals on the frame.
+        fun frame(v: Int) = RaceFrame.encode(RaceType.COMMAND, 0x2100,
+            byteArrayOf(VendorSub.SET.toByte(), 27, 0, 0, v.toByte()))
+        assertFalse(OutgoingGuard.check(frame(5), null, null, gen2, 2).allowed)
+        assertTrue(OutgoingGuard.check(frame(4), null, null, gen2, 2).allowed)
+        assertTrue(OutgoingGuard.check(frame(9), null, null, gen2, 7).allowed)
+        assertFalse(OutgoingGuard.check(frame(0), null, null, gen2, 7).allowed)
+        assertFalse(OutgoingGuard.check(frame(7), null, null).allowed) // no context: 5..9 unproven
+        // Stateless shape check keeps the plain 0..9 allowlist (context lives in Session/guard overload).
+        assertTrue(OutgoingGuard.check(frame(9)).allowed)
+        assertFalse(OutgoingGuard.check(frame(10)).allowed)
+    }
+
     /** None of these may become writable by accident: their ids stay out of the outgoing allowlist. */
     @Test fun neverWritable() {
         for (s in ExtraSetting.entries.filter { it !in setOf(ExtraSetting.CONNECTION_POPUP, ExtraSetting.HEY_SIRI, ExtraSetting.CASE_CHIME, ExtraSetting.DOUBLE_TAP_LEFT, ExtraSetting.DOUBLE_TAP_RIGHT, ExtraSetting.PRESS_AND_HOLD_LEFT, ExtraSetting.PRESS_AND_HOLD_RIGHT, ExtraSetting.TRIPLE_TAP_LEFT, ExtraSetting.TRIPLE_TAP_RIGHT, ExtraSetting.FIVE_TAPS_LEFT, ExtraSetting.FIVE_TAPS_RIGHT, ExtraSetting.TOUCH_WHILE_WORN, ExtraSetting.IN_EAR_SENSITIVITY_LEFT, ExtraSetting.IN_EAR_SENSITIVITY_RIGHT, ExtraSetting.HEAD_GESTURES, ExtraSetting.MULTIPOINT, ExtraSetting.MULTIPOINT_SWITCHING, ExtraSetting.ADAPTIVE_ANC, ExtraSetting.VIVID_TRANSPARENCY, ExtraSetting.LEFT_RIGHT_ADAPT, ExtraSetting.DIGITAL_CROWN, ExtraSetting.ANC_BUTTON, ExtraSetting.MAX_COLOR) }) { // popup writable since 2026-12-22

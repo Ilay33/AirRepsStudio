@@ -180,6 +180,30 @@ object FirmwareCatalog {
         sha256 != null && sha256.length == 64 && (sha256 in withheldHeaderShas ||
             withheldHeaderShas.any { it.equals(sha256, ignoreCase = true) })
 
+    /**
+     * Borrowed version (Studio borrowed-version gate): the earbuds report
+     * a FOTA company (AE info `0x1C09`, e.g. `Airoha_L`) that names no
+     * TigerBuilder project, while their firmware version (e.g.
+     * `31.3.45.121`) borrows a TigerBuilder model's number. The version
+     * therefore does not name their board: no update is offered, no
+     * catalog package fits, and flashing is refused first, before the
+     * sound-wiping and tester gates. A confirmed/picked project does
+     * not lift this. No company read (null/blank) is not borrowed.
+     */
+    fun borrowsVersion(company: String?): Boolean =
+        !company.isNullOrBlank() && FirmwareFileVerify.extractProjectCode(company) == null
+
+    /** Refusal wording for borrowed-version earbuds; ends the chosen-file refusal. */
+    fun borrowedVersionReason(company: String?): String =
+        "These earbuds use a TigerBuilder model's version number but do not say " +
+            "which board they are (${company?.trim().orEmpty()}), so that model's " +
+            "firmware could leave them unusable and none is offered. Nothing was written."
+
+    /** True when catalog package [name] fits earbuds of [deviceProject]; borrowed fits none. */
+    fun catalogFits(name: String, deviceProject: String?, company: String?): Boolean =
+        !borrowsVersion(company) && deviceProject != null &&
+            FirmwareFileVerify.extractProjectCode(name) == deviceProject.uppercase()
+
     // Last-input memo for the catalog panel, which re-filters on every
     // recomposition: same list instance in, same filtered list out. Callers
     // replace the catalog list rather than mutating it (built-in list is
@@ -425,11 +449,14 @@ object FirmwareCatalog {
         .filter { it in packages && !isTester(it) && !isSuperseded(it) && !isWithheld(it) }
         .toSet()
     fun isRecommended(name: String): Boolean = name in recommendedFiles
-    fun recommendedForProject(project: String?): List<String> =
-        project?.let { recommendedByProject[it.uppercase()] }
+    /** Recommended pick for [project]; borrowed-version earbuds get no offer. */
+    fun recommendedForProject(project: String?, company: String? = null): List<String> =
+        if (borrowsVersion(company)) emptyList()
+        else project?.let { recommendedByProject[it.uppercase()] }
             ?.filter { isRecommended(it) } ?: emptyList()
-    fun recommendedVersionForProject(project: String?): String? =
-        project?.let { recommendedVersions[it.uppercase()] }
+    fun recommendedVersionForProject(project: String?, company: String? = null): String? =
+        if (borrowsVersion(company)) null
+        else project?.let { recommendedVersions[it.uppercase()] }
     private val testerFirmwarePattern = Regex("""(?i)\.ULTRA\.v\d+\.\d+T\d+""")
     /** True when the installed firmware string is a tester build. */
     fun isTesterFirmware(deviceFirmware: String?): Boolean {
@@ -439,9 +466,11 @@ object FirmwareCatalog {
         return isTester(fw) || testerFirmwarePattern.containsMatchIn(fw) ||
             fw.contains(".ULTRA.v1.9.0", ignoreCase = true)
     }
-    /** True when [deviceFirmware] already is the recommended pick. */
-    fun isRecommendedInstalled(project: String?, deviceFirmware: String?): Boolean {
-        val version = recommendedVersionForProject(project) ?: return false
+    /** True when [deviceFirmware] already is the recommended pick; never for borrowed. */
+    fun isRecommendedInstalled(
+        project: String?, deviceFirmware: String?, company: String? = null,
+    ): Boolean {
+        val version = recommendedVersionForProject(project, company) ?: return false
         val fw = deviceFirmware ?: return false
         if (isTesterFirmware(fw)) return false
         return fw.contains(version.removeSuffix("_FS"), ignoreCase = true)
@@ -470,8 +499,13 @@ object FirmwareCatalog {
         }
     }
 
-    /** True when [deviceFirmware] already runs a base version this tester build is confirmed from. */
-    fun testerAllowed(name: String, deviceFirmware: String?): Boolean {
+    /**
+     * True when [deviceFirmware] already runs a base version this tester
+     * build is confirmed from. Borrowed-version earbuds are never
+     * allowed, even on a confirmed base: the version is not theirs.
+     */
+    fun testerAllowed(name: String, deviceFirmware: String?, company: String? = null): Boolean {
+        if (borrowsVersion(company)) return false
         val from = testerFromVersions[name] ?: return false
         return testerBaseMatches(from, deviceFirmware)
     }
