@@ -500,23 +500,31 @@ class AppModel(private val app: Application) {
         return settings
     }
 
-    /** Save own sound on Huilian earbuds (Studio 2.1.3); gate + verify in session. */
+    /**
+     * Save own sound on Huilian earbuds; gate + verify in session.
+     * [buildOnOriginal] (Studio 2.7.0) is on by default: the curve is
+     * added to the maker's factory sound. Result says whether the
+     * saved file could be checked back (Studio 2.6.0 unchecked case).
+     */
     suspend fun saveHuilianEq(
         address: String, confirmation: ExperimentalConfirmation?,
         curve: List<PEQBand>, preGainDb: Double = 0.0,
-    ): Huilian.Settings {
-        val settings = if (DemoMode.huilian && address == DemoHuilian.ADDRESS) {
+        buildOnOriginal: Boolean = true,
+    ): BudsSession.HuilianSaveResult {
+        val result = if (DemoMode.huilian && address == DemoHuilian.ADDRESS) {
             ExperimentalGate.requireConfirmed(
                 confirmation, ExperimentalFamily.HUILIAN, demoHuilianBuds.settings().identity)
-            demoHuilianBuds.settings()
+            BudsSession.HuilianSaveResult(demoHuilianBuds.settings(),
+                checked = true, builtOnOriginal = buildOnOriginal)
         } else {
             val device = (link ?: throw java.io.IOException("Bluetooth not available"))
                 .unknownDeviceEntries().firstOrNull { it.first == address }?.second
             if (device?.connected != true) throw java.io.IOException("Device not connected")
-            session.saveHuilianEq(address, device.uuids, confirmation, curve, preGainDb)
+            session.saveHuilianEq(address, device.uuids, confirmation, curve, preGainDb,
+                buildOnOriginal)
         }
-        _huilianSettings.value = settings
-        return settings
+        _huilianSettings.value = result.settings
+        return result
     }
 
     /** One experimental Bluetrum write (ANC/EQ/AEC frame); gate + ACK enforced in the session. */

@@ -106,17 +106,21 @@ object MaxPreflight {
             (fileName != null && FirmwareCatalog.isWithheld(fileName))
         ) return refused(Refusal.WITHHELD,
             "This build is held back by AirReps Studio pending hardware confirmation and is not flashable.")
-        FirmwareCatalog.testerHeaderShas[pkg.headerSha256.lowercase()]?.let { from ->
+        // Start-version gate by header SHA (Studio 2.6.0): tester
+        // and finished-but-limited builds keep it as local files.
+        FirmwareCatalog.limitedHeaderShas[pkg.headerSha256.lowercase()]?.let { from ->
             if (!FirmwareCatalog.testerBaseMatches(from, deviceFirmware)) {
                 return refused(Refusal.TESTER_OTHER_VERSION,
-                    "Tester build: only for a headset already running ${from.joinToString(" / ")}. " +
+                    "This version only goes on a headset already running ${from.joinToString(" / ")}. " +
                         "This headset runs ${deviceFirmware ?: "unknown"}.")
             }
         }
-        if (fileName != null && FirmwareCatalog.isTester(fileName) &&
-            !FirmwareCatalog.testerAllowed(fileName, deviceFirmware, company)
+        if (fileName != null &&
+            ((FirmwareCatalog.isTester(fileName) &&
+                !FirmwareCatalog.testerAllowed(fileName, deviceFirmware, company)) ||
+                !FirmwareCatalog.limitedAllowed(fileName, deviceFirmware, company))
         ) return refused(Refusal.TESTER_OTHER_VERSION,
-            "Tester build: only for a headset already running a confirmed base version.")
+            "This version only goes on a headset already running a confirmed start version.")
         if (device == DUAL_CUP_PROJECT || pack == DUAL_CUP_PROJECT) {
             return refused(Refusal.DUAL_CUP_NEEDS_PAIR,
                 "H25 has a separate chip in each ear cup and needs a matching left+right pair. " +

@@ -180,19 +180,26 @@ class FotaFlash(
         require(!FirmwareCatalog.isWithheldHeaderSha(pkg.headerSha256)) {
             "This build is held back by AirReps Studio pending hardware confirmation and is not flashable. Nothing was written."
         }
-        FirmwareCatalog.testerHeaderShas[pkg.headerSha256.lowercase()]?.let { from ->
+        // Start-version gate by header SHA (Studio 2.6.0): tester
+        // builds and finished-but-limited ones (onlyFrom, e.g. the
+        // Pro 2 V5.2 TB iCloud Connect build) keep it as local or
+        // renamed files.
+        FirmwareCatalog.limitedHeaderShas[pkg.headerSha256.lowercase()]?.let { from ->
             require(FirmwareCatalog.testerBaseMatches(from, deviceFirmware)) {
-                "Tester build: only for earbuds already running ${from.joinToString(" / ")}. " +
-                    "Your earbuds run ${deviceFirmware ?: "unknown"}, so this build is not confirmed for them. Nothing was written."
+                "This version only goes on earbuds already running ${from.joinToString(" / ")}. " +
+                    "Your earbuds run ${deviceFirmware ?: "unknown"}. Nothing was written."
             }
         }
         // Name check too, like MaxPreflight: a TEST/tester-named file
         // whose header SHA is not cataloged still needs a confirmed
-        // base (unknown tester builds are never allowed).
-        require(fileName == null || !FirmwareCatalog.isTester(fileName) ||
-            FirmwareCatalog.testerAllowed(fileName, deviceFirmware, company)) {
-            "Tester build: only for earbuds already running a confirmed base version. " +
-                "Your earbuds run ${deviceFirmware ?: "unknown"}, so this build is not confirmed for them. Nothing was written."
+        // base (unknown tester builds are never allowed), and a
+        // finished-but-limited file keeps its start versions.
+        require(fileName == null ||
+            ((!FirmwareCatalog.isTester(fileName) ||
+                FirmwareCatalog.testerAllowed(fileName, deviceFirmware, company)) &&
+                FirmwareCatalog.limitedAllowed(fileName, deviceFirmware, company))) {
+            "This version only goes on earbuds already running a confirmed start version. " +
+                "Your earbuds run ${deviceFirmware ?: "unknown"}. Nothing was written."
         }
         require(!FirmwareCatalog.updateWipesSounds(pkg.targetProject) &&
             !FirmwareCatalog.updateWipesSounds(FirmwareFileVerify.extractProjectCode(deviceFirmware))) {

@@ -58,22 +58,25 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.4.2 - synced with AirReps Studio 2.5.3.**
+            **Version 2.5.0 - synced with AirReps Studio 2.7.1.**
 
             ### New
 
-            - **Your name back** - if an update resets only part of the name and a phone shows another one, the app offers your saved name again. A new name that reached only one earbud is not replaced by the old one. Not yet tried on real earbuds.
-            - **Right names** - the exact Huilian H3sProMax. + type 03 + 377H3 combination shows as Pro 2 V5.4 Huilian, and HR A5G_BY_G25_M05_ST on AB1562A shows as Pro 2 V5.3 HR. Display only: no builds follow from the name. When the maker's server has no update for exactly these earbuds either, the app says so.
-            - **Buttons morph** - buttons now morph with expressive motion.
+            - **Your earbuds in 3D** - earbuds with their case, or Max headphones in their colour, now stand next to the battery on Home. Drag to turn, pinch to zoom, double-tap to put it back. Settings - Appearance brings the old picture back. Headphone Color shows the 3D model in its own tones. Not yet checked on every phone - if 3D cannot start, the old picture shows instead.
+            - **Haptics** - sliders and EQ points now tick, with a firmer one at 0 dB.
+            - **iCloud Connect is finished** - Pro 2 V5.2 TB iCloud Connect is no longer a test build. It works on five known real pairs, still only from 505.190, and a reset may be needed after. If your earbuds have iCloud Connect, no version without it is suggested as an update.
+            - **Build on the original sound** - Huilian earbuds can add your own curve to the factory sound, on by default, with a toggle under Sound - All 10 bands and Hold for original to hear the factory sound. Not yet tested on a real pair.
+            - **Test versions that start off** - after updating to one, the app leads you to its settings.
+            - **Report a problem** - if the earbuds did not connect, it asks which model you have, with Not sure and Not in this list, and says which kinds work here.
 
             ### Fixed
 
-            - **Verify** - ULTRA v1.8.0 is no longer treated as a tester build when verifying.
-            - **Tests** - unused tests removed.
-            - **Adaptive** - on the S505 the text now says Adaptive is much like Transparency and does not follow the noise around; other boards keep the follows-the-noise text.
-            - **ULTRA notes** - v1.8.0 and v1.9.0 notes now say Siri stops listening like dictation after about 12 seconds: the next try fails, the one after works again.
-            - **Tester notes** - S505 longer chimes confirmed by one owner, iCloud tester now five real pairs from four owners, and the way back is the Chimes + Name pack; advisories updated to match.
-            - **Lab sheet** - the Audition & Driver Lab sheet now covers the full screen, so the previous page no longer shows at the top.
+            - **Better battery estimate** - the reported level flickers by one or two percent, which spoiled the times per noise mode. Now only real drain counts, and a time for all modes together says so.
+            - **S52 from .27** - Pro 2 V5.2 TB on 130.6.52.27 can start the experimental iOS 27 test version too. Still experimental and tester-only: nobody has started from .27 yet, and the app says so before you agree.
+            - **S52 one at a time** - earbuds updated one at a time with the maker's app are no longer mistaken for an unfinished update.
+            - **Huilian sound** - saving your own sound is re-read before a failure is reported, and Try on earbuds with no answer points to Save.
+            - **Firmware page** - the maker's own number is no longer called an AirReps version.
+            - **Small phones** - German, Spanish and Italian texts no longer break mid-word.
 
             Built by Ilay33.
 

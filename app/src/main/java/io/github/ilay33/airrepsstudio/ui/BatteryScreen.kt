@@ -139,6 +139,11 @@ fun BatteryRemainingRow(model: AppModel, onOpen: () -> Unit) {
         onClick = onOpen,
         leadingContent = { Icon(Icons.Rounded.Timeline, null) },
         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+        // Say so when the time is for all noise modes together, not
+        // just the current one (not enough data in this mode yet).
+        supportingContent = if (summary?.remaining != null && summary?.modeSpecific == false) {
+            { Text(stringResource(R.string.battery_all_modes)) }
+        } else null,
         colors = transparentItem(),
     ) {
         Text(summary?.remaining?.let { stringResource(R.string.battery_about_left, batteryDuration(it)) }

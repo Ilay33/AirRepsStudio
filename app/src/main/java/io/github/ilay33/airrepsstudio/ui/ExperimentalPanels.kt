@@ -200,17 +200,35 @@ fun HuilianExperimentalPanel(model: AppModel, address: String) {
                     write(Huilian.customEqGainSpec(gains, -4.0))
                 }) { Text(stringResource(R.string.panel_exp_eq_bass)) }
             }
+            Text(stringResource(R.string.panel_exp_eq_try_refused),
+                style = MaterialTheme.typography.bodySmall)
+            // Studio 2.7.0: on by default, the saved curve is added to
+            // the maker's factory sound instead of replacing it. Not
+            // tested on a real pair upstream yet.
+            var buildOnOriginal by remember { mutableStateOf(true) }
+            var saveNote by remember { mutableStateOf<String?>(null) }
+            val uncheckedText = stringResource(R.string.panel_exp_eq_saved_unchecked)
+            ExpToggle(stringResource(R.string.panel_exp_eq_build_original),
+                buildOnOriginal, enabled) { buildOnOriginal = it }
             Text(stringResource(R.string.panel_exp_eq_save_note),
                 style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(enabled = enabled, onClick = {
-                    run { model.saveHuilianEq(address, confirmation, GraphicEQ.bands(emptyList()), 0.0) }
+                    run {
+                        val r = model.saveHuilianEq(address, confirmation,
+                            GraphicEQ.bands(emptyList()), 0.0, buildOnOriginal)
+                        saveNote = if (r.checked) null else uncheckedText
+                    }
                 }) { Text(stringResource(R.string.panel_exp_eq_save_flat)) }
                 OutlinedButton(enabled = enabled, onClick = {
-                    run { model.saveHuilianEq(address, confirmation,
-                        GraphicEQ.bands(listOf(4.0, 4.0, 2.0)), -4.0) }
+                    run {
+                        val r = model.saveHuilianEq(address, confirmation,
+                            GraphicEQ.bands(listOf(4.0, 4.0, 2.0)), -4.0, buildOnOriginal)
+                        saveNote = if (r.checked) null else uncheckedText
+                    }
                 }) { Text(stringResource(R.string.panel_exp_eq_save_bass)) }
             }
+            saveNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         var name by remember(s.bluetoothName) { mutableStateOf(s.bluetoothName ?: "") }
         OutlinedTextField(name, { name = it.take(32) }, Modifier.fillMaxWidth(), singleLine = true,

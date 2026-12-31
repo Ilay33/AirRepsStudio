@@ -81,11 +81,12 @@ internal enum class StudioLanguage(val tag: String, val title: String) {
 }
 
 @Composable
-internal fun StudioSettingsScreen(onBack: () -> Unit) {
+internal fun StudioSettingsScreen(model: io.github.ilay33.airrepsstudio.AppModel? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     var language by remember { mutableStateOf(StudioLanguage.current(context)) }
     val appearance by Appearance.mode.collectAsState()
+    val use3D by Appearance.use3D.collectAsState() 
     // Opening Settings checks for an app update too (launch already checks daily).
     LaunchedEffect(Unit) { context.studioUpdater.checkOnSettingsOpen() }
 
@@ -118,6 +119,16 @@ internal fun StudioSettingsScreen(onBack: () -> Unit) {
                 ).forEach { (option, label) ->
                     SettingsOption(label, appearance == option, "Use $label appearance") { Appearance.setMode(option) }
                 }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.appearance_3d),
+                            color = Color.White, fontSize = 15.sp)
+                        Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.appearance_3d_footer),
+                            color = StudioDesign.secondary, fontSize = 13.sp)
+                    }
+                    StudioLiquidToggle(use3D, Appearance::setUse3D)
+                }
             }
 
             SettingsSection("Updates", Icons.Rounded.SystemUpdate) {
@@ -128,7 +139,7 @@ internal fun StudioSettingsScreen(onBack: () -> Unit) {
                 Text("AirReps Studio for Android is an independent community app. It is not an official release of the AirReps Studio web project.",
                     color = StudioDesign.secondary, fontSize = 14.sp)
                 Spacer(Modifier.height(4.dp))
-                LicenseRow("studio Android foundation", "GPL-3.0", "https://github.com/janhurn9400/studio", context)
+                LicenseRow("FlyEQ Android foundation and 3D models", "GPL-3.0", "https://github.com/janhurn9400/FlyEQ", context)
                 LicenseRow("AirReps Studio feature reference", "MIT", "https://github.com/airpodsreplicas/airreps-studio", context)
                 LicenseRow("AirReps-iOS visual reference", "GPL-3.0", "https://github.com/wa019a/AirReps-iOS", context)
                 Text("The combined Android app is distributed under GPL-3.0. Upstream notices are preserved in the source distribution.",

@@ -134,6 +134,6 @@ Issues and pull requests are welcome. For a bug, a report from inside the app is
 
 GPL-3.0, see [LICENSE](LICENSE). AirReps Studio is MIT, kept as [LICENSE.AirReps-Studio](LICENSE.AirReps-Studio). FlyEQ and AirReps-iOS are GPL-3.0, covered by [LICENSE](LICENSE). Details and upstream commits are in `docs/PROVENANCE.md`.
 
-From **AirReps Studio** (MIT): the product design, the firmware catalog and flashing flow, and the battery and status decoding for Huilian and HR earbuds. From **FlyEQ** (GPL-3.0): the Android app foundation and the Airoha RACE protocol. From **AirReps-iOS** (GPL-3.0): the visual design and the Liquid Glass look.
+From **AirReps Studio** (MIT): the product design, the firmware catalog and flashing flow, and the battery and status decoding for Huilian and HR earbuds. From [**FlyEQ**](https://github.com/janhurn9400/FlyEQ) (GPL-3.0): the Android app foundation, the Airoha RACE protocol, and the 3D earbud, case and headphone models (meshes and shaders from FlyEQ v0.9.25). From **AirReps-iOS** (GPL-3.0): the visual design and the Liquid Glass look.
 
 Built by Ilay33, on top of open-source work from the AirReps community. Not affiliated with Apple, Airoha, FlyCC, StarFun, BullSuper or Bluetrum.

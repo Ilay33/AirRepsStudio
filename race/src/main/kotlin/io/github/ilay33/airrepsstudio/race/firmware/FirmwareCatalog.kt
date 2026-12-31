@@ -106,7 +106,7 @@ object FirmwareCatalog {
         huilianProductMode?.trim() in makerHasNothingHuilianModes ||
             hrDeviceType?.trim()?.uppercase() in makerHasNothingHrProfiles
 
-    /** Tester advisory a build carries (Studio 2.5.3): rough start / one owner. */
+    /** Advisory a build carries (Studio 2.7.1): rough start / one owner. */
     enum class TesterAdvisory { ROUGH_START, ONE_OWNER }
     private val roughStartFiles: Set<String> = setOf(
         "S505_V310.6.505.190_icloud_beta_L_fota.bin",
@@ -286,15 +286,15 @@ object FirmwareCatalog {
         "V310.1.705.59_ultra_v1.9T2_TEST2_fota.bin" to listOf("310.1.705.59"),
         "V310.1.705.59_ultra_v1.8T9_RC1_fota.bin" to listOf("310.1.705.59"),
         "V310.1.865.10_ultra_v1.8T9_RC1_fota.bin" to listOf("310.1.865.10"),
-        // Studio v2.2.0: 130.6.52.11 (.11) is experimental-eligible
-        // like .128 and has now worked; three real pairs in total
-        // (two from .128, one from .11). Nobody has started from .29
-        // yet. Worst case an earbud may not start and cannot be
-        // repaired, older chimes become the newer .128 set (save a
-        // copy first, older cannot be restored, no way back to .11).
-        // Install stays gated guide-only below.
-        "S52_V130.6.52.128_ios27_TEST1_L_fota.bin" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"),
-        "S52_V130.6.52.128_ios27_TEST1_R_fota.bin" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"),
+        // Studio v2.7.1: 130.6.52.27 (.27) is experimental-eligible
+        // like .128, .29 and .11; three real pairs in total (two from
+        // .128, one from .11). Nobody has started from .27 or .29 yet.
+        // Worst case an earbud may not start and cannot be repaired,
+        // older chimes become the newer .128 set (save a copy first,
+        // older cannot be restored, no way back to .11). Install
+        // stays gated guide-only below; S52 generic install blocked.
+        "S52_V130.6.52.128_ios27_TEST1_L_fota.bin" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"),
+        "S52_V130.6.52.128_ios27_TEST1_R_fota.bin" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"),
         "H23_V152.6.23.50_ios27_tester_fota.bin" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "V310.1.605.27_ultra_chimes_TEST1_fota.bin" to listOf("310.1.605.27"),
         "H20_V152.6.20.126_ultra_name_ios27_TEST1_fota.bin" to listOf("152.6.20.126"),
@@ -302,8 +302,6 @@ object FirmwareCatalog {
         "H22_V152.6.22.131_ios27_TEST1_fota.bin" to listOf("152.6.22.131", "152.6.22.31"),
         "S505_V310.6.505.190_ultra_chimes_TEST1_L_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
         "S505_V310.6.505.190_ultra_chimes_TEST1_R_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
-        "S505_V310.6.505.190_icloud_beta_L_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
-        "S505_V310.6.505.190_icloud_beta_R_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
         "S65_V31.6.65.6_ultra_chimes_TEST1_L_fota.bin" to listOf("31.6.65.6"),
         "S65_V31.6.65.6_ultra_chimes_TEST1_R_fota.bin" to listOf("31.6.65.6"),
         "S45_V31.6.45.153_ultra_chimes_TEST1_L_fota.bin" to listOf("31.6.45.153"),
@@ -333,8 +331,8 @@ object FirmwareCatalog {
         "e1800e0cf00d6f91c6944d74f443713097f79142df9d5c1f7907780106d33c90" to listOf("310.1.705.59"),
         "d6802052b1fbfefd492444166ed8fceba6b4c097977a7e3febcd76ab4d76f42d" to listOf("310.1.705.59"),
         "c9c81640920de6ed2da1bb0709f1939fd4fd1a88710dc249dd27f5c5911f477c" to listOf("310.1.865.10"),
-        "ef100cf8419495fc199467a852fd1449aea9eaf075bc187faffd35603fc88590" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"),
-        "92e32e27f399bf7c3c28a9e87f0f595c0e7762d72b90764628953ea96eee836f" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"),
+        "ef100cf8419495fc199467a852fd1449aea9eaf075bc187faffd35603fc88590" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"),
+        "92e32e27f399bf7c3c28a9e87f0f595c0e7762d72b90764628953ea96eee836f" to listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"),
         "52235baa816f14d0df83137d6d2266169d079c6c71d1712eb0d70b99eeb005cd" to listOf("152.6.23.41", "152.6.23.43", "152.6.23.44", "152.6.23.50"),
         "632a20df730c561174b6da8e17eacabbf2bf4254ab5efcb00f8f6eb68df0d682" to listOf("310.1.605.27"),
         "9e088ab175442829ee215a0baaf5a19da0afe83033af2f4e9cc707ba2343caf4" to listOf("152.6.20.126"),
@@ -342,8 +340,6 @@ object FirmwareCatalog {
         "1d4ed55fc846d44e9ac60f76f5c6f0dc580c573fe67e9bc9827021974b252065" to listOf("152.6.22.131", "152.6.22.31"),
         "f9a3270c0170605d0744dc2039658553af7b090402148c653d7097091904efb7" to listOf("31.6.505.190", "310.6.505.190"),
         "7ed9cc29c7fab6795165922d5181d8adf58cfb687c366efdb4c76d96f57ecbfb" to listOf("31.6.505.190", "310.6.505.190"),
-        "7d50a27fba3383dea640adb41f68256d1dd9a994e7c5a5ea5b886734af680284" to listOf("31.6.505.190", "310.6.505.190"),
-        "d2c859209d4ecf1031ed7837dc886820f81f51c0de78d2d0c56a022c134d9204" to listOf("31.6.505.190", "310.6.505.190"),
         "8fb737c482f33bde748db08155774adea88a29cd658e57c5ff8fb5dca5469239" to listOf("31.6.65.6"),
         "083220291ac8759539282754286fb81729e29f987fccf2872c86409c1bb89694" to listOf("31.6.65.6"),
         "9e5ed1ce9c7d60ef6b5031cf155ef04356a85ea15b2a53a12e0ca5aca11c173c" to listOf("31.6.45.153"),
@@ -351,6 +347,29 @@ object FirmwareCatalog {
         "eebd31d0c9e5c00b98200cd64d7e202ac24b20cb3f1ada0d53c5dd642584cccd" to listOf("31.6.235.138"),
         "5ceeab979532e408c210b606c421cac7cd9729af5335ffdf5f7a4d1d74f5dab6" to listOf("31.6.235.138"),
     )
+    /**
+     * Finished builds that only go on certain start versions (Studio
+     * 2.6.0 `onlyFrom`): not tester builds, no tester confirmation,
+     * but the start-version gate stays, by name and header SHA-256
+     * (a renamed local file keeps it). The Pro 2 V5.2 TB iCloud
+     * Connect build is finished - it works on all five real pairs
+     * known - and still only goes on 505.190.
+     */
+    val onlyFromVersions: Map<String, List<String>> = mapOf(
+        "S505_V310.6.505.190_icloud_beta_L_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
+        "S505_V310.6.505.190_icloud_beta_R_fota.bin" to listOf("31.6.505.190", "310.6.505.190"),
+    )
+    val onlyFromHeaderShas: Map<String, List<String>> = mapOf(
+        "7d50a27fba3383dea640adb41f68256d1dd9a994e7c5a5ea5b886734af680284" to listOf("31.6.505.190", "310.6.505.190"),
+        "d2c859209d4ecf1031ed7837dc886820f81f51c0de78d2d0c56a022c134d9204" to listOf("31.6.505.190", "310.6.505.190"),
+    )
+    /** Tester + finished-but-limited: every build with start versions. */
+    val limitedFromVersions: Map<String, List<String>> = testerFromVersions + onlyFromVersions
+    val limitedHeaderShas: Map<String, List<String>> = testerHeaderShas + onlyFromHeaderShas
+    fun isLimited(name: String): Boolean = name in limitedFromVersions
+    /** Start versions for [name], or null when it goes on any base. */
+    fun startVersions(name: String): List<String>? = limitedFromVersions[name]
+
     /** Studio v2.1.1 whole-file SHA-256 values where upstream gave one
      * (the S705 v1.8.0 final and the S52 sound image); header SHA-256
      * gating stays in [testerHeaderShas]. */
@@ -377,9 +396,10 @@ object FirmwareCatalog {
         "S52_V130.6.52.128_ios27_TEST1_R_fota.bin",
         "S52_V130.6.52.128_sounds_fs.bin")
     val s52GuideSoundFile = "S52_V130.6.52.128_sounds_fs.bin"
-    // v2.1.5 adds .11 as experimental-eligible; install remains gated
-    // (guide-only + sound-wiping), this list only names eligible bases.
-    val s52GuideFromVersions: List<String> = listOf("130.6.52.128", "130.6.52.29", "130.6.52.11")
+    // v2.7.1 adds .27 as experimental-eligible (tester-only, nobody
+    // has started from .27 yet); install remains gated (guide-only +
+    // sound-wiping), this list only names eligible bases.
+    val s52GuideFromVersions: List<String> = listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11")
     fun isS52GuidePackage(name: String): Boolean = name in s52GuideFiles
     fun isGuideOnlyPackage(name: String): Boolean = isS52GuidePackage(name)
 
@@ -527,5 +547,42 @@ object FirmwareCatalog {
         if (borrowsVersion(company)) return false
         val from = testerFromVersions[name] ?: return false
         return testerBaseMatches(from, deviceFirmware)
+    }
+
+    /**
+     * True when [deviceFirmware] runs a start version this build may
+     * go on top of, tester or finished-but-limited (Studio 2.6.0
+     * `runsStartVersion`). Builds without start versions: true.
+     * Borrowed-version earbuds are never allowed.
+     */
+    fun limitedAllowed(name: String, deviceFirmware: String?, company: String? = null): Boolean {
+        if (borrowsVersion(company)) return false
+        val from = limitedFromVersions[name] ?: return true
+        return testerBaseMatches(from, deviceFirmware)
+    }
+
+    /** Earbuds already have iCloud Connect (their version says so). */
+    fun hasIcloudConnect(deviceFirmware: String?): Boolean =
+        deviceFirmware?.contains("ICLOUD", ignoreCase = true) == true
+
+    /**
+     * Projects whose recommended pick itself brings iCloud Connect
+     * (ULTRA on S705/S865), so suggesting it takes nothing away.
+     */
+    val recommendedHasIcloud: Set<String> = setOf("S705", "S865")
+
+    /**
+     * Studio 2.6.0 "chosen": they run a finished build with iCloud
+     * Connect and the recommended pick would take it away, so the
+     * pick is a way back, never suggested as an update.
+     */
+    fun chosenOverRecommended(
+        project: String?, deviceFirmware: String?, company: String? = null,
+    ): Boolean {
+        if (borrowsVersion(company) || project == null) return false
+        if (project.uppercase() in recommendedHasIcloud) return false
+        if (recommendedForProject(project, company).isEmpty()) return false
+        if (isRecommendedInstalled(project, deviceFirmware, company)) return false
+        return hasIcloudConnect(deviceFirmware)
     }
 }

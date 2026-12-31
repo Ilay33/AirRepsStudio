@@ -339,6 +339,10 @@ class S52SoundsTest {
         assertNull(S52Sounds.whyNot(earbud(
             found = S52Sounds.Found.PRESENT, updateState = 0x0322)))
         assertNotNull(S52Sounds.whyNot(earbud(updateState = 0x0322)))
+        // One-at-a-time maker update (Studio 2.7.1) is also at rest.
+        assertNull(S52Sounds.whyNot(earbud(
+            found = S52Sounds.Found.PRESENT, updateState = 0x0222)))
+        assertNotNull(S52Sounds.whyNot(earbud(updateState = 0x0222)))
         assertNotNull(S52Sounds.whyNot(earbud(reportedModule = "AB1562F_R")))
         assertNotNull(S52Sounds.whyNot(earbud(hashFits = false)))
         assertNotNull(S52Sounds.whyNot(earbud(soundPartition = null)))

@@ -470,19 +470,30 @@ class BudsSession(
         }
     }
 
+    /** Saved Huilian sound; [checked] false = earbuds kept nothing readable to verify. */
+    data class HuilianSaveResult(
+        val settings: Huilian.Settings, val checked: Boolean, val builtOnOriginal: Boolean)
+
     /**
-     * Save own sound on Huilian earbuds (Studio 2.1.3): read caps + stored
-     * file first (layout = where fixed bands sit; refuse when fixed bands
-     * are unknown rather than guessing), fit curve to those bands, write
+     * Save own sound on Huilian earbuds: read caps + stored file first
+     * (layout = where fixed bands sit; refuse when fixed bands are
+     * unknown rather than guessing), fit curve to those bands, write
      * StarFun UDEQ form sending every packet whatever the earbuds answer
-     * (stopping halfway left half a file), then read back and verify what
-     * was kept before choosing the custom preset.
+     * (stopping halfway left half a file), then read back and verify
+     * what was kept before choosing the custom preset. With
+     * [buildOnOriginal] (Studio 2.7.0, on by default) the curve is
+     * added to the maker's factory sound read from EQ2P; a maker sound
+     * that cannot be read whole is never built on, the curve then goes
+     * on its own. After a refusal the stored file is re-read before
+     * failure is reported (Studio 2.6.0): a refusal with nothing
+     * readable back is "unchecked", not failure.
      */
     suspend fun saveHuilianEq(
         address: String, serviceUuids: List<String>?,
         confirmation: ExperimentalConfirmation?,
         curve: List<PEQBand>, preGainDb: Double = 0.0,
-    ): Huilian.Settings = requestLock.withLock {
+        buildOnOriginal: Boolean = true,
+    ): HuilianSaveResult = requestLock.withLock {
         if (!Huilian.looksLikeHuilian(serviceUuids)) throw BudsError.Blocked("Huilian service identifiers not confirmed")
         val provider = transport as? ReadOnlyProtocolChannelProvider
             ?: throw TransportException("read-only protocol channel unavailable")
@@ -521,8 +532,48 @@ class BudsSession(
             val layout = existing?.layout
             if (caps.hasFixedBands && layout == null) throw BudsError.Blocked(
                 "Could not read where these earbuds' fixed bands sit, so the sound was not saved.")
-            val (bands, _) = HuilianEq.bandsFor(curve, caps, layout)
-            val file = HuilianEq.build(existing?.preGain ?: preGainDb, bands, caps, layout)
+            // Maker's factory sound from EQ2P (read-only C0 83).
+            suspend fun readFlash(addr: Int, length: Int): ByteArray? {
+                val out = java.io.ByteArrayOutputStream()
+                var at = addr
+                while (out.size() < length) {
+                    val wanted = minOf(200, length - out.size())
+                    val payload = huilianExchange(
+                        channel, HuilianMaker.readFlashFrame(at, wanted), 0x83).second
+                        ?: return null
+                    if (payload.size < 8 + wanted) return null
+                    val echoedAddr = (payload[0].toInt() and 0xFF) or
+                        ((payload[1].toInt() and 0xFF) shl 8) or
+                        ((payload[2].toInt() and 0xFF) shl 16) or
+                        ((payload[3].toInt() and 0xFF) shl 24)
+                    val echoedLen = (payload[4].toInt() and 0xFF) or
+                        ((payload[5].toInt() and 0xFF) shl 8) or
+                        ((payload[6].toInt() and 0xFF) shl 16) or
+                        ((payload[7].toInt() and 0xFF) shl 24)
+                    if (echoedAddr != at || echoedLen != wanted) return null
+                    out.write(payload, 8, wanted)
+                    at += wanted
+                }
+                return out.toByteArray()
+            }
+            val maker = if (!buildOnOriginal) null else runCatching {
+                val index = readFlash(HuilianMaker.INDEX_ADDRESS, HuilianMaker.INDEX_BYTES)
+                val eq2p = index?.let { HuilianMaker.eq2pPartition(it) }
+                if (eq2p == null) null else {
+                    val head = readFlash(eq2p.offset, HuilianMaker.HEAD_BYTES)
+                    val range = head?.let { HuilianMaker.firstList(it) }
+                    if (head == null || range == null) null else {
+                        val rest = if (range.last + 1 <= head.size) ByteArray(0)
+                            else readFlash(eq2p.offset + head.size, range.last + 1 - head.size)
+                        if (rest == null) null else HuilianMaker.parse(head + rest)
+                    }
+                }
+            }.getOrNull()
+            val combined = maker?.let { HuilianMaker.bandsOnTop(it, curve, caps, layout) }
+            val bands = combined?.bands ?: HuilianEq.bandsFor(curve, caps, layout).first
+            val level = combined?.let {
+                maxOf(HuilianMaker.LOWEST_LEVEL_DB, it.gainDb) } ?: (existing?.preGain ?: preGainDb)
+            val file = HuilianEq.build(level, bands, caps, layout)
             var refusal = 0
             for (frame in HuilianEq.saveFrames(file)) {
                 val ack = huilianExchange(channel, frame, 0xA4).second
@@ -530,10 +581,23 @@ class BudsSession(
                 if (refusal == 0) refusal = status
                 delay(500)
             }
-            huilianExchange(channel, HuilianEq.readLengthFrame(), 0x93)
-            delay(500)
-            val saved = readFile()?.let { HuilianEq.parse(it, caps) }
-            if (!HuilianEq.verify(saved?.bands, bands)) {
+            // Re-read before reporting failure (Studio 2.6.0): a refusal
+            // is sometimes answered while the file was kept anyway.
+            var saved: HuilianEq.EqFile? = null
+            var answered = false
+            for (attempt in 0 until 3) {
+                if (attempt > 0) delay(500)
+                huilianExchange(channel, HuilianEq.readLengthFrame(), 0x93)
+                delay(500)
+                val raw = readFile()
+                if (raw != null) answered = true
+                saved = raw?.let { HuilianEq.parse(it, caps) }
+                if (HuilianEq.verify(saved?.bands, bands)) break
+            }
+            val kept = HuilianEq.verify(saved?.bands, bands) &&
+                (!caps.supportsPreGain || saved?.preGain == null ||
+                    kotlin.math.abs(saved.preGain!! - level) < 0.01)
+            if (!kept && answered) {
                 throw BudsError.VerificationFailed(
                     if (refusal != 0) "The earbuds refused to store the sound (status 0x${refusal.toString(16)}). Save again to put it right."
                     else "The earbuds did not keep the saved sound. Save again to put it right.")
@@ -542,7 +606,8 @@ class BudsSession(
             huilianExchange(channel, preset.frame, 0xA0)
             val payloads = mutableMapOf<Int, ByteArray?>()
             for ((cmd, _) in Huilian.allProbeReads) payloads[cmd] = read(cmd)
-            Huilian.parseSettings(payloads)
+            HuilianSaveResult(Huilian.parseSettings(payloads),
+                checked = kept, builtOnOriginal = combined != null)
         }
     }
 
@@ -1768,27 +1833,47 @@ class BudsSession(
     }.getOrNull()
 
     /**
-     * Enable Apple mode (Studio v1.19.0): writes exactly [0x01] to 0xFB00 on buds
-     * whose mode != 1. Gated to S865 ULTRA / S705 ULTRA v1.7-v1.7T1 on BOTH buds;
-     * never on stock firmware. Fresh check first; verified by read-back.
+     * Enable Apple mode: writes exactly [0x01] to 0xFB00 on buds whose
+     * mode != 1. Gated to S865 ULTRA / S705 ULTRA v1.7+ on BOTH buds
+     * (never stock there), or the Pro 2 V5.2 TB (S505) on 505.190,
+     * official or not (Studio 2.6.0; its partner version cannot be
+     * asked, and both buds must take their details from the known
+     * records - 0xFB15 must not say otherwise). Fresh check first;
+     * verified by read-back.
      */
     suspend fun enableAppleMode(): IdentityCheck.Result {
         checkWritable()
         requireNotBorrowed()
         val chip = _state.value.chip
         val project = FirmwareFileVerify.extractProjectCode(chip?.firmware)
-        if (project !in setOf("S705", "S865"))
-            throw BudsError.Blocked("Apple Mode repair is only available for Pro 3 V7 TB (S865) and Pro 2 V5.3 TB (S705)")
+        if (!IdentityCheck.checkApplies(project, chip?.firmware))
+            throw BudsError.Blocked("Apple Mode repair is only available for Pro 3 V7 TB (S865), Pro 2 V5.3 TB (S705) and Pro 2 V5.2 TB (S505) on 505.190")
         if (!IdentityCheck.repairFirmwareOk(project, chip?.firmware))
-            throw BudsError.Blocked("Apple Mode repair requires ULTRA firmware (S705: v1.7.0/v1.7T1) — never stock")
+            throw BudsError.Blocked("Apple Mode repair requires ULTRA firmware (S705: v1.7.0+) — never stock")
         val partner = partnerAddress()
             ?: throw BudsError.VerificationFailed("Both earbuds must be connected and readable")
-        val partnerFw = runCatching {
-            ChipInfo.text(readNVKeyVia(ChipInfo.FIRMWARE_KEY, partner))
-        }.getOrNull()
-        if (partnerFw == null || !IdentityCheck.repairFirmwareOk(project, chip?.firmware, partnerFw))
-            throw BudsError.VerificationFailed(
-                "Partner earbud firmware not confirmed ULTRA — nothing was changed")
+        if (project == "S505") {
+            // With 1 in 0xFB15 a bud takes its details from 0xFB10/0xFB11;
+            // nobody has seen what the switch does then (Studio 2.6.0).
+            val stored = listOf(
+                runCatching { readNVKey(IdentityCheck.OTHER_IDENTITY_KEY, 1500) }.getOrNull(),
+                runCatching { readNVKeyVia(IdentityCheck.OTHER_IDENTITY_KEY, partner) }.getOrNull(),
+            )
+            if (stored.any { it?.firstOrNull()?.toInt() == 1 })
+                throw BudsError.VerificationFailed(
+                    "At least one earbud takes its details from another place in its memory. " +
+                        "Nobody has tried Apple mode that way yet, so nothing was changed. Please send a report.")
+            if (stored.any { it == null })
+                throw BudsError.VerificationFailed(
+                    "Could not check where both earbuds take their details from — nothing was changed")
+        } else {
+            val partnerFw = runCatching {
+                ChipInfo.text(readNVKeyVia(ChipInfo.FIRMWARE_KEY, partner))
+            }.getOrNull()
+            if (partnerFw == null || !IdentityCheck.repairFirmwareOk(project, chip?.firmware, partnerFw))
+                throw BudsError.VerificationFailed(
+                    "Partner earbud firmware not confirmed ULTRA — nothing was changed")
+        }
         val before = IdentityCheck.run(this)
         if (!before.appleModeOnlyFault)
             throw BudsError.VerificationFailed(
@@ -2742,7 +2827,7 @@ class BudsSession(
          * NVKEYs that may hold what the user typed (the earbuds' name): the session log and the diagnostics report
          * show only their length, since reports often end up in public GitHub issues. Mirror of RaceKit.
          */
-        val PRIVATE_NVKEYS = setOf(0xF203, 0xF202, 0x3901, 0xFB00, 0xFB01, 0xFB17, 0xFB18, 0xFB02, 0xFB07, 0xFB19, 0xFB24)
+        val PRIVATE_NVKEYS = setOf(0xF203, 0xF202, 0x3901, 0xFB00, 0xFB01, 0xFB15, 0xFB17, 0xFB18, 0xFB02, 0xFB07, 0xFB19, 0xFB24)
 
         /**
          * After an NVKEY read timed out, the next one waits this long: the answer names no key, so a late answer to

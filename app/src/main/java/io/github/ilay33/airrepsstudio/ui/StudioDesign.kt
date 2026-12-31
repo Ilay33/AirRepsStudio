@@ -1702,15 +1702,37 @@ fun StudioLiquidToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, mod
 @Composable
 fun StudioLiquidSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, valueRange: ClosedFloatingPointRange<Float> = 0f..1f, onValueChangeFinished: (() -> Unit)? = null) {
     val backdrop = LocalControlBackdrop.current
+    // Sliders tick as they move (FlyEQ 0.9.25): a light tick every
+    // twentieth of the range, a firmer one crossing zero on a range
+    // that has one (EQ-style sliders). Programmatic value changes do
+    // not tick: only the change callback below is wrapped.
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var lastTick by remember { mutableStateOf<Int?>(null) }
+    var lastValue by remember { mutableStateOf(value) }
+    val tickingChange: (Float) -> Unit = { v ->
+        val span = valueRange.endInclusive - valueRange.start
+        if (span > 0f) {
+            val bucket = kotlin.math.round((v - valueRange.start) / span * 20f).toInt()
+            val crossedZero = valueRange.start < 0f && valueRange.endInclusive > 0f &&
+                ((lastValue < 0f && v >= 0f) || (lastValue > 0f && v <= 0f))
+            if (crossedZero) haptics.performHapticFeedback(
+                androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+            else if (lastTick != null && bucket != lastTick) haptics.performHapticFeedback(
+                androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
+            lastTick = bucket
+        }
+        lastValue = v
+        onValueChange(v)
+    }
     // Write-on-release sliders (press / in-ear / chime) stay on the liquid
     // slider too; only disabled or backdrop-less ones use the fallback,
     // styled teal so they match. The value-based Slider overload has no
     // thumb slot (only the SliderState overload does), so the fallback
     // keeps the default thumb tinted via thumbColor instead of a custom
     // glass thumb -- no SliderState sync to drift from the caller's value.
-    if (backdrop != null && enabled) LiquidSlider({ value }, onValueChange, valueRange, 0.001f, backdrop, modifier,
+    if (backdrop != null && enabled) LiquidSlider({ value }, tickingChange, valueRange, 0.001f, backdrop, modifier,
         onValueChangeFinished = onValueChangeFinished)
-    else androidx.compose.material3.Slider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange,
+    else androidx.compose.material3.Slider(value, tickingChange, modifier, enabled = enabled, valueRange = valueRange,
         onValueChangeFinished = onValueChangeFinished,
         colors = androidx.compose.material3.SliderDefaults.colors(
             thumbColor = StudioDesign.accent,

@@ -127,6 +127,7 @@ class BatteryHistory(samples: List<BatterySample> = emptyList()) {
         var first: Pair<Double, Int>? = null
         var last: Pair<Double, Int>? = null
         var level: Int? = null
+        var startLevel: Int? = null
         var noise: Int? = null
         var previousTime: Double? = null
 
@@ -139,6 +140,7 @@ class BatteryHistory(samples: List<BatterySample> = emptyList()) {
             first = null
             last = null
             level = null
+            startLevel = null
         }
 
         for (s in list) {
@@ -146,15 +148,35 @@ class BatteryHistory(samples: List<BatterySample> = emptyList()) {
             previousTime = s.time
             val now = s.level(side)
             if (now == null || s.charging(side)) { close(); continue }
-            if (gap || s.noise != noise || (level?.let { now > it } ?: false)) {
+            if (gap || s.noise != noise) {
                 close()
                 noise = s.noise
             }
             val before = level
-            if (before != null && now < before && now <= SAG_LEVEL) {
-                if (first == null) first = s.time to now else last = s.time to now
+            // The reported level flickers by one or two percent. A rise
+            // that small is not charging and does not end the stretch,
+            // and falling back to a level already counted is not new
+            // drain: only a drop below the lowest level seen counts.
+            // A bounce back up right after a one or two percent drop
+            // means that drop was the flicker, so it is forgotten.
+            if (before != null && now > before) {
+                if (now - before > FLICKER) {
+                    close()
+                    noise = s.noise
+                    level = now
+                } else if (first != null && startLevel != null &&
+                    startLevel!! - (last ?: first)!!.second <= FLICKER && now >= startLevel!!) {
+                    first = null
+                    last = null
+                    startLevel = null
+                    level = now
+                }
+                continue
             }
-            level = now
+            if (before != null && now < before && now <= SAG_LEVEL) {
+                if (first == null) { first = s.time to now; startLevel = before } else last = s.time to now
+            }
+            if (before == null || now < before) level = now
         }
         close()
         return result
@@ -256,6 +278,8 @@ class BatteryHistory(samples: List<BatterySample> = emptyList()) {
         const val MAX_GAP = 15 * 60.0
         const val SAG_LEVEL = 95
         const val MIN_PERCENT = 20
+        /** Reported levels flicker by this much; it is not drain or charging. */
+        const val FLICKER = 2
         const val HEARTBEAT = 10 * 60.0
         const val KEEP = 180 * 24 * 3600.0
     }

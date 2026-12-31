@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.BuildConfig
 import io.github.ilay33.airrepsstudio.R
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
 import io.github.ilay33.airrepsstudio.race.device.IdentityCheck
 import io.github.ilay33.airrepsstudio.race.help.ReportSubmission
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +69,9 @@ fun ReportSection(model: AppModel) {
     val clipboard = LocalClipboardManager.current
     // Saveable: switching tabs or rotating must not throw away a typed report.
     var category by rememberSaveable { mutableStateOf("other") }
+    var saidModel by rememberSaveable { mutableStateOf("") }
+    var shopName by rememberSaveable { mutableStateOf("") }
+    var modelMenu by remember { mutableStateOf(false) }
     var description by rememberSaveable { mutableStateOf("") }
     var contact by rememberSaveable { mutableStateOf("") }
     var qcVerdict by remember { mutableStateOf<String?>(null) }
@@ -84,10 +91,18 @@ fun ReportSection(model: AppModel) {
     val qcVerdictText = qcVerdict
 
     val detected = remember(buds) { model.detectedModel() }
+    // Studio 2.7.0/2.7.1: with no earbuds connected, ask which model
+    // (required for a connect report); unsure/unlisted may add the
+    // shop name, and unlisted gets the kinds Studio works with.
+    val hasDevice = detected != null || buds.chip != null || buds.lastKnownChip != null
+    val askModel = category != "app" && !hasDevice && !model.isDemo
+    val needModel = askModel && category == "connect"
+    val askShopName = askModel && saidModel in
+        setOf(ReportSubmission.MODEL_UNSURE, ReportSubmission.MODEL_UNLISTED)
     // Studio 2.5.2: after link loss, fall back to the last-known snapshot
     // (model/chip/firmware only) so the report still names the earbuds.
     val lastKnownChip = if (buds.chip == null) buds.lastKnownChip else null
-    val summary = remember(buds, qcVerdictText, detected) { ReportSubmission.Summary(
+    val summary = remember(buds, qcVerdictText, detected, askModel, saidModel, askShopName, shopName) { ReportSubmission.Summary(
         appVersion = BuildConfig.VERSION_NAME,
         platform = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
             "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -113,6 +128,8 @@ fun ReportSection(model: AppModel) {
         listeningMode = buds.noiseControl?.logName,
         qcVerdict = qcVerdictText,
         lastKnown = lastKnownChip != null,
+        saidModel = if (askModel) saidModel.ifEmpty { null } else null,
+        saidName = if (askShopName) shopName.ifBlank { null } else null,
     ) }
     val summaryLines = remember(summary) { listOfNotNull(
         summary.model?.let { "Model: $it" },
@@ -126,8 +143,9 @@ fun ReportSection(model: AppModel) {
         qcVerdictText?.let { "QC: $it" },
         "App: ${summary.appVersion}${if (summary.demo) " (demo)" else ""}",
     ) }
-    val valid = remember(category, description, contact) {
-        ReportSubmission.validate(category, description, contact) == null
+    val valid = remember(category, description, contact, saidModel, needModel) {
+        ReportSubmission.validate(category, description, contact,
+            saidModel.ifEmpty { null }, needModel) == null
     }
     // Preview JSON only when shown; copy/submit still build it on tap.
     val previewJson = remember(showPreview, valid, category, description, contact, summary) {
@@ -152,6 +170,46 @@ fun ReportSection(model: AppModel) {
                                 primary = category == id, enabled = !sending, compact = true)
                         }
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (askModel) {
+                Box {
+                    ActionPill(
+                        when (saidModel) {
+                            "" -> stringResource(R.string.panel_report_model_choose)
+                            ReportSubmission.MODEL_UNSURE ->
+                                stringResource(R.string.panel_report_model_unsure)
+                            ReportSubmission.MODEL_UNLISTED ->
+                                stringResource(R.string.panel_report_model_unlisted)
+                            else -> saidModel
+                        },
+                        { modelMenu = true }, primary = false, enabled = !sending, compact = true)
+                    DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                        CloneModels.all.forEach { m ->
+                            DropdownMenuItem(text = { Text(m.name) },
+                                onClick = { saidModel = m.name; modelMenu = false })
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.panel_report_model_unlisted)) },
+                            onClick = { saidModel = ReportSubmission.MODEL_UNLISTED; modelMenu = false })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.panel_report_model_unsure)) },
+                            onClick = { saidModel = ReportSubmission.MODEL_UNSURE; modelMenu = false })
+                    }
+                }
+                if (needModel && saidModel.isEmpty())
+                    Text(stringResource(R.string.panel_report_model_need),
+                        color = StudioDesign.secondary, fontSize = 12.sp)
+                if (saidModel == ReportSubmission.MODEL_UNLISTED)
+                    Text(stringResource(R.string.panel_report_model_other),
+                        color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+                if (askShopName) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(shopName,
+                        { shopName = it.take(ReportSubmission.MODEL_NAME_MAX) },
+                        label = { Text(stringResource(R.string.panel_report_model_shop)) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(8.dp))
             }

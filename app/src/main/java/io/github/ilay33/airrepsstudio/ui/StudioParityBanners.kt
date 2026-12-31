@@ -126,9 +126,10 @@ private fun BannerActions(primaryLabel: String?, onPrimary: (() -> Unit)?, onDis
 /**
  * Says Apple mode is off, until it is switched on or the hint is put away.
  * Reads 0xFB00 once per connection (read-only; the session log masks private
- * NVKEY replies) and only where the Identity check can switch it on:
- * S705/S865 ULTRA builds the repair gate accepts. A missing or unreadable
- * record shows nothing, like the site.
+ * NVKEY replies) and only where Apple mode hides features (Studio 2.6.0
+ * `appleModeWorthAHint`): S705/S865 ULTRA. The Pro 2 V5.2 TB (S505) check
+ * is offered on the Device page, never hinted unasked. A missing or
+ * unreadable record shows nothing, like the site.
  */
 @Composable
 internal fun AppleModeHintBanner(model: AppModel, buds: BudsState, onOpenIdentity: () -> Unit) {
@@ -137,7 +138,7 @@ internal fun AppleModeHintBanner(model: AppModel, buds: BudsState, onOpenIdentit
     var appleModeOff by remember { mutableStateOf<Boolean?>(null) }
     val firmware = buds.chip?.firmware
     val project = FirmwareFileVerify.extractProjectCode(firmware)
-    val repairAvailable = !buds.borrowsVersion && IdentityCheck.repairFirmwareOk(project, firmware)
+    val repairAvailable = !buds.borrowsVersion && IdentityCheck.appleModeWorthAHint(project, firmware)
     LaunchedEffect(buds.isReady, firmware, dismissed) {
         appleModeOff = null
         if (dismissed || model.isDemo || !buds.isReady || !repairAvailable) return@LaunchedEffect

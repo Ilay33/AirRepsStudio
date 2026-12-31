@@ -219,7 +219,7 @@ private fun Page(
     val connection by model.connection.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     when {
-        page == "studio-settings" -> StudioPalette { StudioSettingsScreen(onBack = close) }
+        page == "studio-settings" -> StudioPalette { StudioSettingsScreen(model, onBack = close) }
         page == "advanced" -> StudioPalette { AdvancedScreen(model, onBack = close,
             onShowLog = { open("log") }, onOpen = { open("settings:${it.name}") }) }
         page == "log" -> StudioPalette { LogScreen(model, onBack = close) }
@@ -287,7 +287,8 @@ private fun Page(
                             onHearing = { openTask(if (it) "hearing:adjust" else "hearing") })
                         }
                     }
-                    Tab.FIRMWARE -> StudioPalette { StudioFirmwareScreen(model, connection, padding) }
+                    Tab.FIRMWARE -> StudioPalette { StudioFirmwareScreen(model, connection, padding,
+                        onOpenLab = { open("advanced") }) }
                     // Device: identity/QC/SetupGuide; its Advanced button opens the Advanced page
                     // (Lab/Report/Settings), like the site's More > Advanced Lab.
                     Tab.DEVICE -> StudioPalette { StudioIdentityScreen(model, connection, padding,

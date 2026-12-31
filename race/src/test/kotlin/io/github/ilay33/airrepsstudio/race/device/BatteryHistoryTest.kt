@@ -66,6 +66,23 @@ class BatteryHistoryTest {
         }
     }
 
+    @Test fun flickerIsNotDrain() {
+        fun history(levels: List<Pair<Double, Int>>) = BatteryHistory(
+            levels.map { BatterySample(it.first, it.second, null, null, noise = NoiseControl.ANC.raw) })
+        // A two percent dip that bounces back is flicker, not drain:
+        // the counted stretch starts at the real drop after it.
+        val dip = history(listOf(0.0 to 90, 300.0 to 88, 360.0 to 90, 600.0 to 89,
+            900.0 to 88, 1200.0 to 87, 1500.0 to 86))
+        assertEquals(listOf(BatteryHistory.Drain(600.0, 1500.0, 3, NoiseControl.ANC.raw)),
+            dip.drains(BatteryHistory.Side.LEFT))
+        // A two percent rise mid-drain does not split the stretch, and
+        // falling back through levels already counted adds nothing.
+        val rise = history(listOf(0.0 to 90, 300.0 to 89, 600.0 to 88, 900.0 to 87,
+            960.0 to 89, 1200.0 to 86, 1500.0 to 85))
+        assertEquals(listOf(BatteryHistory.Drain(300.0, 1500.0, 4, NoiseControl.ANC.raw)),
+            rise.drains(BatteryHistory.Side.LEFT))
+    }
+
     @Test fun recordKeepsChangesAndHeartbeats() {
         val record = fixture["record"]!!.jsonObject
         val h = BatteryHistory()

@@ -38,6 +38,8 @@ object HuilianEq {
     data class Caps(val freqCount: Int, val paramTypes: List<Int>) {
         val hasFixedBands: Boolean get() =
             !(KIND_FREQ in paramTypes && KIND_Q in paramTypes)
+        val supportsPreGain: Boolean get() = KIND_INPUT_VOLUME in paramTypes
+        val supportsFilterType: Boolean get() = KIND_FILTER_TYPE in paramTypes
     }
 
     data class Band(val freq: Double, val gain: Double, val q: Double,
@@ -139,7 +141,10 @@ object HuilianEq {
     fun build(preGain: Double, bands: List<Band>, caps: Caps, layout: Layout?): ByteArray {
         val kinds = layout?.kinds?.takeIf { it.isNotEmpty() } ?: caps.paramTypes
         val values = mutableListOf<Value>()
-        if (KIND_INPUT_VOLUME in kinds) values += Value(KIND_INPUT_VOLUME, 0, preGain.toFloat())
+        // The level counts for the whole curve, so it is stored
+        // wherever it can be set (Studio 2.7.0).
+        if (KIND_INPUT_VOLUME in kinds || caps.supportsPreGain)
+            values += Value(KIND_INPUT_VOLUME, 0, preGain.toFloat())
         bands.forEachIndexed { band, b ->
             val type = if (KIND_FILTER_TYPE in caps.paramTypes) b.type
                 else layout?.bands?.getOrNull(band)?.type
@@ -174,14 +179,31 @@ object HuilianEq {
      * at the fixed frequencies matches the curve — 1 kHz stays at 1 kHz.
      * Returns bands + worst error dB at the fixed frequencies.
      */
-    fun bandsFor(curve: List<PEQBand>, caps: Caps, layout: Layout?): Pair<List<Band>, Double> {
-        val curveBands = curve.map { Band(it.frequency, it.gain, it.q, 1, true) }
-        if (layout == null || (!caps.hasFixedBands && curve.size == caps.freqCount))
-            return curveBands to 0.0
+    /** Bands placed on these earbuds, plus the level they leave out. */
+    data class Placed(val bands: List<Band>, val offsetDb: Double, val errorDb: Double)
+
+    fun bandsFor(curve: List<PEQBand>, caps: Caps, layout: Layout?): Pair<List<Band>, Double> =
+        placedFor(curve, caps, layout).let { it.bands to it.errorDb }
+
+    /**
+     * [bandsFor] with the overall level the placed bands leave out
+     * (Studio 2.7.0 `PlacedBands`): curve = bands + offset. Exact
+     * placement leaves out nothing; a fitted curve leaves out the
+     * mean of what the fit could not reach, so the level can carry it.
+     */
+    fun placedFor(curve: List<PEQBand>, caps: Caps, layout: Layout?): Placed {
+        val curveBands = curve.map { Band(it.frequency, it.gain, it.q,
+            when (it.kind) { PEQBand.Kind.LOW_SHELF -> 0; PEQBand.Kind.HIGH_SHELF -> 2
+                PEQBand.Kind.PEAKING -> 1 }, it.enabled) }
+        // Shelves need the filter-type parameter; without it they are
+        // fitted as peaks instead of sent as the wrong shape.
+        val shapes = caps.supportsFilterType || curve.all { it.kind == PEQBand.Kind.PEAKING }
+        if (layout == null || (!caps.hasFixedBands && shapes && curve.size == caps.freqCount))
+            return Placed(curveBands, 0.0, 0.0)
         val own = layout.bands.map { Band(it.freq, 0.0, it.q, it.type, true) }
-        if (!caps.hasFixedBands && curve.size < own.size)
-            return (curveBands + own.drop(curve.size)) to 0.0
-        if (curve.none { it.gain != 0.0 }) return own to 0.0
+        if (!caps.hasFixedBands && shapes && curve.size < own.size)
+            return Placed(curveBands + own.drop(curve.size), 0.0, 0.0)
+        if (curve.none { it.enabled && it.gain != 0.0 }) return Placed(own, 0.0, 0.0)
         val freqs = own.map { it.freq }.toDoubleArray()
         val target = AirohaPEQ.responseDB(curve, freqs)
         var gains = target.toList()
@@ -196,7 +218,11 @@ object HuilianEq {
         gains = gains.map { round(it * 10) / 10 }
         val now = AirohaPEQ.responseDB(peq(gains), freqs)
         val error = target.indices.maxOfOrNull { abs(target[it] - now[it]) } ?: 0.0
-        return own.mapIndexed { i, b -> b.copy(gain = gains[i]) } to error
+        // Only where the bands can move (free freq/Q) may the level
+        // carry what the fit left out; fixed bands keep offset 0.
+        val offset = if (caps.hasFixedBands) 0.0
+            else target.indices.map { target[it] - now[it] }.average()
+        return Placed(own.mapIndexed { i, b -> b.copy(gain = gains[i]) }, offset, error)
     }
 
     /** `C0 A4` save packets: 64-byte chunks, `len+1`, packet index. Send all. */
@@ -212,6 +238,7 @@ object HuilianEq {
 
     /** Exact-shape guard for EQ file frames only. */
     fun guardCheck(frame: ByteArray): Boolean {
+        if (HuilianMaker.readFlashGuardCheck(frame)) return true
         if (frame.size < 2 || frame[0] != 0xC0.toByte()) return false
         val cmd = frame[1].toInt() and 0xFF
         return when (cmd) {

@@ -334,7 +334,7 @@ object S52Sounds {
         val reportedModule: String?,
         val updateArea: Partition?,
         val soundPartition: Partition?,
-        /** Last update note: 0xFFFF none, 0x0101 done, 0x0322 done with sounds. */
+        /** Last update note: 0xFFFF none, 0x0101 done, 0x0322/0x0222 done with sounds. */
         val updateState: Int?,
         /** The bud's own checksum of a sector agrees with reading it. */
         val hashFits: Boolean,
@@ -361,7 +361,13 @@ object S52Sounds {
     }
 
     private val NO_UPDATE_WAITING = setOf(0xFFFF, 0x0101)
-    private const val SOUNDS_PUT_BACK = 0x0322
+    /**
+     * The maker's app writes this at the very end, once it has put the
+     * sounds back (Studio 2.7.1): 0x0322 for both earbuds together,
+     * 0x0222 for one updated on its own - the second is on a real pair
+     * that came with all its sounds, and is not an unfinished update.
+     */
+    val SOUNDS_PUT_BACK: Set<Int> = setOf(0x0322, 0x0222)
 
     /**
      * Nothing about an update is left to do. SOUNDS_PUT_BACK counts only
@@ -370,7 +376,7 @@ object S52Sounds {
     fun isAtRest(updateState: Int?, found: Found): Boolean =
         updateState != null &&
             (updateState in NO_UPDATE_WAITING ||
-                (updateState == SOUNDS_PUT_BACK && found == Found.PRESENT))
+                (updateState in SOUNDS_PUT_BACK && found == Found.PRESENT))
 
     /** Why this earbud must not be written to, or null. */
     fun whyNot(e: EarbudSounds): String? {

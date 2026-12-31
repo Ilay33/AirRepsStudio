@@ -109,8 +109,10 @@ fun EQGraph(
     fun freq(px: Float, w: Float) = F_MIN * (F_MAX / F_MIN).pow((px / w).coerceIn(0f, 1f).toDouble())
     fun gain(py: Float, h: Float) = ((h / 2 - py) / (h / 2 - pad)).toDouble() * G_MAX
 
+    val haptics = LocalHapticFeedback.current
     val gestures = if (!editable) Modifier else Modifier.pointerInput(Unit) {
         var dragging = -1
+        var lastTickDb: Int? = null
         detectDragGestures(
             onDragStart = { p ->
                 val w = size.width.toFloat(); val h = size.height.toFloat()
@@ -119,9 +121,10 @@ fun EQGraph(
                     hypot(x(b.frequency, w) - p.x, y(b.gain, h) - p.y)
                 } ?: -1
                 if (dragging >= 0) { latestOnSelect(dragging); draggingPoint = true }
+                lastTickDb = null
             },
-            onDragEnd = { dragging = -1; draggingPoint = false },
-            onDragCancel = { dragging = -1; draggingPoint = false },
+            onDragEnd = { dragging = -1; draggingPoint = false; lastTickDb = null },
+            onDragCancel = { dragging = -1; draggingPoint = false; lastTickDb = null },
         ) { change, _ ->
             val i = dragging.takeIf { it in latestBands.indices } ?: return@detectDragGestures
             change.consume()
@@ -129,6 +132,13 @@ fun EQGraph(
             val f = freq(change.position.x, w)
             val snapped = if (f >= 1000) (f / 10).roundToInt() * 10.0 else f.roundToInt().toDouble()
             val g = (gain(change.position.y, h) * 10).roundToInt() / 10.0
+            // Tick per whole dB while dragging a point, firmer at 0 dB.
+            val tickDb = g.roundToInt()
+            if (tickDb != lastTickDb) {
+                if (lastTickDb != null) haptics.performHapticFeedback(
+                    if (tickDb == 0) HapticFeedbackType.SegmentTick else HapticFeedbackType.SegmentFrequentTick)
+                lastTickDb = tickDb
+            }
             latestOnChange(i, latestBands[i].copy(frequency = snapped, gain = g).clamped)
         }
     }.pointerInput(Unit) {
@@ -244,7 +254,8 @@ private fun GainBar(
                     val v = ((0.5f - y / size.height) * 2 * GraphicEQ.MAX).roundToInt().toDouble().coerceIn(GraphicEQ.MIN, GraphicEQ.MAX)
                     if (v != latest) {
                         latestOnChange(v)
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                        haptics.performHapticFeedback(
+                            if (v == 0.0) HapticFeedbackType.SegmentTick else HapticFeedbackType.SegmentFrequentTick)
                     }
                 }
                 detectDragGestures(
@@ -330,6 +341,7 @@ private fun setFromTap(
         .coerceIn(GraphicEQ.MIN, GraphicEQ.MAX)
     if (v != current) {
         onChange(v)
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        haptics.performHapticFeedback(
+            if (v == 0.0) HapticFeedbackType.SegmentTick else HapticFeedbackType.SegmentFrequentTick)
     }
 }

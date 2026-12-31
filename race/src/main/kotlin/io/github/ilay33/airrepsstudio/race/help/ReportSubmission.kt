@@ -30,6 +30,10 @@ object ReportSubmission {
     const val DESCRIPTION_MIN = 3
     const val DESCRIPTION_MAX = 4000
     const val CONTACT_MAX = 120
+    /** Studio 2.7.0: what the owner says the earbuds are, when none connected. */
+    const val MODEL_UNSURE = "not sure"
+    const val MODEL_UNLISTED = "not in the list"
+    const val MODEL_NAME_MAX = 80
     private val REPORT_ID = Regex("""AR-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}""")
 
     /** Auto-collected summary; every field is identifier-free by construction. */
@@ -57,6 +61,10 @@ object ReportSubmission {
          * model/chip/firmware - never serial, MAC or custom name.
          */
         val lastKnown: Boolean = false,
+        /** Owner-chosen model name / [MODEL_UNSURE] / [MODEL_UNLISTED] (Studio 2.7.0). */
+        val saidModel: String? = null,
+        /** What the shop called them, only with unsure/unlisted; redacted + capped. */
+        val saidName: String? = null,
     )
 
     enum class Failure { OFFLINE, NETWORK, RATE_LIMITED, TOO_LARGE, REJECTED, SERVER }
@@ -66,13 +74,29 @@ object ReportSubmission {
         data class Failed(val reason: Failure, val status: Int? = null, val detail: String? = null) : Result()
     }
 
-    /** Validation error key for the form, or null when [category]/[description]/[contact] may be sent. */
-    fun validate(category: String, description: String, contact: String): String? = when {
+    /**
+     * Validation error key for the form, or null when it may be sent.
+     * [needModel] (Studio 2.7.0): a connect report with no earbuds
+     * connected must say which model, or that the owner is not sure.
+     */
+    fun validate(
+        category: String, description: String, contact: String,
+        saidModel: String? = null, needModel: Boolean = false,
+    ): String? = when {
         category !in CATEGORIES -> "category"
+        needModel && saidModel.isNullOrBlank() -> "model"
         description.trim().length < DESCRIPTION_MIN -> "description-short"
         description.length > DESCRIPTION_MAX -> "description-long"
         contact.trim().length > CONTACT_MAX || contact.any { it == '\n' || it == '\r' } -> "contact"
         else -> null
+    }
+
+    /** Shop name as sent: redacted, control-stripped, collapsed, capped; null when empty. */
+    fun cleanSaidName(raw: String?): Pair<String?, Int> {
+        if (raw.isNullOrBlank()) return null to 0
+        val stripped = raw.filter { !it.isISOControl() }
+        val (clean, masked) = redact(stripped.replace(whitespaceRun, " ").trim())
+        return clean.take(MODEL_NAME_MAX).ifEmpty { null } to masked
     }
 
     private val macPattern =
@@ -97,8 +121,14 @@ object ReportSubmission {
         summary: Summary,
         now: Instant = Instant.now(),
     ): JsonObject {
-        require(validate(category, description, contact) == null) { "invalid report" }
-        val (cleanDescription, masked) = redact(description.trim())
+        val needModel = category == "connect" && summary.model == null &&
+            summary.chip == null && summary.firmware == null && !summary.demo
+        require(validate(category, description, contact, summary.saidModel, needModel) == null) {
+            "invalid report" }
+        val (cleanDescription, maskedDesc) = redact(description.trim())
+        val (cleanSaidName, maskedName) = cleanSaidName(summary.saidName)
+        val masked = maskedDesc + maskedName
+        val saidModel = summary.saidModel?.trim()?.take(MODEL_NAME_MAX)?.ifEmpty { null }
         val cleanContact = redact(contact.replace(whitespaceRun, " ").trim()).first
         val hasDevice = summary.chip != null || summary.model != null || summary.firmware != null
         return buildJsonObject {
@@ -169,6 +199,8 @@ object ReportSubmission {
                         }
                     }
                 }
+                saidModel?.let { put("saidModel", it) }
+                cleanSaidName?.let { put("saidName", it) }
                 put("settings", null as String?)
                 putJsonArray("log") {}
                 putJsonArray("errors") {}

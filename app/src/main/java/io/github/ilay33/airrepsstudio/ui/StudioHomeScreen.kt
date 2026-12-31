@@ -128,9 +128,14 @@ internal fun StudioHomeScreen(
                 bluetoothAddress = connectedProfile?.linkIDs
                     ?.firstOrNull { it.startsWith("bt:") }
                     ?.removePrefix("bt:")?.uppercase(),
+                headphones = model.isHeadphones(),
             )
             Spacer(Modifier.height(16.dp))
             HomeGlanceCard(buds)
+            Spacer(Modifier.height(13.dp))
+            // Fast 3D/classic switch right under At a glance; the
+            // same toggle also stays in Settings > Appearance.
+            Home3DToggle()
             Spacer(Modifier.height(13.dp))
         }
         // Site hero: pre-connection only. Once connected it is intro
@@ -360,6 +365,31 @@ private fun CantFindPanel(onShowAllDevices: () -> Unit) {
                     onShowAllDevices, primary = false, enabled = true, compact = true,
                 )
             }
+        }
+    }
+}
+
+/** 3D/classic artwork switch under At a glance (also in Appearance). */
+@Composable
+private fun Home3DToggle() {
+    val use3D by Appearance.use3D.collectAsStateWithLifecycle()
+    StudioGlassSurface(Modifier.fillMaxWidth(), RoundedCornerShape(21.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.appearance_3d),
+                    color = StudioDesign.text, fontSize = 15.sp,
+                )
+                Text(
+                    stringResource(R.string.appearance_3d_footer),
+                    color = StudioDesign.secondary, fontSize = 13.sp,
+                )
+            }
+            StudioLiquidToggle(use3D, Appearance::setUse3D)
         }
     }
 }

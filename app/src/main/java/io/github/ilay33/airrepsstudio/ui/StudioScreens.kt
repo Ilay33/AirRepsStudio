@@ -97,6 +97,7 @@ import io.github.ilay33.airrepsstudio.race.firmware.FirmwareFileVerify
 import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalConfirmation
 import io.github.ilay33.airrepsstudio.race.protocol.ExperimentalFamily
 import io.github.ilay33.airrepsstudio.race.firmware.MaxPreflight
+import io.github.ilay33.airrepsstudio.race.firmware.TestBuilds
 import io.github.ilay33.airrepsstudio.race.device.ExtraSetting
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -382,6 +383,7 @@ private fun ExtraReadingRows(model: AppModel, buds: BudsState, vararg settings: 
     val readings = remember(buds, settings.contentHashCode()) {
         buds.extraReadings().filter { it.setting in settings }
     }
+    var maxGlFailed by remember { mutableStateOf(false) }
     for (r in readings) {
         val opt = BudsOption.entries.firstOrNull { it.raw == r.setting.index }
         val v = opt?.let { buds.settings?.value(it) }
@@ -399,6 +401,14 @@ private fun ExtraReadingRows(model: AppModel, buds: BudsState, vararg settings: 
                 val choices = maxChoices ?: opt.values
                 if (choices.isNotEmpty() && v in choices)
                     model.setOption(opt, choices[(choices.indexOf(v) + 1) % choices.size])
+            }
+            if (opt == BudsOption.MAX_COLOR) {
+                // Headphone Color shows the 3D model in its own tones;
+                // cycling the colour above re-tints it at once. A GL
+                // failure just leaves the tint dot on the row.
+                if (!maxGlFailed) Buds3DView(headphones = true, color = maxColorTint(v),
+                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                    onFailure = { maxGlFailed = true })
             }
         } else {
             Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 4.dp),
@@ -1067,6 +1077,7 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
         StudioIdentityPanel(stringResource(R.string.panel_iphone_check)) {
             var identityResult by remember { mutableStateOf<io.github.ilay33.airrepsstudio.race.device.IdentityCheck.Result?>(null) }
             var identityBusy by remember { mutableStateOf(false) }
+            var identityMsg by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
             Text(stringResource(R.string.panel_iphone_check_desc),
                 color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
@@ -1087,9 +1098,10 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                     io.github.ilay33.airrepsstudio.race.device.IdentityCheck.repairFirmwareOk(r.project, r.firmware)) {
                     Spacer(Modifier.height(8.dp))
                     ActionPill(if (identityBusy) stringResource(R.string.panel_enabling) else stringResource(R.string.panel_enable_apple), {
-                        if (!identityBusy) { identityBusy = true; scope.launch {
-                            identityResult = runCatching { model.session.enableAppleMode() }
-                                .getOrElse { identityResult }
+                        if (!identityBusy) { identityBusy = true; identityMsg = null; scope.launch {
+                            runCatching { model.session.enableAppleMode() }
+                                .onSuccess { identityResult = it }
+                                .onFailure { identityMsg = it.message }
                             identityBusy = false } }
                     }, primary = true, enabled = buds.isReady && !identityBusy)
                 }
@@ -1101,7 +1113,15 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
                         when (rec.present) {
                         true -> stringResource(R.string.panel_present_bytes, rec.length ?: 0); false -> stringResource(R.string.panel_missing); null -> stringResource(R.string.panel_unreadable) })
                 }
-                if (r.records.all { it.present == true && !it.tooLong && !it.tooShort } &&
+                identityMsg?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = Color(0xFFFFB340), fontSize = 12.sp, lineHeight = 17.sp)
+                }
+                if (r.mode == 1 && r.partnerMode == 1 && r.project == "S505") {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.panel_apple_done_s505),
+                        color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+                } else if (r.records.all { it.present == true && !it.tooLong && !it.tooShort } &&
                     r.mode != 0 && r.partnerMode != 0) {
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.panel_iphone_next),
@@ -1135,7 +1155,8 @@ internal fun StudioIdentityScreen(model: AppModel, connection: Connection, paddi
 
 /** Firmware tab. The iOS Popup toggle lives in Controls Features only. */
 @Composable
-internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, padding: PaddingValues) {
+internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, padding: PaddingValues,
+    onOpenLab: () -> Unit = {}) {
     val buds by model.buds.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
@@ -1171,7 +1192,7 @@ internal fun StudioFirmwareScreen(model: AppModel, connection: Connection, paddi
             }
         }
         StudioIdentityPanel("1 · Get the update") {
-            FirmwareCatalogPanel(model, buds.chip?.firmware, buds.fotaCompany)
+            FirmwareCatalogPanel(model, buds.chip?.firmware, buds.fotaCompany, onOpenLab)
         }
         // Borrowed version: no S52 offer either.
         if (!buds.borrowsVersion) S52GuidedPanel(model, buds)
@@ -1218,7 +1239,8 @@ private fun FirmwareReadyCheck(ok: Boolean, label: String) {
 
 /** All-model package catalog; downloads on demand, caches, then verifies. */
 @Composable
-private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, company: String?) {
+private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, company: String?,
+    onOpenLab: () -> Unit = {}) {
     val borrowed = FirmwareCatalog.borrowsVersion(company)
     val buds by model.buds.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -1376,6 +1398,8 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
             io.github.ilay33.airrepsstudio.race.firmware.FirmwareNotes.note(pickFiles.first())?.let {
                 Text(it, color = StudioDesign.secondary, fontSize = 12.sp, lineHeight = 17.sp)
             }
+            val chosen = FirmwareCatalog.chosenOverRecommended(
+                deviceProject, deviceFirmware, company)
             if (installedPick) {
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1386,6 +1410,16 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
                         color = StudioDesign.good, fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold)
                 }
+            } else if (chosen) {
+                // Studio 2.6.0: iCloud Connect on the earbuds, none in
+                // the pick - no update is suggested, going back stays.
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.panel_chosen_title,
+                    deviceFirmware ?: stringResource(R.string.panel_unknown)),
+                    color = StudioDesign.good, fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.panel_chosen_body, pickVersion),
+                    color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
             } else if (FirmwareCatalog.isTesterFirmware(deviceFirmware)) {
                 Spacer(Modifier.height(6.dp))
                 Text(stringResource(R.string.panel_tester_go_back),
@@ -1393,9 +1427,24 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
             }
             Spacer(Modifier.height(8.dp))
             ActionPill(stringResource(
-                if (installedPick) R.string.panel_install_it_again
-                else R.string.panel_get_this_update),
+                when {
+                    installedPick -> R.string.panel_install_it_again
+                    FirmwareCatalog.chosenOverRecommended(deviceProject, deviceFirmware, company) ->
+                        R.string.panel_chosen_go_back
+                    else -> R.string.panel_get_this_update
+                }),
                 { downloadPackages(pickFiles) }, primary = true, enabled = busy == null)
+            // Studio 2.7.0: test versions that start switched off lead
+            // to their settings (Lab in Advanced).
+            if (TestBuilds.isNodFirmware(deviceFirmware) ||
+                TestBuilds.isTwoDevicesFirmware(deviceFirmware)) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.panel_test_starts_off),
+                    color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
+                Spacer(Modifier.height(6.dp))
+                ActionPill(stringResource(R.string.panel_test_set_up), onOpenLab,
+                    primary = false, enabled = true, compact = true)
+            }
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -1564,10 +1613,11 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
     error?.let { Text(it, color = StudioDesign.danger, fontSize = 13.sp) }
     report?.let { FirmwareReportView(it) }
     val testerHeaderFrom = pickedPkg?.let {
-        FirmwareCatalog.testerHeaderShas[it.headerSha256.lowercase()]
+        FirmwareCatalog.limitedHeaderShas[it.headerSha256.lowercase()]
     }
     val testerBlocked = report?.takeIf {
-        (FirmwareCatalog.isTester(it.fileName) && !FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware, company)) ||
+        ((FirmwareCatalog.isTester(it.fileName) || FirmwareCatalog.isLimited(it.fileName)) &&
+            !FirmwareCatalog.limitedAllowed(it.fileName, deviceFirmware, company)) ||
             (testerHeaderFrom != null && !FirmwareCatalog.testerBaseMatches(testerHeaderFrom, deviceFirmware))
     }
     val withheldBlocked = report?.takeIf {
@@ -1582,8 +1632,10 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
     }
     if (testerBlocked != null) {
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.panel_tester_blocked,
-            (FirmwareCatalog.testerFromVersions[testerBlocked.fileName] ?: testerHeaderFrom)?.joinToString(" / ") ?: stringResource(R.string.panel_tester_base),
+        Text(stringResource(
+            if (FirmwareCatalog.isTester(testerBlocked.fileName))
+                R.string.panel_tester_blocked else R.string.panel_limited_blocked,
+            (FirmwareCatalog.limitedFromVersions[testerBlocked.fileName] ?: testerHeaderFrom)?.joinToString(" / ") ?: stringResource(R.string.panel_tester_base),
             deviceFirmware ?: stringResource(R.string.panel_unknown)),
             color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
     }
@@ -1625,7 +1677,8 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
             it.verdict == FirmwareFileVerify.Verdict.MATCH &&
             it.packageProject != MaxPreflight.DUAL_CUP_PROJECT &&
             it.deviceProject != MaxPreflight.DUAL_CUP_PROJECT &&
-            (!FirmwareCatalog.isTester(it.fileName) || FirmwareCatalog.testerAllowed(it.fileName, deviceFirmware, company))
+            ((!FirmwareCatalog.isTester(it.fileName) && !FirmwareCatalog.isLimited(it.fileName)) ||
+                FirmwareCatalog.limitedAllowed(it.fileName, deviceFirmware, company))
     }
     // Step 2, like the site: after downloading, a separate Ready to install
     // section with checks and a risk checkbox gates Install now.
@@ -1689,19 +1742,18 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
                 color = StudioDesign.danger, fontSize = 13.sp, lineHeight = 18.sp)
         } else {
             val name = installable.fileName
-            if (FirmwareCatalog.isTester(name) || testerHeaderFrom != null) {
+            if (FirmwareCatalog.isTester(name)) {
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.panel_install_tester_q), color = StudioDesign.warning,
                     fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
             }
-            // Studio 2.5.3 advisory + acknowledgement counts for this build.
+            // Advisory counts for this build; the rough-start one is a
+            // finished build since Studio 2.6.0, so no tester ack.
             when (FirmwareCatalog.testerAdvisory(name, pickedPkg?.headerSha256)) {
                 FirmwareCatalog.TesterAdvisory.ROUGH_START -> {
                     Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.panel_tester_advisory_rough),
+                    Text(stringResource(R.string.panel_advisory_rough),
                         color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
-                    Text(stringResource(R.string.panel_tester_ack_rough),
-                        color = StudioDesign.secondary, fontSize = 13.sp, lineHeight = 18.sp)
                 }
                 FirmwareCatalog.TesterAdvisory.ONE_OWNER -> {
                     Spacer(Modifier.height(8.dp))
@@ -1775,6 +1827,15 @@ private fun FirmwareCatalogPanel(model: AppModel, deviceFirmware: String?, compa
                 setOf("H20", "H23", "H230", "H25"),
             chimePackOnly = flashedName?.contains("_chimes_fs") == true,
         )
+        if (TestBuilds.isNodFirmware(flashedName) ||
+            TestBuilds.isTwoDevicesFirmware(flashedName)) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.panel_test_starts_off),
+                color = StudioDesign.warning, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(6.dp))
+            ActionPill(stringResource(R.string.panel_test_set_up), onOpenLab,
+                primary = false, enabled = true, compact = true)
+        }
     }
     flashError?.let {
         Spacer(Modifier.height(8.dp))
@@ -1867,9 +1928,15 @@ internal fun BatteryOverview(
     buds: BudsState,
     bluetoothName: String? = null,
     bluetoothAddress: String? = null,
+    headphones: Boolean = false,
 ) {
     val battery = BatteryIndicators.from(buds.battery)
     var selected by remember { mutableStateOf<String?>(null) }
+    // 3D by default (Appearance can bring the PNG artwork back at
+    // once); a GL failure falls back to the PNG for this visit.
+    val use3D by Appearance.use3D.collectAsStateWithLifecycle()
+    var glFailed by remember { mutableStateOf(false) }
+    val maxColor = buds.settings?.value(BudsOption.MAX_COLOR)
     Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(252.dp).padding(top = 12.dp)) {
             // Centres give equal outer margins to the visible artwork
@@ -1879,6 +1946,17 @@ internal fun BatteryOverview(
             // case side at phone width, so the row looked off-balance.
             val budsCenter = maxWidth * .275f - 18.83.dp
             val caseCenter = maxWidth * .725f - 2.83.dp
+            if (use3D && !glFailed) {
+                Buds3DView(
+                    headphones = headphones,
+                    color = if (headphones && maxColor != null) maxColorTint(maxColor) else Color(0xFFF2F2F4),
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(140.dp),
+                    onFailure = { glFailed = true },
+                    // Ring centres below: L budsCenter -31.74dp,
+                    // R budsCenter +31.47dp, Case caseCenter.
+                    centers = Triple(budsCenter - 31.74.dp, budsCenter + 31.47.dp, caseCenter),
+                )
+            } else {
             Image(
                 painterResource(R.drawable.airpro_buds),
                 contentDescription = "AirPods Pro style earbuds",
@@ -1895,6 +1973,7 @@ internal fun BatteryOverview(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.offset(x = caseCenter - 90.35.dp, y = 0.dp).size(width = 180.7.dp, height = 125.dp),
             )
+            }
             // Each ring sits directly under its artwork: left bud, right
             // bud, case. Bud centres inside airpro_buds.png are at
             // 226/920 and 692/920 of the 124.8dp width (same points the

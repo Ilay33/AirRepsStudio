@@ -92,6 +92,9 @@ object Appearance {
     val custom: StateFlow<String> = _custom.asStateFlow()
     /** How much of the aura shows through cards and bars, 0 (calm) to 1 (vivid, clear). */
     val glow: StateFlow<Float> = _glow.asStateFlow()
+    private val _use3D = MutableStateFlow(true)
+    /** 3D earbuds/case on Home; off brings the old PNG artwork back at once. */
+    val use3D: StateFlow<Boolean> = _use3D.asStateFlow() 
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
@@ -101,6 +104,7 @@ object Appearance {
         _theme.value = prefs.getInt("appearance.auraTheme", 0)
         _custom.value = prefs.getString("appearance.auraCustom", null) ?: AuraColors.DEFAULT
         _glow.value = prefs.getFloat("appearance.auraGlow", DEFAULT_GLOW)
+        _use3D.value = prefs.getBoolean("appearance.use3d", true)
     }
 
     fun setStyle(v: AppStyle) { _style.value = v; prefs.edit { putString("appearance.style", v.name) } }
@@ -108,6 +112,7 @@ object Appearance {
     fun setTheme(v: Int) { _theme.value = v; prefs.edit { putInt("appearance.auraTheme", v) } }
     fun setCustom(v: String) { _custom.value = v; prefs.edit { putString("appearance.auraCustom", v) } }
     fun setGlow(v: Float) { _glow.value = v; prefs.edit { putFloat("appearance.auraGlow", v) } }
+    fun setUse3D(v: Boolean) { _use3D.value = v; prefs.edit { putBoolean("appearance.use3d", v) } }
 
     fun auraTheme(index: Int, custom: String): PresetTheme =
         if (index == CUSTOM_INDEX) PresetTheme.custom(AuraColors.parse(custom)) else PresetTheme.at(index.coerceIn(0, PresetTheme.all.lastIndex))
@@ -215,6 +220,7 @@ fun AppearanceSection(title: Boolean = true) {
     val theme by Appearance.theme.collectAsState()
     val custom by Appearance.custom.collectAsState()
     val glow by Appearance.glow.collectAsState()
+    val use3D by Appearance.use3D.collectAsState()
     var editing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -224,6 +230,16 @@ fun AppearanceSection(title: Boolean = true) {
                     style, Appearance::setStyle)
                 Choice(listOf(AppearanceMode.SYSTEM to io.github.ilay33.airrepsstudio.R.string.mode_system, AppearanceMode.DARK to io.github.ilay33.airrepsstudio.R.string.mode_dark,
                     AppearanceMode.LIGHT to io.github.ilay33.airrepsstudio.R.string.mode_light), mode, Appearance::setMode)
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                        androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.appearance_3d),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                        androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.appearance_3d_footer),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    StudioLiquidToggle(use3D, Appearance::setUse3D)
+                }
                 androidx.compose.animation.AnimatedVisibility(style == AppStyle.AURA, enter = expandIn(), exit = collapseOut()) {
                     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                         androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.aura_colour),

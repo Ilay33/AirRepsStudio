@@ -85,3 +85,38 @@ Replaced the inherited FlyEQ-focused README with repository-root AirReps Studio 
 ## Hardware test readiness
 
 `HARDWARE_TESTING.md` is new documentation authored for this repository. It names the already-available debug simulator flags in `MainActivity.kt`, `AppModel.kt`, and `DemoHuilian.kt`, and records which scenarios are simulated versus hardware-unverified. It adds no upstream code, protocol frames, permissions, allowlist entries, or device assumptions. The Find My Buds test explicitly verifies the current block rather than authorizing a locate command.
+
+## Studio 2.6.0-2.7.1 sync
+
+Ported from AirReps Studio v2.6.0, v2.7.0 and v2.7.1 (MIT, product
+reference; Kotlin implementation written for Android): Pro 2 V5.2 TB
+iCloud Connect finished with an only-from-505.190 start gate (name and
+header SHA), the S505 iPhone identity check / Apple-mode switch with
+the 0xFB15 known-identity guard, iCloud chosen state, Huilian
+build-on-the-original-sound (EQ2P maker sound read with the exact
+read-only C0 83 frame, combined level, save re-read and unchecked
+result; not tested on a real pair), test-version setup lead, report
+said-model/shop-name, S52 .27 tester eligibility (guide-only, generic
+install still blocked) and one-at-a-time maker-update detection.
+Withheld builds and the pulled Test 2 stay hidden and gated. No
+FlyEQ changes in this increment.
+
+## FlyEQ 3D models (v0.9.25)
+
+Ported from [FlyEQ](https://github.com/janhurn9400/FlyEQ) v0.9.25
+(commit `9ee672389b5440b6bf61f253462fc8f9ea37ad28`, GPL-3.0, covered
+by `LICENSE`): the five meshes `earbud_tips`, `earbud_open`,
+`case_tips`, `case_open` and `headphones` (2,280,076 bytes total) and
+the `model.vert` / `model.frag` shaders, now in
+`app/src/main/assets/models/`, plus `BudsModel.kt` and
+`ModelRenderer.kt` in `app/.../ui/model/` (package renamed, and the
+`HeadsetColor` enum moved in with them; no other changes).
+`ui/Buds3D.kt` is the local wrapper keeping the existing
+`Buds3DView(headphones, color, modifier, onFailure)` signature: pair
+and case side by side, or the headphones in the nearest FlyEQ colour
+tones for the Max colour passed in, with the PNG artwork still the
+fallback when drawing fails. The case meshes carry FlyEQ's baked-in
+back lettering ("FlyEQ designed by janhurn9400 / Assembled in
+Austria") exactly as shipped upstream; it is kept, not re-baked.
+The open-shape meshes ship with the set but are not selected yet,
+because the wrapper signature carries no shape input.

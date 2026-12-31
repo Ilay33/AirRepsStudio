@@ -13,7 +13,10 @@ import io.github.ilay33.airrepsstudio.race.protocol.BudsOption
 import io.github.ilay33.airrepsstudio.race.protocol.FlyccMessage
 import io.github.ilay33.airrepsstudio.race.protocol.HR
 import io.github.ilay33.airrepsstudio.race.protocol.HRControls
+import io.github.ilay33.airrepsstudio.race.help.ReportSubmission
 import io.github.ilay33.airrepsstudio.race.protocol.Huilian
+import io.github.ilay33.airrepsstudio.race.protocol.HuilianEq
+import io.github.ilay33.airrepsstudio.race.protocol.HuilianMaker
 import io.github.ilay33.airrepsstudio.race.protocol.NoiseControl
 import io.github.ilay33.airrepsstudio.race.protocol.OutgoingGuard
 import io.github.ilay33.airrepsstudio.race.protocol.RaceFrame
@@ -22,6 +25,7 @@ import io.github.ilay33.airrepsstudio.race.protocol.RaceType
 import io.github.ilay33.airrepsstudio.race.protocol.bytesOf
 import io.github.ilay33.airrepsstudio.race.protocol.hex
 import io.github.ilay33.airrepsstudio.race.protocol.le16
+import io.github.ilay33.airrepsstudio.race.sound.PEQBand
 import io.github.ilay33.airrepsstudio.race.sound.PEQSlots
 
 import kotlinx.serialization.json.jsonPrimitive
@@ -429,7 +433,7 @@ class StudioSyncTest {
             assertTrue(f, FirmwareCatalog.isS52GuidePackage(f))
             assertTrue(f, FirmwareCatalog.isGuideOnlyPackage(f))
             // Studio v2.1.5: .11 experimental-eligible like .128.
-            assertEquals(f, listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"),
+            assertEquals(f, listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"),
                 FirmwareCatalog.testerFromVersions[f])
             assertTrue(f, FirmwareCatalog.testerAllowed(f, "130.6.52.128"))
             assertTrue(f, FirmwareCatalog.testerAllowed(f, "V130.6.52.29"))
@@ -444,12 +448,12 @@ class StudioSyncTest {
             assertTrue(f, FirmwareCatalog.updateWipesSounds(
                 FirmwareFileVerify.extractProjectCode(f)))
         }
-        assertEquals(listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"), FirmwareCatalog.testerHeaderShas[
+        assertEquals(listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"), FirmwareCatalog.testerHeaderShas[
             "ef100cf8419495fc199467a852fd1449aea9eaf075bc187faffd35603fc88590"])
-        assertEquals(listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"), FirmwareCatalog.testerHeaderShas[
+        assertEquals(listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"), FirmwareCatalog.testerHeaderShas[
             "92e32e27f399bf7c3c28a9e87f0f595c0e7762d72b90764628953ea96eee836f"])
         assertEquals("AB1562F", FirmwareCatalog.S52_GUIDE_CHIP)
-        assertEquals(listOf("130.6.52.128", "130.6.52.29", "130.6.52.11"),
+        assertEquals(listOf("130.6.52.128", "130.6.52.29", "130.6.52.27", "130.6.52.11"),
             FirmwareCatalog.s52GuideFromVersions)
         // .11 eligibility must not ungate install: guide-only + sound-wiping stay.
         assertTrue(FirmwareCatalog.isGuideOnlyPackage(s52l))
@@ -491,11 +495,11 @@ class StudioSyncTest {
             assertTrue(f, FirmwareNotes.note(f)!!.lowercase().contains("guide-only"))
             assertTrue(f, FirmwareNotes.note(f)!!.contains("AB1562F"))
             assertTrue(f, FirmwareNotes.note(f)!!.contains("not normally installable"))
-            // Studio v2.2.0: .11 worked, three real pairs total.
+            // Studio 2.7.1: three real pairs, nobody from .27/.29 yet.
             assertTrue(f, FirmwareNotes.note(f)!!.contains("130.6.52.11"))
             assertTrue(f, FirmwareNotes.note(f)!!.contains("three real pairs"))
             assertTrue(f, FirmwareNotes.note(f)!!.contains("one from .11"))
-            assertTrue(f, FirmwareNotes.note(f)!!.contains("started from .29"))
+            assertTrue(f, FirmwareNotes.note(f)!!.contains("nobody has started from .27 or .29 yet"))
             assertFalse(f, FirmwareNotes.note(f)!!.contains("you would be first"))
             assertTrue(f, FirmwareNotes.note(f)!!.contains("may not start"))
             assertTrue(f, FirmwareNotes.note(f)!!.contains("cannot be repaired"))
@@ -1098,10 +1102,12 @@ class StudioSyncTest {
             assertTrue(f, f in live)
             assertTrue(f, FirmwareCatalog.isTester(f))
         }
-        // Gates unchanged: 38 tester name/header entries, withheld
-        // header SHAs absolute, S62 chimes confirmed not tester.
-        assertEquals(38, FirmwareCatalog.testerFromVersions.size)
-        assertEquals(38, FirmwareCatalog.testerHeaderShas.size)
+        // Studio 2.6.0: the two S505 iCloud files left the tester
+        // maps for onlyFrom; limited gates still total 38.
+        assertEquals(36, FirmwareCatalog.testerFromVersions.size)
+        assertEquals(36, FirmwareCatalog.testerHeaderShas.size)
+        assertEquals(38, FirmwareCatalog.limitedFromVersions.size)
+        assertEquals(38, FirmwareCatalog.limitedHeaderShas.size)
         assertEquals(4, FirmwareCatalog.withheldHeaderShas.size)
         for (f in FirmwareCatalog.supersededFiles)
             assertTrue(f, FirmwareCatalog.isTester(f))
@@ -1272,8 +1278,9 @@ class StudioSyncTest {
         assertTrue(chimes.contains("one real pair"))
         assertTrue(chimes.contains("Chimes + Name pack"))
         val icloud = FirmwareNotes.note("S505_V310.6.505.190_icloud_beta_L_fota.bin")!!
-        assertTrue(icloud.contains("five real pairs from four owners"))
-        assertTrue(icloud.contains("three owners"))
+        assertTrue(icloud.contains("finished, no longer a test build"))
+        assertTrue(icloud.contains("five real pairs"))
+        assertTrue(icloud.contains("three of four owners"))
         for (file in listOf(
             "S65_V31.6.65.6_ultra_chimes_TEST1_L_fota.bin",
             "S45_V31.6.45.153_ultra_chimes_TEST1_L_fota.bin",
@@ -1284,5 +1291,140 @@ class StudioSyncTest {
             .contains("Siri stops listening"))
         assertTrue(FirmwareNotes.note("V310.1.705.59_ultra_v1.9.0_fota.bin")!!
             .contains("Siri stops listening"))
+    }
+
+    // ---- Studio 2.6.0 + 2.7.0 + 2.7.1 sync ----
+
+    @Test fun v260_icloudFinishedOnlyFrom() {
+        val l = "S505_V310.6.505.190_icloud_beta_L_fota.bin"
+        val r = "S505_V310.6.505.190_icloud_beta_R_fota.bin"
+        for (f in listOf(l, r)) {
+            assertFalse(f, FirmwareCatalog.isTester(f))
+            assertTrue(f, FirmwareCatalog.isLimited(f))
+            assertTrue(f, f in FirmwareCatalog.visiblePackages(FirmwareCatalog.packages))
+            assertTrue(f, FirmwareCatalog.limitedAllowed(f, "31.6.505.190"))
+            assertTrue(f, FirmwareCatalog.limitedAllowed(f, "V310.6.505.190"))
+            assertFalse(f, FirmwareCatalog.limitedAllowed(f, "31.6.505.191"))
+            assertFalse(f, FirmwareCatalog.limitedAllowed(f, null))
+        }
+        assertEquals(listOf("31.6.505.190", "310.6.505.190"),
+            FirmwareCatalog.onlyFromHeaderShas[
+                "7d50a27fba3383dea640adb41f68256d1dd9a994e7c5a5ea5b886734af680284"])
+        assertEquals(listOf("31.6.505.190", "310.6.505.190"),
+            FirmwareCatalog.onlyFromHeaderShas[
+                "d2c859209d4ecf1031ed7837dc886820f81f51c0de78d2d0c56a022c134d9204"])
+        // Withheld and pulled Test 2 stay hidden and gated.
+        assertTrue(FirmwareCatalog.withheldFiles.all {
+            it !in FirmwareCatalog.visiblePackages(FirmwareCatalog.packages) })
+        assertFalse("V310.1.705.59_ultra_v1.9T2_TEST2_fota.bin" in
+            FirmwareCatalog.visiblePackages(FirmwareCatalog.packages))
+        assertFalse(TestBuilds.isNodFirmware("V310.1.705.59.ULTRA.v1.9T2"))
+    }
+
+    @Test fun v260_chosenIcloud() {
+        assertTrue(FirmwareCatalog.chosenOverRecommended(
+            "S505", "V310.6.505.190.ICLOUD"))
+        assertFalse(FirmwareCatalog.chosenOverRecommended(
+            "S705", "V310.1.705.59.ULTRA.v1.8.0.ICLOUD"))
+        assertFalse(FirmwareCatalog.chosenOverRecommended(
+            "S505", "V310.6.505.190"))
+        assertFalse(FirmwareCatalog.chosenOverRecommended(
+            "S505", "V310.6.505.190.ICLOUD", company = "borrowed"))
+    }
+
+    @Test fun v260_s505Identity() {
+        assertTrue(IdentityCheck.checkApplies("S505", "31.6.505.190"))
+        assertTrue(IdentityCheck.checkApplies("S505", "V310.6.505.190.ICLOUD"))
+        assertFalse(IdentityCheck.checkApplies("S505", "130.6.52.128"))
+        assertFalse(IdentityCheck.checkApplies("S505", "31.6.505.1900"))
+        assertTrue(IdentityCheck.repairFirmwareOk("S505", "31.6.505.190", partnerFirmware = ""))
+        assertFalse(IdentityCheck.appleModeWorthAHint("S505", "31.6.505.190"))
+        assertTrue(IdentityCheck.appleModeWorthAHint(
+            "S705", "V310.1.705.59.ULTRA.v1.8.0"))
+        assertEquals(7, IdentityCheck.keysFor("S505").size)
+        assertEquals(setOf(0xFB00), IdentityCheck.neededKeys("S505", "31.6.505.190"))
+        assertEquals(Int.MAX_VALUE, IdentityCheck.maxLength(0xFB01, "S505"))
+        val result = IdentityCheck.Result(
+            records = listOf(
+                IdentityCheck.Record(0xFB00, "Apple mode", true, 1),
+                IdentityCheck.Record(0xFB01, "Serial", false, null)),
+            mode = 0, model = null, partnerMode = 1, partnerChecked = true,
+            project = "S505", firmware = "31.6.505.190")
+        assertTrue(result.appleModeOnlyFault)
+    }
+
+    @Test fun v271_s52From27AndOneAtATime() {
+        assertTrue(FirmwareCatalog.testerAllowed(s52l, "130.6.52.27"))
+        assertTrue(FirmwareCatalog.isTester(s52l))
+        assertTrue(FirmwareCatalog.isGuideOnlyPackage(s52l))
+        assertTrue(FirmwareCatalog.updateWipesSounds("S52"))
+        assertTrue(S52Sounds.isAtRest(0x0222, S52Sounds.Found.PRESENT))
+        assertTrue(S52Sounds.isAtRest(0x0322, S52Sounds.Found.PRESENT))
+        assertFalse(S52Sounds.isAtRest(0x0222, S52Sounds.Found.MISSING))
+        assertTrue(FirmwareNotes.note(s52l)!!.contains(".27"))
+        assertTrue(FirmwareNotes.note("V310.1.705.59_ultra_v1.8.0_fota.bin")!!
+            .contains("hiss"))
+    }
+
+    @Test fun v270_huilianMakerParseAndCombine() {
+        // Build a minimal SLEQ first list: input volume + one peaking band.
+        val values = listOf(
+            intArrayOf(0, HuilianEq.KIND_INPUT_VOLUME, 0),
+            intArrayOf(0, HuilianEq.KIND_FREQ, 0),
+            intArrayOf(0, HuilianEq.KIND_Q, 0),
+            intArrayOf(0, HuilianEq.KIND_GAIN, 0),
+            intArrayOf(0, HuilianEq.KIND_FILTER_TYPE, 0),
+            intArrayOf(0, HuilianEq.KIND_ENABLE, 0),
+        )
+        val floats = listOf(-3.0f, 100.0f, 1.0f, 6.0f, 1.0f, 1.0f)
+        val lists = 1; val sumsAt = 10 + 2 * lists; val start = sumsAt + 4
+        val file = ByteArray(start + values.size * 8)
+        "SLEQ".toByteArray().copyInto(file)
+        file[5] = lists.toByte()
+        file[8] = (start and 0xFF).toByte(); file[9] = (start shr 8).toByte()
+        file[10] = (values.size and 0xFF).toByte()
+        val crc = HuilianEq.crc16Ccitt(0xFFFF, file, 0, sumsAt)
+        file[sumsAt] = (crc and 0xFF).toByte(); file[sumsAt + 1] = (crc shr 8).toByte()
+        values.forEachIndexed { i, v ->
+            val o = start + i * 8
+            file[o] = v[0].toByte(); file[o + 1] = v[1].toByte(); file[o + 2] = v[2].toByte()
+            val bits = java.lang.Float.floatToIntBits(floats[i])
+            for (b in 0..3) file[o + 4 + b] = (bits shr (8 * b)).toByte()
+        }
+        val maker = HuilianMaker.parse(file)!!
+        assertEquals(-3.0, maker.gainDb, 0.001)
+        assertEquals(1, maker.bands.size)
+        assertEquals(6.0, maker.bands[0].gain, 0.001)
+        val caps = HuilianEq.Caps(10, listOf(0, 1, 2, 3, 221, 252))
+        assertTrue(caps.supportsPreGain)
+        val flat = HuilianMaker.bandsOnTop(maker, emptyList(), caps, null)
+        assertEquals(0.0, flat.levelDb, 0.001)
+        val boosted = HuilianMaker.bandsOnTop(
+            maker, listOf(PEQBand(100.0, 12.0, 1.0)), caps, null)
+        assertTrue(boosted.levelDb <= 0.0)
+        assertTrue(HuilianMaker.readFlashGuardCheck(
+            HuilianMaker.readFlashFrame(0x3000, 200)))
+        assertFalse(HuilianMaker.readFlashGuardCheck(
+            HuilianMaker.readFlashFrame(0x3000, 201)))
+        assertTrue(HuilianEq.guardCheck(HuilianMaker.readFlashFrame(0x3000, 200)))
+    }
+
+    @Test fun v270_reportSaidModel() {
+        assertEquals("model", ReportSubmission.validate(
+            "connect", "cannot connect", "", saidModel = null, needModel = true))
+        assertNull(ReportSubmission.validate(
+            "connect", "cannot connect", "",
+            saidModel = ReportSubmission.MODEL_UNSURE, needModel = true))
+        val json = ReportSubmission.payloadJson("connect", "cannot connect", "",
+            ReportSubmission.Summary(
+                appVersion = "test", platform = "Android", os = "Android",
+                language = "en", connected = false, demo = false,
+                saidModel = ReportSubmission.MODEL_UNLISTED,
+                saidName = "  Shop   Name ABC1234567  "))
+        assertTrue(json.contains("\"saidModel\": \"not in the list\""))
+        assertTrue(json.contains("Shop Name [redacted]"))
+        val (clean, masked) = ReportSubmission.cleanSaidName("x".repeat(100))
+        assertEquals(80, clean!!.length); assertEquals(0, masked)
+        assertNull(ReportSubmission.cleanSaidName("   ").first)
     }
 }
