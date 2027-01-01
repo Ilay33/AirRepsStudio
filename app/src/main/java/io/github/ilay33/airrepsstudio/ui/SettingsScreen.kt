@@ -164,16 +164,16 @@ internal fun AdvancedSection(model: AppModel, onShowLog: () -> Unit, onOpen: (Se
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!buds.isReady) Footer(stringResource(R.string.not_connected_footer))
-        Section("Diagnostics") {
+        Section(stringResource(R.string.panel_diagnostics)) {
             Column {
                 if (buds.isReady) DiagnosticsRow(model, enabled = true)
-                else Footer("Connect to export a read-only device report.")
+                else Footer(stringResource(R.string.panel_diagnostics_connect_export))
                 ListItem(
                     onClick = onShowLog,
                     leadingContent = { Icon(Icons.Rounded.Terminal, null) },
-                    supportingContent = { Text("View recent request, response and status events.") },
+                    supportingContent = { Text(stringResource(R.string.panel_packet_log_desc)) },
                     colors = transparentItem(),
-                ) { Text("Packet log") }
+                ) { Text(stringResource(R.string.panel_packet_log)) }
             }
         }
         LabSection(model, buds.isReady, onShowLog)

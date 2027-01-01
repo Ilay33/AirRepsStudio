@@ -21,21 +21,17 @@ class NoiseTileService : TileService() {
         val tile = qsTile ?: return
         tile.icon = Icon.createWithResource(this, R.drawable.ic_airreps_glyph)
         tile.label = getString(R.string.app_name)
-        val noise = when (state.noise) {
-            NoiseControl.OFF -> "Off"
-            NoiseControl.ANC -> "ANC"
-            NoiseControl.TRANSPARENCY -> "Transparency"
-            NoiseControl.ADAPTIVE -> "Adaptive"
-            null -> getString(R.string.tile_unknown)
-        }
+        val noise = getString(when (state.noise) {
+            NoiseControl.OFF -> R.string.panel_off
+            NoiseControl.ANC -> R.string.panel_anc
+            NoiseControl.TRANSPARENCY -> R.string.panel_home_mode_transparency
+            NoiseControl.ADAPTIVE -> R.string.panel_home_mode_adaptive
+            null -> R.string.tile_unknown
+        })
         tile.subtitle = tileBatterySummary(state.left, state.right, state.case)
         if (Build.VERSION.SDK_INT >= 30) {
-            tile.stateDescription = buildString {
-                append(noise)
-                append(". Left "); append(state.left.text())
-                append(". Right "); append(state.right.text())
-                append(". Case "); append(state.case.text())
-            }
+            tile.stateDescription = getString(R.string.panel_tile_state,
+                noise, state.left.text(), state.right.text(), state.case.text())
         }
         tile.state = when (state.noise) {
             null -> Tile.STATE_INACTIVE

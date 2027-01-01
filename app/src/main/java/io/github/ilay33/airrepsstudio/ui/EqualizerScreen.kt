@@ -190,7 +190,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Now playing", color = StudioDesign.secondary, style = MaterialTheme.typography.labelMedium)
+                                Text(stringResource(R.string.panel_now_playing), color = StudioDesign.secondary, style = MaterialTheme.typography.labelMedium)
                                 Text(selectedName, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             }
                             Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = StudioDesign.accent, modifier = Modifier.size(24.dp))
@@ -198,7 +198,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                         if (selectedResponse != null) {
                             StudioEqCurve(selectedResponse, Modifier.fillMaxWidth().height(78.dp))
                         } else {
-                            Text("Curve data appears when the device reports a supported preset.", color = StudioDesign.secondary,
+                            Text(stringResource(R.string.panel_eq_curve_unavailable), color = StudioDesign.secondary,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -335,7 +335,7 @@ fun EqualizerScreen(model: AppModel, padding: PaddingValues, onShowLog: () -> Un
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             ) {
                                 Icon(Icons.Rounded.GraphicEq, null, Modifier.size(20.dp))
-                                Text("Sound Check", Modifier.padding(start = 8.dp), maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.panel_sound_check), Modifier.padding(start = 8.dp), maxLines = 1, softWrap = false)
                             }
                         }
                         HearingSection(model, buds, onHearing)

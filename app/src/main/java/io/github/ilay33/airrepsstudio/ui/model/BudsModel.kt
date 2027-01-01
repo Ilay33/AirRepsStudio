@@ -1,6 +1,6 @@
-// Ported from FlyEQ v0.9.25 (9ee672389b5440b6bf61f253462fc8f9ea37ad28),
+// Ported from FlyEQ main commit 8d279522fc3ef6d769b729191ebe5e2afa297ef5,
 // https://github.com/janhurn9400/FlyEQ - GPL-3.0, see LICENSE and
-// docs/PROVENANCE.md. Only the package and the HeadsetColor home changed.
+// docs/PROVENANCE.md. Only the package and the local type homes changed.
 package io.github.ilay33.airrepsstudio.ui.model
 
 import android.graphics.Bitmap
@@ -30,45 +30,80 @@ import kotlinx.coroutines.flow.conflate
 /** Max colours, in the order of the reported colour values 0..9. */
 enum class HeadsetColor { SPACE_GRAY, SILVER, GREEN, SKY_BLUE, PINK, MIDNIGHT, STARLIGHT, BLUE, ORANGE, PURPLE }
 
+/** The earbuds and case a clone looks like, which picks its 3D model. [key] as in FlyEQ's fixture. */
+enum class EarbudShape(val key: String) {
+    /** The "Pro 1" and "Pro 2" replicas, and earbuds whose model is not known. */
+    PRO_2("pro2"),
+    PRO_3("pro3"),
+    /** Without silicone tips: the models named by a bare number ("4 V3 TB"). */
+    OPEN("open");
+
+    companion object {
+        /** FlyEQ's `EarbudShape.of(model)`, by the clone model's name. */
+        fun ofName(name: String?) = when {
+            name.isNullOrEmpty() -> PRO_2
+            name.first().isDigit() -> OPEN
+            name.startsWith("Pro 3") -> PRO_3
+            else -> PRO_2
+        }
+    }
+}
+
 /**
  * FlyEQ's own drawn 3D models of the earbuds, their case and the headphones. The shaders lie in
  * `assets/models` (meshes and shaders). Units: the pair is about 280 wide.
+ * [open] is the older local spelling of [EarbudShape.OPEN]; [buds] wins when given, so the
+ * existing Home call sites keep their shape, open and colour arguments unchanged.
+ * [lamp]: the case's status light, 0 off and grey as long as it is closed, 1 green once its lid is open.
  */
-data class BudsModel(val shape: Shape, val open: Boolean = false, val color: HeadsetColor = HeadsetColor.SILVER) {
-    enum class Shape { PAIR, LEFT, RIGHT, CASE, HEADPHONES }
+data class BudsModel(val shape: Shape, val open: Boolean = false, val color: HeadsetColor = HeadsetColor.SILVER,
+                     val buds: EarbudShape? = null, val lamp: Float = 0f) {
+    /** The earbud shape in force: [buds] when given, else [open] picks the open fit. */
+    internal val earbuds get() = buds ?: if (open) EarbudShape.OPEN else EarbudShape.PRO_2
+    enum class Shape { PAIR, LEFT, RIGHT, CASE, HEADPHONES, SMART_CASE }
 
     internal val mesh get() = when (shape) {
-        Shape.CASE -> if (open) "case_open" else "case_tips"
+        Shape.CASE -> "case_$file"
         Shape.HEADPHONES -> "headphones"
-        else -> if (open) "earbud_open" else "earbud_tips"
+        Shape.SMART_CASE -> "smart_case"
+        else -> "earbud_$file"
     }
+    /** How the files of these earbuds end. */
+    internal val file get() = when (earbuds) { EarbudShape.PRO_2 -> "tips"; EarbudShape.PRO_3 -> "pro3"; EarbudShape.OPEN -> "open" }
+    private val openShape get() = earbuds == EarbudShape.OPEN
     /** Earbuds with tips rest with their outer side to the viewer, the tips point to each other. */
-    val rest get() = if (!open && shape in listOf(Shape.PAIR, Shape.LEFT, Shape.RIGHT)) 180f else 0f
+    val rest get() = if (!openShape && shape in listOf(Shape.PAIR, Shape.LEFT, Shape.RIGHT)) 180f else 0f
+    /** What only one of the two halves has: button, crown, port and slots of the headphones. */
+    internal fun details(mirror: Float) = if (shape != Shape.HEADPHONES) null else if (mirror > 0) "headphones_left" else "headphones_right"
+
     /** The mesh is one half, which stands left before it is turned. */
     internal val mirrors get() = when (shape) {
-        Shape.CASE -> listOf(1f)
-        Shape.LEFT -> listOf(if (open) 1f else -1f)
-        Shape.RIGHT -> listOf(if (open) -1f else 1f)
+        Shape.CASE, Shape.SMART_CASE -> listOf(1f)
+        Shape.LEFT -> listOf(if (openShape) 1f else -1f)
+        Shape.RIGHT -> listOf(if (openShape) -1f else 1f)
         else -> listOf(1f, -1f)
     }
     /** What fits into the height of the place it stands in. */
-    val span get() = when (shape) { Shape.LEFT, Shape.RIGHT, Shape.PAIR -> 166f; Shape.CASE -> 202f; Shape.HEADPHONES -> 282f }
+    val span get() = when (shape) { Shape.LEFT, Shape.RIGHT, Shape.PAIR -> 166f; Shape.CASE -> 202f; Shape.HEADPHONES, Shape.SMART_CASE -> 282f }
     /** The square that is drawn: room for the model in every position. */
-    val frame get() = when (shape) { Shape.LEFT, Shape.RIGHT -> 202f; Shape.PAIR -> 292f; Shape.CASE -> 274f; Shape.HEADPHONES -> 304f }
+    val frame get() = when (shape) { Shape.LEFT, Shape.RIGHT -> 202f; Shape.PAIR -> 292f; Shape.CASE -> 274f; Shape.HEADPHONES, Shape.SMART_CASE -> 304f }
 
-    /** The line around the case where it opens, and the metal ring at the end of the stem. */
-    internal val seam get() = if (shape != Shape.CASE) null else if (open) -34.4f else -33f
-    internal val ring get() = if (open || shape == Shape.CASE || shape == Shape.HEADPHONES) null else 73f
-    internal val soft get() = if (shape == Shape.CASE) ModelRenderer.SOFT.copyOf().also { it[0] = 7f } else ModelRenderer.SOFT
+    /** 1: matt material that scatters the light, 2: suede. The soft case outside and inside, and the headband's rubber. */
+    internal val cloth get() = if (shape == Shape.SMART_CASE) ModelRenderer.CASE_CLOTH else ModelRenderer.CLOTH
 
     /** By part: body, silicone, sensors, metal, light, ear cup, cushion, headband, its net. */
     internal val colors get() = color.tones.let { t ->
-        listOf(WHITE, WHITE, 0x3C3C3F, 0xB3B4B8, if (open) 0x6ED985 else 0x1FDB3B, t.cup, t.cushion, t.band, t.net).flatMap(::rgb).toFloatArray()
+        // The soft case: outside, seams, lines, lining. The suede inside is darker.
+        if (shape == Shape.SMART_CASE) (rgb(t.band) + rgb(t.band).map { it * 0.84f } + rgb(t.opening) +
+            List(6) { rgb(t.net).zip(listOf(0.87f, 0.85f, 0.83f)) { c, k -> c * k } }.flatten()).toFloatArray()
+        else (listOf(WHITE, WHITE, 0x3C3C3F, 0xB3B4B8).flatMap(::rgb) + rgb(LAMP_OFF).zip(rgb(if (openShape) 0x6ED985 else 0x1FDB3B)) { off, on -> off + (on - off) * lamp } +
+            listOf(t.cup, t.cushion, t.band, t.net).flatMap(::rgb)).toFloatArray()
     }
     internal val deep get() = rgb(color.tones.opening).toFloatArray()
 }
 
 private const val WHITE = 0xEEF0F5
+private const val LAMP_OFF = 0xB9BBC1
 private fun rgb(c: Int) = listOf(c shr 16 and 255, c shr 8 and 255, c and 255).map { it / 255f }
 
 private class Tones(val cup: Int, val cushion: Int, val opening: Int, val band: Int, val net: Int)
@@ -77,16 +112,16 @@ private class Tones(val cup: Int, val cushion: Int, val opening: Int, val band: 
 internal val HeadsetColor.cup get() = androidx.compose.ui.graphics.Color(0xFF000000 or tones.cup.toLong())
 
 private val HeadsetColor.tones get() = when (this) {
-    HeadsetColor.SPACE_GRAY -> Tones(0x565656, 0x272827, 0x0E0E0E, 0x383838, 0x2F302D)
-    HeadsetColor.SILVER -> Tones(0xD8DBDA, 0xA4A7A6, 0x545756, 0xC7C8C3, 0xB9BAB4)
-    HeadsetColor.GREEN -> Tones(0xB5C7B1, 0x6F776A, 0x1A2016, 0xCED4C9, 0xC8CEC1)
-    HeadsetColor.SKY_BLUE -> Tones(0xA9BAC9, 0x52616D, 0x10212E, 0x2B495D, 0x2D4355)
-    HeadsetColor.PINK -> Tones(0xE5BFB3, 0xAD615A, 0x571E19, 0xC23D32, 0x903733)
+    HeadsetColor.SPACE_GRAY -> Tones(0x666467, 0x2F3031, 0x0E0E0E, 0x484846, 0x3E3F3C)
+    HeadsetColor.SILVER -> Tones(0xDDDEE1, 0xD2D3D3, 0x7C7F7E, 0xEEEDEB, 0xDEDDDB)
+    HeadsetColor.GREEN -> Tones(0xBFD0BB, 0x8A9080, 0x1F261B, 0xE3E9DF, 0xD9DFD3)
+    HeadsetColor.SKY_BLUE -> Tones(0xB0C1D3, 0x6A7A8E, 0x12263A, 0x30506B, 0x36536C)
+    HeadsetColor.PINK -> Tones(0xE6C3BC, 0xCC736B, 0x6A2520, 0xDA4E45, 0xAD443F)
     HeadsetColor.MIDNIGHT -> Tones(0x4C5258, 0x393B41, 0x14161B, 0x37393D, 0x4F5053)
-    HeadsetColor.STARLIGHT -> Tones(0xDCD3C9, 0xD0C3B4, 0x766C64, 0xEFE8E0, 0xD6CCC0)
+    HeadsetColor.STARLIGHT -> Tones(0xDCD3C9, 0xD8CCBF, 0x766C64, 0xEFE8E0, 0xDED5CB)
     HeadsetColor.BLUE -> Tones(0xB0C4CA, 0x5F757F, 0x172129, 0x6E7E8A, 0x616D76)
     HeadsetColor.ORANGE -> Tones(0xE0B198, 0xF2B298, 0x8D3B17, 0xFBC1A5, 0xE2AA91)
-    HeadsetColor.PURPLE -> Tones(0xCDC6D4, 0xA9A2BD, 0x39354C, 0xDDD9E1, 0xD5CED7)
+    HeadsetColor.PURPLE -> Tones(0xCDC6D4, 0xB2ABC5, 0x39354C, 0xDDD9E1, 0xD8D1DA)
 }
 
 /** The part of the drawing that lies in the model's place; it stands out over it on all sides, as turning needs more room. */
@@ -109,11 +144,12 @@ private fun BudsModel.measure(height: Float, density: Float, scale: Float): Pair
 /**
  * [model] standing still, or turned by [pose] while that is not null (read outside composition, so it may be animated).
  * The place gives the height, see [BudsModel.span]; [scale] is how much larger a layer shows it at the moment, so that the
- * outline stays as wide on the screen. [instead] shows where the device cannot draw it.
+ * outline stays as wide on the screen. [drawn] is called once there is a picture, or none can be made. [instead] shows where the device cannot draw it.
  */
 @Composable
 fun ModelPicture(model: BudsModel, modifier: Modifier = Modifier, pose: (() -> ModelPose?)? = null, scale: () -> Float = { 1f },
-                 instead: @Composable () -> Unit = {}) {
+                 instead: @Composable () -> Unit = {},
+                 drawn: () -> Unit = {}) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
     var height by remember { mutableStateOf(0) }
@@ -123,6 +159,8 @@ fun ModelPicture(model: BudsModel, modifier: Modifier = Modifier, pose: (() -> M
     val measured = if (height > 0) model.measure(height.toFloat(), density, first) else null
     var still by remember(model) { mutableStateOf<Bitmap?>(null) }
     if (measured != null && still?.width != measured.first) ModelRenderer.still(model, measured.first, measured.second)?.let { still = it }
+    val seen = turned != null || still != null || failed
+    LaunchedEffect(model, seen) { if (seen) drawn() }
     LaunchedEffect(model, measured) {
         val (px, start) = measured ?: return@LaunchedEffect
         ModelRenderer.drawStill(context, model, px, start).let { if (it != null) still = it else failed = true }
@@ -140,5 +178,6 @@ fun ModelPicture(model: BudsModel, modifier: Modifier = Modifier, pose: (() -> M
     }
 }
 
-/** Degrees: [yaw] to the right around the upright axis ([BudsModel.rest] is the front), [pitch] tips the lower side forward. */
-data class ModelPose(val yaw: Float, val pitch: Float = 0f)
+/** Degrees: [yaw] to the right around the upright axis ([BudsModel.rest] is the front), [pitch] tips the lower side forward.
+ *  [light]: 0 drawn, as it rests on the page, 1 lit like the real thing. [folded]: the headphones' ear cups, 1 lying flat. */
+data class ModelPose(val yaw: Float, val pitch: Float = 0f, val light: Float = 0f, val folded: Float = 0f)

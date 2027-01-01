@@ -28,11 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
+import io.github.ilay33.airrepsstudio.R
 import io.github.ilay33.airrepsstudio.race.protocol.LogEntry
 import io.github.ilay33.airrepsstudio.race.help.PacketLogExport
 import io.github.ilay33.airrepsstudio.ui.share.shareFile
@@ -74,27 +76,28 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = StudioDesign.background,
-        topBar = { BackTopBar("Packet log", onBack) },
+        topBar = { BackTopBar(stringResource(R.string.panel_packet_log), onBack) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            val connectionLabel = when (connection) {
-                Connection.Starting -> "Starting"
-                Connection.NoPermission -> "Bluetooth permission needed"
-                Connection.BluetoothOff -> "Bluetooth off"
-                Connection.Unsupported -> "Bluetooth unavailable"
-                Connection.Searching -> "Searching"
-                is Connection.Connecting -> "Connecting"
-                is Connection.Ready -> "Connected"
-                is Connection.Reconnecting -> "Reconnecting"
-            }
-            val chipLabel = buds.chip?.name ?: if (buds.chipUnknown) "Unidentified" else "Not read"
+            val connectionLabel = stringResource(when (connection) {
+                Connection.Starting -> R.string.panel_log_starting
+                Connection.NoPermission -> R.string.panel_log_bt_permission
+                Connection.BluetoothOff -> R.string.panel_log_bt_off
+                Connection.Unsupported -> R.string.panel_log_bt_unavailable
+                Connection.Searching -> R.string.panel_log_searching
+                is Connection.Connecting -> R.string.panel_log_connecting
+                is Connection.Ready -> R.string.panel_connected
+                is Connection.Reconnecting -> R.string.panel_log_reconnecting
+            })
+            val chipLabel = buds.chip?.name ?: stringResource(
+                if (buds.chipUnknown) R.string.panel_log_unidentified else R.string.panel_not_read)
             StudioGlassSurface(Modifier.fillMaxWidth().padding(bottom = 10.dp), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Session diagnostics", color = StudioDesign.text,
+                    Text(stringResource(R.string.panel_log_session_diagnostics), color = StudioDesign.text,
                         style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
-                    Text("$connectionLabel · $chipLabel · ${buds.writeAccess.name.lowercase()} · ${log.size} retained events",
+                    Text(stringResource(R.string.panel_log_summary, connectionLabel, chipLabel, buds.writeAccess.name.lowercase(), log.size),
                         color = StudioDesign.secondary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
-                    Text("Read-only summary · no commands sent", color = StudioDesign.accent,
+                    Text(stringResource(R.string.panel_log_readonly_summary), color = StudioDesign.accent,
                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                 }
             }
@@ -108,7 +111,7 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
                         singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(color = StudioDesign.text),
                         decorationBox = { inner ->
-                            if (query.isEmpty()) Text("Search recent events", color = StudioDesign.secondary)
+                            if (query.isEmpty()) Text(stringResource(R.string.panel_log_search_hint), color = StudioDesign.secondary)
                             inner()
                         },
                     )
@@ -116,13 +119,13 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
                         val export = PacketLogExport.text(filtered.map { it.first }).toByteArray(Charsets.UTF_8)
                         shareFile(context, export, "AirReps-Studio-packet-log.txt", "text/plain")
                     }, enabled = filtered.isNotEmpty()) {
-                        Icon(Icons.Rounded.Share, contentDescription = "Export redacted packet log", tint = StudioDesign.accent)
+                        Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.panel_log_export_desc), tint = StudioDesign.accent)
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DirectionFilters.forEach { value ->
-                    val label = value?.name ?: "All"
+                    val label = value?.name ?: stringResource(R.string.panel_all)
                     val selected = direction == value
                     androidx.compose.material3.FilterChip(
                         selected = selected,
@@ -131,12 +134,12 @@ fun LogScreen(model: AppModel, onBack: () -> Unit) {
                     )
                 }
             }
-            Text("${filtered.size} events · export redacts identifiers and excludes raw packet bytes", color = StudioDesign.secondary,
+            Text(stringResource(R.string.panel_log_events_export, filtered.size), color = StudioDesign.secondary,
                 style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(bottom = 7.dp))
             if (filtered.isEmpty()) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (log.isEmpty()) "No packet events yet" else "No events match this filter", color = StudioDesign.secondary)
+                    Text(stringResource(if (log.isEmpty()) R.string.panel_log_empty else R.string.panel_log_no_match), color = StudioDesign.secondary)
                 }
             } else SelectionContainer {
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {

@@ -91,14 +91,14 @@ internal fun StudioSettingsScreen(model: io.github.ilay33.airrepsstudio.AppModel
     LaunchedEffect(Unit) { context.studioUpdater.checkOnSettingsOpen() }
 
     Column(Modifier.fillMaxSize().background(StudioDesign.background)) {
-        BackTopBar("Settings", onBack)
+        BackTopBar(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.tab_settings), onBack)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
                 .padding(bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SettingsSection("Language", Icons.Rounded.Language) {
-                Text("Choose the app language. System default follows Android's app-language setting.",
+            SettingsSection(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.language), Icons.Rounded.Language) {
+                Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_language_choose),
                     color = StudioDesign.secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
                 StudioLanguage.entries.forEach { option ->
                     SettingsOption(option.title, language == option, "Set app language to ${option.title}") {
@@ -109,13 +109,13 @@ internal fun StudioSettingsScreen(model: io.github.ilay33.airrepsstudio.AppModel
                 }
             }
 
-            SettingsSection("Appearance", Icons.Rounded.Palette) {
-                Text("The Liquid Glass controls use the AirReps Studio palette. This setting controls the rest of Android UI.",
+            SettingsSection(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.appearance), Icons.Rounded.Palette) {
+                Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_appearance_detail),
                     color = StudioDesign.secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
                 listOf(
-                    AppearanceMode.SYSTEM to "System",
-                    AppearanceMode.DARK to "Dark",
-                    AppearanceMode.LIGHT to "Light",
+                    AppearanceMode.SYSTEM to androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.mode_system),
+                    AppearanceMode.DARK to androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.mode_dark),
+                    AppearanceMode.LIGHT to androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.mode_light),
                 ).forEach { (option, label) ->
                     SettingsOption(label, appearance == option, "Use $label appearance") { Appearance.setMode(option) }
                 }
@@ -131,18 +131,18 @@ internal fun StudioSettingsScreen(model: io.github.ilay33.airrepsstudio.AppModel
                 }
             }
 
-            SettingsSection("Updates", Icons.Rounded.SystemUpdate) {
+            SettingsSection(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.section_updates), Icons.Rounded.SystemUpdate) {
                 UpdateSection(title = false)
             }
 
-            SettingsSection("About & licenses", Icons.AutoMirrored.Rounded.OpenInNew) {
-                Text("AirReps Studio for Android is an independent community app. It is not an official release of the AirReps Studio web project.",
+            SettingsSection(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_about_licenses), Icons.AutoMirrored.Rounded.OpenInNew) {
+                Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_about_body),
                     color = StudioDesign.secondary, fontSize = 14.sp)
                 Spacer(Modifier.height(4.dp))
-                LicenseRow("FlyEQ Android foundation and 3D models", "GPL-3.0", "https://github.com/janhurn9400/FlyEQ", context)
-                LicenseRow("AirReps Studio feature reference", "MIT", "https://github.com/airpodsreplicas/airreps-studio", context)
-                LicenseRow("AirReps-iOS visual reference", "GPL-3.0", "https://github.com/wa019a/AirReps-iOS", context)
-                Text("The combined Android app is distributed under GPL-3.0. Upstream notices are preserved in the source distribution.",
+                LicenseRow(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_license_flyeq), "GPL-3.0", "https://github.com/janhurn9400/FlyEQ", context)
+                LicenseRow(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_license_studio), "MIT", "https://github.com/airpodsreplicas/airreps-studio", context)
+                LicenseRow(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_license_ios), "GPL-3.0", "https://github.com/wa019a/AirReps-iOS", context)
+                Text(androidx.compose.ui.res.stringResource(io.github.ilay33.airrepsstudio.R.string.panel_studio_about_credits),
                     color = StudioDesign.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }

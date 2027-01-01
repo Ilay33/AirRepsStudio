@@ -94,7 +94,10 @@ object Appearance {
     val glow: StateFlow<Float> = _glow.asStateFlow()
     private val _use3D = MutableStateFlow(true)
     /** 3D earbuds/case on Home; off brings the old PNG artwork back at once. */
-    val use3D: StateFlow<Boolean> = _use3D.asStateFlow() 
+    val use3D: StateFlow<Boolean> = _use3D.asStateFlow()
+    private val _welcomeShown = MutableStateFlow(true)
+    /** First-connect welcome sheet already shown on this install. */
+    val welcomeShown: StateFlow<Boolean> = _welcomeShown.asStateFlow()
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
@@ -105,6 +108,7 @@ object Appearance {
         _custom.value = prefs.getString("appearance.auraCustom", null) ?: AuraColors.DEFAULT
         _glow.value = prefs.getFloat("appearance.auraGlow", DEFAULT_GLOW)
         _use3D.value = prefs.getBoolean("appearance.use3d", true)
+        _welcomeShown.value = prefs.getBoolean("welcome.shown", false)
     }
 
     fun setStyle(v: AppStyle) { _style.value = v; prefs.edit { putString("appearance.style", v.name) } }
@@ -113,6 +117,10 @@ object Appearance {
     fun setCustom(v: String) { _custom.value = v; prefs.edit { putString("appearance.auraCustom", v) } }
     fun setGlow(v: Float) { _glow.value = v; prefs.edit { putFloat("appearance.auraGlow", v) } }
     fun setUse3D(v: Boolean) { _use3D.value = v; prefs.edit { putBoolean("appearance.use3d", v) } }
+    fun markWelcomeShown() {
+        _welcomeShown.value = true
+        if (::prefs.isInitialized) prefs.edit { putBoolean("welcome.shown", true) }
+    }
 
     fun auraTheme(index: Int, custom: String): PresetTheme =
         if (index == CUSTOM_INDEX) PresetTheme.custom(AuraColors.parse(custom)) else PresetTheme.at(index.coerceIn(0, PresetTheme.all.lastIndex))

@@ -120,3 +120,22 @@ back lettering ("FlyEQ designed by janhurn9400 / Assembled in
 Austria") exactly as shipped upstream; it is kept, not re-baked.
 The open-shape meshes ship with the set but are not selected yet,
 because the wrapper signature carries no shape input.
+
+## FlyEQ welcome scene (main, 2026-12-31)
+
+Ported from [FlyEQ](https://github.com/janhurn9400/FlyEQ) main commit
+`8d279522fc3ef6d769b729191ebe5e2afa297ef5` (GPL-3.0, covered by
+`LICENSE`): `BudsCaseScene.kt` and `CaseScene.kt` (with `ScenePicture`)
+new in `app/.../ui/model/`, and `BudsModel.kt` / `ModelRenderer.kt`
+updated to that commit, with the `model.vert` / `model.frag` shaders
+and all seventeen meshes in `app/src/main/assets/models/` - the whole
+and split base/lid cases for tips, Pro 3 and open, the three earbuds,
+the headphones with their left/right details, and the smart case with
+its flap. Only the package and the local type homes changed
+(`HeadsetColor` and `EarbudShape` live in `ui/model`, and `BudsModel`
+keeps its local shape/open/colour arguments so Home is unchanged);
+`ScenePicture` also gained the local PNG fallback when GL cannot draw.
+`ui/WelcomeSheet.kt` keeps the local sheet, strings, once-per-install
+flag and PNG fallback, and plays FlyEQ's timing in it: the earbuds out
+of their case over 7.6 s with the name at 3.8 s, the headphones out of
+the soft case over 6.5 s with the name at 3.0 s.

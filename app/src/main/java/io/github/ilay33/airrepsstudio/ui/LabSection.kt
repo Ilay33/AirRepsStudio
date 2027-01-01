@@ -40,35 +40,38 @@ fun LabSection(model: AppModel, ready: Boolean, onShowLog: () -> Unit) {
     var keyText by remember { mutableStateOf("0xFB02") }
     var nvResult by remember { mutableStateOf<String?>(null) }
 
-    Section("Advanced Lab") {
+    Section(stringResource(R.string.panel_lab_title)) {
         Column(Modifier.padding(16.dp)) {
-            Text("For modders: flash dumps, raw NVKEYs and live packets.",
+            Text(stringResource(R.string.panel_lab_desc),
                 color = StudioDesign.secondary, fontSize = 13.sp)
             Spacer(Modifier.height(14.dp))
-            Text("Firmware Dumper", color = StudioDesign.text, fontSize = 16.sp)
-            Text("Read-only. Back up a flash region to a .bin in app storage; nothing on the earbuds changes.",
+            Text(stringResource(R.string.panel_lab_dumper_title), color = StudioDesign.text, fontSize = 16.sp)
+            Text(stringResource(R.string.panel_lab_dumper_desc),
                 color = StudioDesign.secondary, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
+            // Label resource + English file stem (dump file names stay stable across locales).
             val presets = listOf(
-                Triple("Chimes & Voice Prompts (ROFS)", 0x0046F000, 0x00030000),
-                Triple("NVDM / Settings & ANC Backup", 0x007E0000, 0x00020000),
-                Triple("Bootloader & Partition Table", 0x00000000, 0x00014000),
-                Triple("Full 8 MB Flash Image", 0x00000000, 0x00800000),
+                Triple(R.string.panel_lab_dump_chimes, "Chimes", 0x0046F000 to 0x00030000),
+                Triple(R.string.panel_lab_dump_nvdm, "NVDM", 0x007E0000 to 0x00020000),
+                Triple(R.string.panel_lab_dump_bootloader, "Bootloader", 0x00000000 to 0x00014000),
+                Triple(R.string.panel_lab_dump_full, "Full", 0x00000000 to 0x00800000),
             )
-            presets.forEach { (label, addr, len) ->
-                ActionPill("Dump $label", {
-                    if (!busy) { busy = true; status = "Reading $label…"
+            presets.forEach { (labelRes, stem, range) ->
+                val label = stringResource(labelRes)
+                val (addr, len) = range
+                ActionPill(stringResource(R.string.panel_lab_dump_action, label), {
+                    if (!busy) { busy = true; status = context.getString(R.string.panel_lab_dump_reading, label)
                         scope.launch {
                             runCatching {
                                 val bytes = model.session.dumpFlash(addr, len) { done, total ->
-                                    status = "Reading $label… $done/$total pages"
+                                    status = context.getString(R.string.panel_lab_dump_reading_pages, label, done, total)
                                 }
                                 val file = withContext(Dispatchers.IO) {
                                     val dir = File(context.getExternalFilesDir(null), "dumps").apply { mkdirs() }
-                                    File(dir, "${label.substringBefore(' ')}_dump.bin").also { it.writeBytes(bytes) }
+                                    File(dir, "${stem}_dump.bin").also { it.writeBytes(bytes) }
                                 }
-                                status = "Dump complete: ${file.absolutePath} (${bytes.size / 1024} KB)"
-                            }.onFailure { status = "Dump failed: ${it.message}" }
+                                status = context.getString(R.string.panel_lab_dump_complete, file.absolutePath, bytes.size / 1024)
+                            }.onFailure { status = context.getString(R.string.panel_lab_dump_failed, it.message ?: "") }
                             busy = false
                         } }
                 }, primary = false, enabled = ready && !busy)
@@ -76,29 +79,30 @@ fun LabSection(model: AppModel, ready: Boolean, onShowLog: () -> Unit) {
             }
             status?.let { Text(it, color = StudioDesign.text, fontSize = 12.sp) }
             Spacer(Modifier.height(16.dp))
-            Text("NVKEY Inspector", color = StudioDesign.text, fontSize = 16.sp)
-            Text("RACE 0x0A00 read. Serial/identity values are masked in logs.",
+            Text(stringResource(R.string.panel_lab_nvkey_title), color = StudioDesign.text, fontSize = 16.sp)
+            Text(stringResource(R.string.panel_lab_nvkey_desc),
                 color = StudioDesign.secondary, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth()) {
-                OutlinedTextField(keyText, { keyText = it }, label = { Text("Key (hex)") },
+                OutlinedTextField(keyText, { keyText = it }, label = { Text(stringResource(R.string.panel_lab_key_hex)) },
                     singleLine = true, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
-            ActionPill("Read NVKEY", {
+            ActionPill(stringResource(R.string.panel_lab_read_nvkey), {
                 val key = keyText.trim().removePrefix("0x").removePrefix("0X").toIntOrNull(16)
-                if (key == null || key !in 0..0xFFFF) nvResult = "Invalid hex key"
+                if (key == null || key !in 0..0xFFFF) nvResult = context.getString(R.string.panel_lab_invalid_key)
                 else scope.launch {
                     nvResult = runCatching {
                         val v = model.session.readNVKey(key, 3000)
-                        if (key in setOf(0xF203,0xF202,0x3901,0xFB00,0xFB01,0xFB17,0xFB18,0xFB02,0xFB07,0xFB19,0xFB24)) "${v.size} bytes (hidden)" else "${v.size} bytes: " + v.joinToString(" ") { "%02X".format(it) } +
+                        if (key in setOf(0xF203,0xF202,0x3901,0xFB00,0xFB01,0xFB17,0xFB18,0xFB02,0xFB07,0xFB19,0xFB24)) context.getString(R.string.panel_lab_bytes_hidden, v.size)
+                        else context.getString(R.string.panel_lab_bytes, v.size, v.joinToString(" ") { "%02X".format(it) }) +
                             v.decodeToString().takeIf { s -> s.all { it.code in 32..126 } }?.let { "  ($it)" }.orEmpty()
-                    }.getOrElse { "Read failed: ${it.message}" }
+                    }.getOrElse { context.getString(R.string.panel_lab_read_failed, it.message ?: "") }
                 }
             }, primary = false, enabled = ready)
             nvResult?.let { Spacer(Modifier.height(8.dp)); Text(it, color = StudioDesign.text, fontSize = 12.sp) }
             Spacer(Modifier.height(16.dp))
-            Text("Packet Console", color = StudioDesign.text, fontSize = 16.sp)
+            Text(stringResource(R.string.panel_lab_packet_console), color = StudioDesign.text, fontSize = 16.sp)
             Spacer(Modifier.height(8.dp))
             // Studio v2.1.1 test builds: each panel shows only on its exact firmware.
             TestBuildLabPanels(model, ready)

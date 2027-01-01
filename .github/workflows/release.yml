@@ -58,25 +58,15 @@ jobs:
             AirRepsStudio-${{ github.ref_name }}.apk
             SHA256SUMS.txt
           body: |
-            **Version 2.5.0 - synced with AirReps Studio 2.7.1.**
+            **Version 2.5.1 - synced with AirReps Studio 2.7.1.**
 
             ### New
 
-            - **Your earbuds in 3D** - earbuds with their case, or Max headphones in their colour, now stand next to the battery on Home. Drag to turn, pinch to zoom, double-tap to put it back. Settings - Appearance brings the old picture back. Headphone Color shows the 3D model in its own tones. Not yet checked on every phone - if 3D cannot start, the old picture shows instead.
-            - **Haptics** - sliders and EQ points now tick, with a firmer one at 0 dB.
-            - **iCloud Connect is finished** - Pro 2 V5.2 TB iCloud Connect is no longer a test build. It works on five known real pairs, still only from 505.190, and a reset may be needed after. If your earbuds have iCloud Connect, no version without it is suggested as an update.
-            - **Build on the original sound** - Huilian earbuds can add your own curve to the factory sound, on by default, with a toggle under Sound - All 10 bands and Hold for original to hear the factory sound. Not yet tested on a real pair.
-            - **Test versions that start off** - after updating to one, the app leads you to its settings.
-            - **Report a problem** - if the earbuds did not connect, it asks which model you have, with Not sure and Not in this list, and says which kinds work here.
+            - **Welcome** - the first time your earbuds connect, a welcome sheet shows them rising out of their 3D case.
 
             ### Fixed
 
-            - **Better battery estimate** - the reported level flickers by one or two percent, which spoiled the times per noise mode. Now only real drain counts, and a time for all modes together says so.
-            - **S52 from .27** - Pro 2 V5.2 TB on 130.6.52.27 can start the experimental iOS 27 test version too. Still experimental and tester-only: nobody has started from .27 yet, and the app says so before you agree.
-            - **S52 one at a time** - earbuds updated one at a time with the maker's app are no longer mistaken for an unfinished update.
-            - **Huilian sound** - saving your own sound is re-read before a failure is reported, and Try on earbuds with no answer points to Save.
-            - **Firmware page** - the maker's own number is no longer called an AirReps version.
-            - **Small phones** - German, Spanish and Italian texts no longer break mid-word.
+            - **Right-to-left layout** - texts now show in the chosen language instead of falling back to English, with punctuation and tabs in the right place.
 
             Built by Ilay33.
 

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,8 +55,10 @@ import androidx.compose.ui.unit.sp
 import io.github.ilay33.airrepsstudio.AppModel
 import io.github.ilay33.airrepsstudio.Connection
 import io.github.ilay33.airrepsstudio.R
+import io.github.ilay33.airrepsstudio.race.device.CloneModels
 import io.github.ilay33.airrepsstudio.race.protocol.BudsState
 import io.github.ilay33.airrepsstudio.race.firmware.FirmwareCatalog
+import io.github.ilay33.airrepsstudio.ui.model.EarbudShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -90,6 +93,17 @@ internal fun StudioHomeScreen(
     // Incremented by the Help card so HelpPanel opens even if it was
     // collapsed again after a previous tap.
     var helpSignal by rememberSaveable { mutableIntStateOf(0) }
+    // First connect only: open the welcome sheet once per install.
+    // The shown flag is persisted the moment it opens, so dismissing
+    // it (button or swipe) or reconnecting never shows it again.
+    val welcomeShown by Appearance.welcomeShown.collectAsStateWithLifecycle()
+    var welcomeOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(connected, welcomeShown) {
+        if (connected && !welcomeShown) {
+            welcomeOpen = true
+            Appearance.markWelcomeShown()
+        }
+    }
     Column(
         Modifier.fillMaxSize().background(StudioDesign.background).statusBarsPadding()
             .padding(horizontal = 18.dp).verticalScroll(rememberScrollState()),
@@ -291,6 +305,17 @@ internal fun StudioHomeScreen(
             currentModelId = model.detectedModel()?.id,
             onSelectGroup = { modelsOpen = false; onTab(3) },
             onDismiss = { modelsOpen = false },
+        )
+    }
+    if (welcomeOpen) {
+        WelcomeSheet(
+            deviceName = (connection as? Connection.Ready)?.name
+                ?.takeIf { it.isNotBlank() } ?: connectedProfile?.bluetoothName,
+            headphones = model.isHeadphones(),
+            earbudShape = EarbudShape.ofName(
+                (model.detectedModel() ?: CloneModels.model(model.myModel()))?.name,
+            ),
+            onDismiss = { welcomeOpen = false },
         )
     }
 }
